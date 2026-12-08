@@ -99,16 +99,11 @@ jobs:
         run: npm run build
 
   unit-tests:
-    name: Unit Tests (Shard ${{ matrix.shard }})
+    name: Unit Tests (Suite)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [check-pinned-dependencies, lint-and-type-check]
     if: needs.check-pinned-dependencies.outputs.code == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        # Each job pays for install, and a shard ran ~1 minute of tests, so two is enough.
-        shard: [1, 2]
 
     steps:
       - name: Checkout code
@@ -127,10 +122,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit tests (Shard ${{ matrix.shard }}/2)
+      - name: Run unit tests
         env:
           NODE_OPTIONS: --max-old-space-size=4096
-        run: npx vitest run src --shard=${{ matrix.shard }}/2
+        run: npx vitest run src
 
   e2e-tests:
     name: E2E Tests (Shard ${{ matrix.shard }})
@@ -153,9 +148,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Balance whole files by recorded duration. Test-count sharding left two runners at
-        # ~26 minutes while others finished in ~17; the coverage remains identical.
-        shard: [1, 2, 3, 4, 5, 6]
+        # Four shards with two Playwright workers each (8 parallel browsers) balance wall clock
+        # and container overhead; gallery specs tagged @gallery run in Weekly Tests instead.
+        shard: [1, 2, 3, 4]
 
     steps:
       - name: Checkout code
@@ -184,9 +179,9 @@ jobs:
 
       # The wrapper collects all current specs before assigning them, so new files without
       # recorded timings still run. The shard total here must match the matrix above.
-      - name: Run E2E tests (Shard ${{ matrix.shard }}/6)
+      - name: Run E2E tests (Shard ${{ matrix.shard }}/4)
         timeout-minutes: 45
-        run: node scripts/e2e.mjs run ${{ matrix.shard }}/6 --workers=1 --retries=1
+        run: node scripts/e2e.mjs run ${{ matrix.shard }}/4 --workers=2 --retries=1 --grep-invert @gallery
         env:
           CI: true
           DISPLAY: ':99'

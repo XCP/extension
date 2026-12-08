@@ -448,7 +448,7 @@ async function collectWarnings(
 
 walletTest.use({ browserLocale: LOCALE });
 
-walletTest('captures every provider approval screen', async ({ context, page, extensionId }) => {
+walletTest('captures every provider approval screen', { tag: '@gallery' }, async ({ context, page, extensionId }) => {
   walletTest.setTimeout(600_000);
   fs.mkdirSync(OUT_DIR, { recursive: true });
 

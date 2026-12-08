@@ -16,11 +16,11 @@
  * - Issue asset (divisible, locked options)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('CheckboxInput Component', () => {
+sharedWalletTest.describe('CheckboxInput Component', () => {
   // Navigate to issuance page which uses CheckboxInput for divisible/locked options
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     await page.goto(`${baseUrl}/compose/issuance/issue`);
@@ -29,8 +29,8 @@ walletTest.describe('CheckboxInput Component', () => {
     await page.locator('[role="checkbox"], input[type="checkbox"]').first().waitFor({ state: 'visible', timeout: 10000 });
   });
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders checkbox element', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders checkbox element', async ({ page }) => {
       // Look for checkboxes (HeadlessUI Checkbox role or standard checkbox)
       const checkboxes = page.locator('[role="checkbox"], input[type="checkbox"], button[data-headlessui-state]');
       const count = await checkboxes.count();
@@ -39,7 +39,7 @@ walletTest.describe('CheckboxInput Component', () => {
       expect(count).toBeGreaterThan(0);
     });
 
-    walletTest('checkbox has associated label', async ({ page }) => {
+    sharedWalletTest('checkbox has associated label', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"], input[type="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -49,7 +49,7 @@ walletTest.describe('CheckboxInput Component', () => {
       await expect(label).toBeVisible();
     });
 
-    walletTest('checkbox has aria-checked attribute', async ({ page }) => {
+    sharedWalletTest('checkbox has aria-checked attribute', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -59,8 +59,8 @@ walletTest.describe('CheckboxInput Component', () => {
     });
   });
 
-  walletTest.describe('Check/Uncheck Behavior', () => {
-    walletTest('clicking checkbox toggles checked state', async ({ page }) => {
+  sharedWalletTest.describe('Check/Uncheck Behavior', () => {
+    sharedWalletTest('clicking checkbox toggles checked state', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -79,7 +79,7 @@ walletTest.describe('CheckboxInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('clicking checkbox twice returns to original state', async ({ page }) => {
+    sharedWalletTest('clicking checkbox twice returns to original state', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -98,7 +98,7 @@ walletTest.describe('CheckboxInput Component', () => {
       await expect(checkbox).toHaveAttribute('aria-checked', initialState!, { timeout: 2000 });
     });
 
-    walletTest('clicking label toggles checkbox', async ({ page }) => {
+    sharedWalletTest('clicking label toggles checkbox', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -121,8 +121,8 @@ walletTest.describe('CheckboxInput Component', () => {
     });
   });
 
-  walletTest.describe('Visual Feedback', () => {
-    walletTest('checkbox shows checkmark when checked', async ({ page }) => {
+  sharedWalletTest.describe('Visual Feedback', () => {
+    sharedWalletTest('checkbox shows checkmark when checked', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -146,8 +146,8 @@ walletTest.describe('CheckboxInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('checkbox is in form context', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('checkbox is in form context', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -167,8 +167,8 @@ walletTest.describe('CheckboxInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('checkbox has role="checkbox"', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('checkbox has role="checkbox"', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -176,7 +176,7 @@ walletTest.describe('CheckboxInput Component', () => {
       expect(role).toBe('checkbox');
     });
 
-    walletTest('checkbox is keyboard accessible', async ({ page }) => {
+    sharedWalletTest('checkbox is keyboard accessible', async ({ page }) => {
       const checkbox = page.locator('[role="checkbox"]').first();
       await expect(checkbox).toBeVisible();
 
@@ -193,16 +193,16 @@ walletTest.describe('CheckboxInput Component', () => {
     });
   });
 
-  walletTest.describe('Disabled State', () => {
+  sharedWalletTest.describe('Disabled State', () => {
     // Note: This test looks for disabled checkboxes which may not exist on the issuance page
     // It's marked as conditional since the page may not have disabled checkboxes
-    walletTest('disabled checkbox cannot be clicked', async ({ page }) => {
+    sharedWalletTest('disabled checkbox cannot be clicked', async ({ page }) => {
       // Look for any disabled checkbox
       const disabledCheckbox = page.locator('[role="checkbox"][disabled], [role="checkbox"][aria-disabled="true"]');
 
       // Skip test if no disabled checkbox exists on this page
       const count = await disabledCheckbox.count();
-      walletTest.skip(count === 0, 'No disabled checkboxes on this page');
+      sharedWalletTest.skip(count === 0, 'No disabled checkboxes on this page');
 
       const initialState = await disabledCheckbox.first().getAttribute('aria-checked');
 

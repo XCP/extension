@@ -1213,7 +1213,7 @@ function buildScenarios(wallet: string, pairedLegacy: string, walletId: string):
 const SCREEN_SPACING_MS = 2_000;
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-walletTest('captures every marketplace and provider-safety approval screen', async ({ context, page, extensionId }) => {
+walletTest('captures every marketplace and provider-safety approval screen', { tag: '@gallery' }, async ({ context, page, extensionId }) => {
   walletTest.setTimeout(600_000);
   fs.mkdirSync(OUT_DIR, { recursive: true });
 

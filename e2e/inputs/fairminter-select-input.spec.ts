@@ -16,13 +16,13 @@
  * - Fairmint page (select fairminter to mint from)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
 // Note: Fairmint page requires active fairminters from API which may not be available in test environment
 // Tests use conditional skipping based on actual page state rather than blanket skip
-walletTest.describe('FairminterSelectInput Component', () => {
+sharedWalletTest.describe('FairminterSelectInput Component', () => {
   // Navigate to fairmint page which uses FairminterSelectInput
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -43,27 +43,27 @@ walletTest.describe('FairminterSelectInput Component', () => {
     return count > 0;
   };
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders fairminter selection input', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders fairminter selection input', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available - no active fairminters');
+      sharedWalletTest.skip(!available, 'Fairminter component not available - no active fairminters');
 
       const input = getComboboxInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has dropdown button', async ({ page }) => {
+    sharedWalletTest('has dropdown button', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       // Look for the chevron button
       const chevronIcon = page.locator('svg[class*="chevron"], svg[aria-hidden="true"]').first();
       await expect(chevronIcon).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('input transforms to uppercase', async ({ page }) => {
+    sharedWalletTest('input transforms to uppercase', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
       const classes = await input.getAttribute('class') || '';
@@ -71,10 +71,10 @@ walletTest.describe('FairminterSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Dropdown Options', () => {
-    walletTest('clicking dropdown shows options or listbox', async ({ page }) => {
+  sharedWalletTest.describe('Dropdown Options', () => {
+    sharedWalletTest('clicking dropdown shows options or listbox', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -89,14 +89,14 @@ walletTest.describe('FairminterSelectInput Component', () => {
       const listboxCount = await listbox.count();
 
       // Skip if listbox doesn't appear (no fairminters available from API)
-      walletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
+      sharedWalletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
 
       await expect(listbox).toBeVisible();
     });
 
-    walletTest('options may show pricing info', async ({ page }) => {
+    sharedWalletTest('options may show pricing info', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -110,24 +110,24 @@ walletTest.describe('FairminterSelectInput Component', () => {
       const listboxCount = await listbox.count();
 
       // Skip if listbox doesn't appear (no fairminters available from API)
-      walletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
+      sharedWalletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
 
       // Check if any options with pricing exist
       const options = page.locator('[role="option"]');
       const optionCount = await options.count();
 
       // Skip if no options available (API dependent)
-      walletTest.skip(optionCount === 0, 'No fairminter options available from API');
+      sharedWalletTest.skip(optionCount === 0, 'No fairminter options available from API');
 
       // If options exist, verify they're visible
       await expect(options.first()).toBeVisible();
     });
   });
 
-  walletTest.describe('Search/Filter', () => {
-    walletTest('typing filters options', async ({ page }) => {
+  sharedWalletTest.describe('Search/Filter', () => {
+    sharedWalletTest('typing filters options', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -139,9 +139,9 @@ walletTest.describe('FairminterSelectInput Component', () => {
       expect(value).toBe('TEST');
     });
 
-    walletTest('clearing search shows all options again', async ({ page }) => {
+    sharedWalletTest('clearing search shows all options again', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -154,10 +154,10 @@ walletTest.describe('FairminterSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Selection', () => {
-    walletTest('selecting option updates input', async ({ page }) => {
+  sharedWalletTest.describe('Selection', () => {
+    sharedWalletTest('selecting option updates input', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -169,7 +169,7 @@ walletTest.describe('FairminterSelectInput Component', () => {
       const optionCount = await page.locator('[role="option"]').count();
 
       // Skip if no options available (API dependent)
-      walletTest.skip(optionCount === 0, 'No fairminter options available from API');
+      sharedWalletTest.skip(optionCount === 0, 'No fairminter options available from API');
 
       await expect(firstOption).toBeVisible({ timeout: 2000 });
       await firstOption.click();
@@ -179,19 +179,19 @@ walletTest.describe('FairminterSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('combobox has proper role', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('combobox has proper role', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       // HeadlessUI Combobox sets role="combobox"
       const combobox = page.locator('[role="combobox"]');
       await expect(combobox).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('input is focusable', async ({ page }) => {
+    sharedWalletTest('input is focusable', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
       await input.focus();
@@ -203,9 +203,9 @@ walletTest.describe('FairminterSelectInput Component', () => {
       expect(isFocused).toBe(true);
     });
 
-    walletTest('keyboard navigation opens dropdown', async ({ page }) => {
+    sharedWalletTest('keyboard navigation opens dropdown', async ({ page }) => {
       const available = await isFairminterAvailable(page);
-      walletTest.skip(!available, 'Fairminter component not available');
+      sharedWalletTest.skip(!available, 'Fairminter component not available');
 
       const input = getComboboxInput(page);
 
@@ -223,7 +223,7 @@ walletTest.describe('FairminterSelectInput Component', () => {
       const listboxCount = await listbox.count();
 
       // Skip if listbox doesn't appear (no fairminters available from API)
-      walletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
+      sharedWalletTest.skip(listboxCount === 0, 'No listbox appeared - no fairminters available from API');
 
       await expect(listbox).toBeVisible();
     });

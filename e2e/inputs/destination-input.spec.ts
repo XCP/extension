@@ -11,12 +11,12 @@
  * - Required field validation
  */
 
-import { expect, navigateTo, walletTest } from '../fixtures';
+import { expect, navigateTo, sharedWalletTest } from '../fixtures';
 import { compose, index } from '../selectors';
 import { INVALID_ADDRESSES, TEST_ADDRESSES } from '../test-data';
 
-walletTest.describe('DestinationInput Component', () => {
-  walletTest.beforeEach(async ({ page }) => {
+sharedWalletTest.describe('DestinationInput Component', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     // Ensure we're on the wallet/index page first
     if (!page.url().includes('/index')) {
       await navigateTo(page, 'wallet');
@@ -31,26 +31,26 @@ walletTest.describe('DestinationInput Component', () => {
     await compose.send.recipientInput(page).waitFor({ state: 'visible', timeout: 10000 });
   });
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders with Destination label', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders with Destination label', async ({ page }) => {
       const label = page.locator('label').filter({ hasText: /^Destination/ });
       await expect(label).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('renders with required indicator', async ({ page }) => {
+    sharedWalletTest('renders with required indicator', async ({ page }) => {
       // Required fields show asterisk (*) in the label
       const label = page.locator('label').filter({ hasText: /^Destination/ });
       const labelText = await label.textContent();
       expect(labelText).toContain('*');
     });
 
-    walletTest('renders input field', async ({ page }) => {
+    sharedWalletTest('renders input field', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await expect(input).toBeVisible();
       await expect(input).toBeEnabled();
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       const placeholder = await input.getAttribute('placeholder');
       expect(placeholder).toBeTruthy();
@@ -58,8 +58,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Valid Address Input', () => {
-    walletTest('accepts valid P2WPKH (Native SegWit) address', async ({ page }) => {
+  sharedWalletTest.describe('Valid Address Input', () => {
+    sharedWalletTest('accepts valid P2WPKH (Native SegWit) address', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(TEST_ADDRESSES.testnet.p2wpkh);
       await input.blur();
@@ -72,7 +72,7 @@ walletTest.describe('DestinationInput Component', () => {
     });
 
     // TODO: P2TR (bech32m) validation not yet implemented - shows error for valid addresses
-    walletTest.skip('accepts valid P2TR (Taproot) address', async ({ page }) => {
+    sharedWalletTest.skip('accepts valid P2TR (Taproot) address', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(TEST_ADDRESSES.testnet.p2tr);
       await input.blur();
@@ -84,7 +84,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('accepts valid P2PKH (Legacy) address', async ({ page }) => {
+    sharedWalletTest('accepts valid P2PKH (Legacy) address', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(TEST_ADDRESSES.testnet.p2pkh);
       await input.blur();
@@ -93,7 +93,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveValue(TEST_ADDRESSES.testnet.p2pkh);
     });
 
-    walletTest('accepts valid P2SH (Nested SegWit) address', async ({ page }) => {
+    sharedWalletTest('accepts valid P2SH (Nested SegWit) address', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(TEST_ADDRESSES.testnet['p2sh-p2wpkh']);
       await input.blur();
@@ -102,7 +102,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveValue(TEST_ADDRESSES.testnet['p2sh-p2wpkh']);
     });
 
-    walletTest('accepts mainnet addresses', async ({ page }) => {
+    sharedWalletTest('accepts mainnet addresses', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       // Test mainnet P2WPKH
@@ -118,8 +118,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Invalid Address Input', () => {
-    walletTest('shows error for random text', async ({ page }) => {
+  sharedWalletTest.describe('Invalid Address Input', () => {
+    sharedWalletTest('shows error for random text', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill('notanaddress');
       await input.blur();
@@ -128,7 +128,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveClass(/border-red-500/, { timeout: 3000 });
     });
 
-    walletTest('rejects address with invalid checksum', async ({ page }) => {
+    sharedWalletTest('rejects address with invalid checksum', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       // Address with a corrupted checksum — flagged by client-side validation.
       await input.fill(INVALID_ADDRESSES[1]); // '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3'
@@ -137,7 +137,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveClass(/border-red-500/, { timeout: 3000 });
     });
 
-    walletTest('shows error for invalid bech32', async ({ page }) => {
+    sharedWalletTest('shows error for invalid bech32', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill('bc1invalidaddress');
       await input.blur();
@@ -145,7 +145,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveClass(/border-red-500/, { timeout: 3000 });
     });
 
-    walletTest('shows error for truncated address', async ({ page }) => {
+    sharedWalletTest('shows error for truncated address', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       // Address that's too short
       await input.fill(INVALID_ADDRESSES[3]); // '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNL'
@@ -155,8 +155,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Empty/Whitespace Handling', () => {
-    walletTest('field is required by default', async ({ page }) => {
+  sharedWalletTest.describe('Empty/Whitespace Handling', () => {
+    sharedWalletTest('field is required by default', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       // Check required attribute
@@ -164,14 +164,14 @@ walletTest.describe('DestinationInput Component', () => {
       expect(isRequired).not.toBeNull();
     });
 
-    walletTest('does not show error for empty field before interaction', async ({ page }) => {
+    sharedWalletTest('does not show error for empty field before interaction', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       // Before typing, should not show error
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('trims whitespace from input', async ({ page }) => {
+    sharedWalletTest('trims whitespace from input', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(`  ${TEST_ADDRESSES.testnet.p2wpkh}  `);
       await input.blur();
@@ -182,8 +182,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Asset Name Lookup', () => {
-    walletTest('accepts asset-like input for lookup', async ({ page }) => {
+  sharedWalletTest.describe('Asset Name Lookup', () => {
+    sharedWalletTest('accepts asset-like input for lookup', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       // Enter an asset name with .xcp suffix (required to trigger lookup)
@@ -202,7 +202,7 @@ walletTest.describe('DestinationInput Component', () => {
       }).toPass({ timeout: 5000 });
     });
 
-    walletTest('shows error for non-existent asset', async ({ page }) => {
+    sharedWalletTest('shows error for non-existent asset', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       // Enter a definitely non-existent asset
@@ -214,8 +214,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('allows clearing input', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('allows clearing input', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       await input.fill(TEST_ADDRESSES.testnet.p2wpkh);
@@ -225,7 +225,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('allows editing input', async ({ page }) => {
+    sharedWalletTest('allows editing input', async ({ page }) => {
       const input = compose.send.recipientInput(page);
 
       await input.fill(TEST_ADDRESSES.testnet.p2wpkh);
@@ -235,7 +235,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).toHaveValue(TEST_ADDRESSES.testnet.p2tr);
     });
 
-    walletTest('handles paste operation', async ({ page, context }) => {
+    sharedWalletTest('handles paste operation', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
       const input = compose.send.recipientInput(page);
@@ -253,8 +253,8 @@ walletTest.describe('DestinationInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('valid address does not prevent form submission', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('valid address does not prevent form submission', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill(TEST_ADDRESSES.testnet.p2wpkh);
       await input.blur();
@@ -268,7 +268,7 @@ walletTest.describe('DestinationInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('invalid address shows validation error', async ({ page }) => {
+    sharedWalletTest('invalid address shows validation error', async ({ page }) => {
       const input = compose.send.recipientInput(page);
       await input.fill('invalid-address');
       await input.blur();

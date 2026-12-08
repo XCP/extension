@@ -12,12 +12,12 @@
  * - Clearing and editing memo
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('MemoInput Component', () => {
+sharedWalletTest.describe('MemoInput Component', () => {
   // Navigate to asset send page which shows MemoInput
   // MemoInput is only visible for non-BTC assets
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     // Navigate to XCP send page (MemoInput only shows for non-BTC assets)
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
@@ -30,25 +30,25 @@ walletTest.describe('MemoInput Component', () => {
   // Helper to get the memo input
   const getMemoInput = (page: any) => page.locator('input[name="memo"]');
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders with Memo label', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders with Memo label', async ({ page }) => {
       const label = page.locator('label:has-text("Memo")');
       await expect(label).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('renders input field', async ({ page }) => {
+    sharedWalletTest('renders input field', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible();
       await expect(input).toBeEnabled();
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = getMemoInput(page);
       const placeholder = await input.getAttribute('placeholder');
       expect(placeholder?.toLowerCase()).toContain('memo');
     });
 
-    walletTest('is not required by default on send page', async ({ page }) => {
+    sharedWalletTest('is not required by default on send page', async ({ page }) => {
       // Memo is typically optional on send page
       const label = page.locator('label').filter({ hasText: 'Memo' });
       await expect(label).toBeVisible();
@@ -59,8 +59,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Valid Input', () => {
-    walletTest('accepts short memo', async ({ page }) => {
+  sharedWalletTest.describe('Valid Input', () => {
+    sharedWalletTest('accepts short memo', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('hello');
       await input.blur();
@@ -70,7 +70,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue('hello');
     });
 
-    walletTest('accepts memo at byte limit (34 bytes)', async ({ page }) => {
+    sharedWalletTest('accepts memo at byte limit (34 bytes)', async ({ page }) => {
       const input = getMemoInput(page);
       // 34 ASCII characters = 34 bytes
       const validMemo = 'a'.repeat(34);
@@ -80,7 +80,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('accepts empty memo (optional field)', async ({ page }) => {
+    sharedWalletTest('accepts empty memo (optional field)', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('');
       await input.blur();
@@ -89,7 +89,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('accepts memo with numbers', async ({ page }) => {
+    sharedWalletTest('accepts memo with numbers', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('Order #12345');
       await input.blur();
@@ -97,7 +97,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('accepts memo with special characters', async ({ page }) => {
+    sharedWalletTest('accepts memo with special characters', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('Hello! @world #2024');
       await input.blur();
@@ -106,8 +106,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Invalid Input', () => {
-    walletTest('accepts memo slightly over byte limit without immediate error', async ({ page }) => {
+  sharedWalletTest.describe('Invalid Input', () => {
+    sharedWalletTest('accepts memo slightly over byte limit without immediate error', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
 
@@ -121,7 +121,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue(longMemo);
     });
 
-    walletTest('shows error for very long memo', async ({ page }) => {
+    sharedWalletTest('shows error for very long memo', async ({ page }) => {
       const input = getMemoInput(page);
       const veryLongMemo = 'a'.repeat(100);
       await input.fill(veryLongMemo);
@@ -130,7 +130,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveClass(/border-red-500/, { timeout: 3000 });
     });
 
-    walletTest('multi-byte characters count correctly', async ({ page }) => {
+    sharedWalletTest('multi-byte characters count correctly', async ({ page }) => {
       const input = getMemoInput(page);
       // Unicode characters take more bytes
       // 12 emoji = 48 bytes (4 bytes each) - should exceed 34 byte limit
@@ -142,8 +142,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('allows clearing input', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('allows clearing input', async ({ page }) => {
       const input = getMemoInput(page);
 
       await input.fill('test memo');
@@ -153,7 +153,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('allows editing input', async ({ page }) => {
+    sharedWalletTest('allows editing input', async ({ page }) => {
       const input = getMemoInput(page);
 
       await input.fill('first memo');
@@ -163,7 +163,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue('second memo');
     });
 
-    walletTest('preserves value after blur', async ({ page }) => {
+    sharedWalletTest('preserves value after blur', async ({ page }) => {
       const input = getMemoInput(page);
 
       await input.fill('my memo');
@@ -177,7 +177,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue('my memo');
     });
 
-    walletTest('removes error when valid input is entered', async ({ page }) => {
+    sharedWalletTest('removes error when valid input is entered', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
 
@@ -199,8 +199,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('memo value is included in form', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('memo value is included in form', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('test');
 
@@ -209,7 +209,7 @@ walletTest.describe('MemoInput Component', () => {
       expect(name).toBe('memo');
     });
 
-    walletTest('memo is in form context', async ({ page }) => {
+    sharedWalletTest('memo is in form context', async ({ page }) => {
       const input = getMemoInput(page);
 
       // Check if input is part of a form
@@ -220,7 +220,7 @@ walletTest.describe('MemoInput Component', () => {
       expect(isInForm).toBe(true);
     });
 
-    walletTest('invalid memo does not crash form', async ({ page }) => {
+    sharedWalletTest('invalid memo does not crash form', async ({ page }) => {
       const input = getMemoInput(page);
 
       // Enter invalid memo
@@ -235,8 +235,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Edge Cases', () => {
-    walletTest('handles whitespace-only memo', async ({ page }) => {
+  sharedWalletTest.describe('Edge Cases', () => {
+    sharedWalletTest('handles whitespace-only memo', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('   ');
       await input.blur();
@@ -246,7 +246,7 @@ walletTest.describe('MemoInput Component', () => {
       expect(typeof value).toBe('string');
     });
 
-    walletTest('handles newline characters', async ({ page }) => {
+    sharedWalletTest('handles newline characters', async ({ page }) => {
       const input = getMemoInput(page);
       // Input type="text" typically strips newlines
       await input.fill('line1\nline2');
@@ -257,7 +257,7 @@ walletTest.describe('MemoInput Component', () => {
       expect(value.length).toBeGreaterThan(0);
     });
 
-    walletTest('handles tab characters', async ({ page }) => {
+    sharedWalletTest('handles tab characters', async ({ page }) => {
       const input = getMemoInput(page);
       await input.fill('hello\tworld');
       await input.blur();
@@ -266,7 +266,7 @@ walletTest.describe('MemoInput Component', () => {
       expect(value).toContain('hello');
     });
 
-    walletTest('handles paste operation', async ({ page }) => {
+    sharedWalletTest('handles paste operation', async ({ page }) => {
       const input = getMemoInput(page);
 
       // Fill directly (simulates paste)
@@ -276,7 +276,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).toHaveValue('pasted memo content');
     });
 
-    walletTest('handles exactly 34 bytes (boundary)', async ({ page }) => {
+    sharedWalletTest('handles exactly 34 bytes (boundary)', async ({ page }) => {
       const input = getMemoInput(page);
       // Exactly 34 ASCII characters
       const exactMemo = 'abcdefghijklmnopqrstuvwxyz12345678';
@@ -289,7 +289,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('handles 35 bytes (just over limit)', async ({ page }) => {
+    sharedWalletTest('handles 35 bytes (just over limit)', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
 
@@ -305,8 +305,8 @@ walletTest.describe('MemoInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('input has accessible name', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('input has accessible name', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
 
@@ -319,7 +319,7 @@ walletTest.describe('MemoInput Component', () => {
       await expect(label).toBeVisible();
     });
 
-    walletTest('input styling changes based on state', async ({ page }) => {
+    sharedWalletTest('input styling changes based on state', async ({ page }) => {
       const input = getMemoInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
 

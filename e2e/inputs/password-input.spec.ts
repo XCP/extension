@@ -14,11 +14,11 @@
  * We test on the security settings page where password change uses PasswordInput.
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('PasswordInput Component', () => {
+sharedWalletTest.describe('PasswordInput Component', () => {
   // Navigate to security settings which has password change functionality
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     await page.goto(`${baseUrl}/settings/security`);
@@ -31,8 +31,8 @@ walletTest.describe('PasswordInput Component', () => {
   const getPasswordInput = (page: any) => page.locator('input[type="password"]').first();
   const getToggleButton = (page: any) => page.locator('button[aria-label*="password" i]').first();
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders password input fields on security page', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders password input fields on security page', async ({ page }) => {
       // Look for password inputs (current password, new password, confirm password)
       const passwordInputs = page.locator('input[type="password"]');
       const count = await passwordInputs.count();
@@ -41,7 +41,7 @@ walletTest.describe('PasswordInput Component', () => {
       expect(count).toBeGreaterThan(0);
     });
 
-    walletTest('renders with correct input type', async ({ page }) => {
+    sharedWalletTest('renders with correct input type', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -49,14 +49,14 @@ walletTest.describe('PasswordInput Component', () => {
       expect(type).toBe('password');
     });
 
-    walletTest('has show/hide toggle button', async ({ page }) => {
+    sharedWalletTest('has show/hide toggle button', async ({ page }) => {
       const toggleButton = getToggleButton(page);
       await expect(toggleButton).toBeVisible();
     });
   });
 
-  walletTest.describe('Show/Hide Toggle', () => {
-    walletTest('clicking toggle shows password', async ({ page }) => {
+  sharedWalletTest.describe('Show/Hide Toggle', () => {
+    sharedWalletTest('clicking toggle shows password', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -74,7 +74,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(inputAfterToggle).toHaveAttribute('type', 'text');
     });
 
-    walletTest('clicking toggle again hides password', async ({ page }) => {
+    sharedWalletTest('clicking toggle again hides password', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -91,7 +91,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveAttribute('type', 'password');
     });
 
-    walletTest('toggle button has accessible label', async ({ page }) => {
+    sharedWalletTest('toggle button has accessible label', async ({ page }) => {
       const toggleButton = getToggleButton(page);
       await expect(toggleButton).toBeVisible();
 
@@ -100,7 +100,7 @@ walletTest.describe('PasswordInput Component', () => {
       expect(ariaLabel?.toLowerCase()).toContain('password');
     });
 
-    walletTest('aria-label changes when toggled', async ({ page }) => {
+    sharedWalletTest('aria-label changes when toggled', async ({ page }) => {
       const toggleButton = getToggleButton(page);
       await expect(toggleButton).toBeVisible();
 
@@ -118,8 +118,8 @@ walletTest.describe('PasswordInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('accepts password input', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('accepts password input', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -127,7 +127,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveValue('MySecurePassword123!');
     });
 
-    walletTest('password value is masked by default', async ({ page }) => {
+    sharedWalletTest('password value is masked by default', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -137,7 +137,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveAttribute('type', 'password');
     });
 
-    walletTest('allows clearing password', async ({ page }) => {
+    sharedWalletTest('allows clearing password', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -147,7 +147,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveValue('');
     });
 
-    walletTest('accepts special characters', async ({ page }) => {
+    sharedWalletTest('accepts special characters', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -157,7 +157,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveValue(specialPassword);
     });
 
-    walletTest('accepts unicode characters', async ({ page }) => {
+    sharedWalletTest('accepts unicode characters', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -167,7 +167,7 @@ walletTest.describe('PasswordInput Component', () => {
       await expect(passwordInput).toHaveValue(unicodePassword);
     });
 
-    walletTest('handles very long password', async ({ page }) => {
+    sharedWalletTest('handles very long password', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -178,8 +178,8 @@ walletTest.describe('PasswordInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('has name attribute for form submission', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('has name attribute for form submission', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -187,7 +187,7 @@ walletTest.describe('PasswordInput Component', () => {
       expect(name).toBeTruthy();
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 
@@ -196,7 +196,7 @@ walletTest.describe('PasswordInput Component', () => {
       expect(placeholder).toBeTruthy();
     });
 
-    walletTest('toggle button is keyboard accessible', async ({ page }) => {
+    sharedWalletTest('toggle button is keyboard accessible', async ({ page }) => {
       const toggleButton = getToggleButton(page);
       await expect(toggleButton).toBeVisible();
 
@@ -216,8 +216,8 @@ walletTest.describe('PasswordInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Context', () => {
-    walletTest('password input is in structured container', async ({ page }) => {
+  sharedWalletTest.describe('Form Context', () => {
+    sharedWalletTest('password input is in structured container', async ({ page }) => {
       const passwordInput = getPasswordInput(page);
       await expect(passwordInput).toBeVisible();
 

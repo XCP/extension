@@ -435,6 +435,65 @@ export const walletTest = base.extend<WalletFixtures>({
   },
 });
 
+/**
+ * Shared-wallet test - launches Chromium and creates the wallet once per Playwright worker,
+ * opening a fresh extension tab per test. Only for stateless / read-only specs that do not
+ * mutate keychain state, storage settings, or context-level routes.
+ */
+export const sharedWalletTest = base.extend<
+  { context: BrowserContext; page: Page; extensionId: string },
+  { sharedContext: BrowserContext; sharedExtensionId: string }
+>({
+  sharedContext: [async ({}, use, workerInfo) => {
+    const { context, contextPath } = await launchExtension(`shared-w${workerInfo.workerIndex}`);
+    await context.route('https://mempool.space/api/v1/fees/precise', route => route.fulfill({
+      json: { fastestFee: 3, halfHourFee: 2, hourFee: 1 },
+    }));
+    await context.route('https://blockstream.info/api/fee-estimates', route => route.fulfill({
+      json: { '2': 3, '3': 2, '6': 1 },
+    }));
+    const setupPage = context.pages().find(p => p.url().includes('chrome-extension://'));
+    if (!setupPage) throw new Error('Extension page not found');
+    await setupWallet(setupPage);
+    await use(context);
+    await cleanup(context, contextPath);
+  }, { scope: 'worker' }],
+
+  sharedExtensionId: [async ({ sharedContext }, use) => {
+    for (const sw of sharedContext.serviceWorkers()) {
+      const match = sw.url().match(/chrome-extension:\/\/([^/]+)/);
+      if (match?.[1]) {
+        await use(match[1]);
+        return;
+      }
+    }
+    for (const p of sharedContext.pages()) {
+      const match = p.url().match(/chrome-extension:\/\/([^/]+)/);
+      if (match?.[1]) {
+        await use(match[1]);
+        return;
+      }
+    }
+    throw new Error('Extension ID not found');
+  }, { scope: 'worker' }],
+
+  context: async ({ sharedContext }, use) => {
+    await use(sharedContext);
+  },
+
+  extensionId: async ({ sharedExtensionId }, use) => {
+    await use(sharedExtensionId);
+  },
+
+  page: async ({ sharedContext, sharedExtensionId }, use) => {
+    const page = await sharedContext.newPage();
+    await page.goto(`chrome-extension://${sharedExtensionId}/popup.html#/index`);
+    await page.waitForLoadState('domcontentloaded');
+    await use(page);
+    await page.close().catch(() => {});
+  },
+});
+
 // ============================================================================
 // Exports
 // ============================================================================
