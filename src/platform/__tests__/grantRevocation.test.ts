@@ -12,7 +12,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bufferToBase64 } from '@/core/encryption/buffer';
-import { deriveKey } from '@/core/encryption/encryption';
+import { deriveKeyForKdf } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
 import { decryptKeychain, encryptKeychainRecord } from '@/core/wallet/keychainCrypto';
 import * as sessionManager from '@/platform/auth/sessionManager';
@@ -138,10 +138,11 @@ describe('revoking access fails closed', () => {
     await walletManager.lockKeychain();
     await sessionManager.clearAllUnlockedSecrets();
     const salt = new Uint8Array(16).fill(7);
-    key = await deriveKey(password, salt, 500_000);
+    const fastArgon2 = { algorithm: 'argon2id' as const, m: 19_456, t: 1, p: 1 };
+    key = await deriveKeyForKdf(password, salt, fastArgon2);
     state.record = await encryptKeychainRecord(
       { version: 1, wallets: [], settings: { ...DEFAULT_SETTINGS } },
-      key, bufferToBase64(salt), 500_000,
+      key, bufferToBase64(salt), fastArgon2,
     );
     await walletManager.unlockKeychain(password);
     const wallet = await walletManager.createMnemonicWallet(MNEMONIC, password);

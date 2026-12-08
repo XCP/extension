@@ -44,6 +44,25 @@ describe('walletStorage.ts', () => {
       const result = await getKeychainRecord();
       expect(result).toBeNull();
     });
+
+    it('accepts valid Argon2id keychain records and rejects weakened Argon2id parameters', async () => {
+      const validRecord: KeychainRecord = {
+        version: 1,
+        kdf: { algorithm: 'argon2id', m: 32_768, t: 2, p: 1 },
+        salt: 'dGVzdC1zYWx0',
+        encryptedKeychain: 'encrypted-keychain-data',
+      };
+      await saveKeychainRecord(validRecord);
+      expect(await getKeychainRecord()).toEqual(validRecord);
+
+      await fakeBrowser.storage.local.set({
+        keychainRecord_test: {
+          ...validRecord,
+          kdf: { algorithm: 'argon2id', m: 1024, t: 1, p: 1 },
+        },
+      });
+      expect(await getKeychainRecord()).toBeNull();
+    });
   });
 
   describe('assertNoKeychainRecord', () => {
@@ -191,7 +210,7 @@ describe('walletStorage.ts', () => {
       const result = await getKeychainRecord();
       expect(result).toEqual(record);
       expect(result?.version).toBe(1);
-      expect(result?.kdf.iterations).toBe(600000);
+      expect(result?.kdf).toEqual({ iterations: 600000 });
       expect(result?.salt).toBe('dGVzdC1zYWx0');
       expect(result?.encryptedKeychain).toBe('encrypted-keychain-data');
     });

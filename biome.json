@@ -84,7 +84,7 @@
         "src/entrypoints/popup/**",
         "src/entrypoints/sidepanel/**",
         "src/entrypoints/content.ts",
-        "src/entrypoints/injected.ts",
+        "src/entrypoints/injected.content.ts",
         "!**/__tests__/**",
         "!**/*.test.ts",
         "!**/*.test.tsx"

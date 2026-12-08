@@ -416,6 +416,7 @@ export const apiClient = {
       },
       body,
       timeout,
+      reportStatus: config?.reportStatus,
     }, config?.signal), config?.retries, config?.retryOnTimeout);
   },
 
@@ -430,6 +431,7 @@ export const apiClient = {
       method: 'DELETE',
       headers: config?.headers ? { ...config.headers } : undefined,
       timeout,
+      reportStatus: config?.reportStatus,
     }, config?.signal), config?.retries, config?.retryOnTimeout);
   },
 
@@ -451,6 +453,7 @@ export const apiClient = {
       },
       body,
       timeout,
+      reportStatus: config?.reportStatus,
     }, config?.signal), config?.retries, config?.retryOnTimeout);
   },
 };

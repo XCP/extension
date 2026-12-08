@@ -6,6 +6,7 @@
  */
 
 import { storage } from '#imports';
+import { isValidKdf } from '@/core/encryption/encryption';
 import type { KeychainRecord } from '@/types/wallet';
 
 /**
@@ -33,9 +34,7 @@ function isValidKeychainRecord(value: unknown): value is KeychainRecord {
     typeof obj.version === 'number' &&
     typeof obj.salt === 'string' &&
     typeof obj.encryptedKeychain === 'string' &&
-    obj.kdf !== null &&
-    typeof obj.kdf === 'object' &&
-    typeof (obj.kdf as Record<string, unknown>).iterations === 'number'
+    isValidKdf(obj.kdf)
   );
 }
 

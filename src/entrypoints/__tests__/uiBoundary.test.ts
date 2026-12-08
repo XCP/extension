@@ -23,7 +23,7 @@ const UI_ENTRIES = [
   // The side panel loads the popup's main.tsx too.
   'src/entrypoints/popup/main.tsx',
   'src/entrypoints/content.ts',
-  'src/entrypoints/injected.ts',
+  'src/entrypoints/injected.content.ts',
 ];
 
 /** Background-only, as in biome.json's noRestrictedImports override. Paths relative to src/. */

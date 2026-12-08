@@ -1,4 +1,4 @@
-import { defineContentScript, injectScript } from '#imports';
+import { defineContentScript } from '#imports';
 import { MESSAGE_TARGETS, MESSAGE_TYPES } from '@/constants/messaging';
 import { isRecord } from '@/core/isRecord';
 import { classifyProviderError, JSON_RPC_ERROR_CODES, ProviderError, reloadRequiredError } from '@/core/rpcErrors';
@@ -153,14 +153,6 @@ export default defineContentScript({
     window.addEventListener('message', (event) => void messageHandler(event));
 
     console.log('XCP Wallet content script loaded on:', window.location.href);
-
-    try {
-      await injectScript("/injected.js", {
-        keepInDom: true,
-      });
-    } catch (error) {
-      console.error('Failed to inject XCP Wallet provider:', error);
-    }
 
     // BFCache handling: disconnect stale ports before freeze, reconnect on restore.
     window.addEventListener('pagehide', (event) => {

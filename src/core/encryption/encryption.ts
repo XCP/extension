@@ -1,4 +1,6 @@
+import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { base64ToBuffer, bufferToBase64, combineBuffers, generateRandomBytes } from '@/core/encryption/buffer';
+import type { Argon2idKdf, KeychainKdf, Pbkdf2Kdf } from '@/types/wallet';
 
 // Crypto constants
 const IV_BYTES = 12;
@@ -13,6 +15,66 @@ const MIN_ENCRYPTED_SIZE = IV_BYTES + GCM_TAG_BYTES;
 export const MIN_PASSWORD_LENGTH = 8;
 const MIN_ITERATIONS = 500_000;
 const MIN_SALT_BYTES = 16;
+
+// Argon2id bounds: 32 MiB / t=2 / p=1 exceeds OWASP's 19 MiB floor (~1.7x), stays safely within
+// Chrome MV3 service-worker memory budgets, and unlocks faster than 600K PBKDF2.
+export const MIN_ARGON2_MEMORY_KIB = 19_456;
+export const MAX_ARGON2_MEMORY_KIB = 262_144;
+export const MIN_ARGON2_TIME = 1;
+export const MAX_ARGON2_TIME = 16;
+export const MIN_ARGON2_PARALLELISM = 1;
+export const MAX_ARGON2_PARALLELISM = 4;
+const ARGON2_ASYNC_TICK_MS = 50;
+
+export const DEFAULT_ARGON2_KDF: Argon2idKdf = {
+  algorithm: 'argon2id',
+  m: 32_768,
+  t: 2,
+  p: 1,
+};
+
+export function isLegacyKdf(kdf: KeychainKdf): kdf is Pbkdf2Kdf {
+  return kdf.algorithm !== 'argon2id';
+}
+
+export function isValidKdf(value: unknown): value is KeychainKdf {
+  if (!value || typeof value !== 'object') return false;
+  const obj = value as Record<string, unknown>;
+  if (obj.algorithm === 'argon2id') {
+    return (
+      typeof obj.m === 'number' && Number.isInteger(obj.m)
+      && obj.m >= MIN_ARGON2_MEMORY_KIB && obj.m <= MAX_ARGON2_MEMORY_KIB
+      && typeof obj.t === 'number' && Number.isInteger(obj.t)
+      && obj.t >= MIN_ARGON2_TIME && obj.t <= MAX_ARGON2_TIME
+      && typeof obj.p === 'number' && Number.isInteger(obj.p)
+      && obj.p >= MIN_ARGON2_PARALLELISM && obj.p <= MAX_ARGON2_PARALLELISM
+    );
+  }
+  if (obj.algorithm !== undefined && obj.algorithm !== 'pbkdf2-sha256') return false;
+  return typeof obj.iterations === 'number' && Number.isInteger(obj.iterations) && obj.iterations > 0;
+}
+
+export function validateArgon2KeyDerivation(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  params: Pick<Argon2idKdf, 'm' | 't' | 'p'>
+): void {
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+  if (!salt || salt.byteLength < MIN_SALT_BYTES) {
+    throw new Error(`Salt must be at least ${MIN_SALT_BYTES} bytes`);
+  }
+  if (!Number.isInteger(params.m) || params.m < MIN_ARGON2_MEMORY_KIB || params.m > MAX_ARGON2_MEMORY_KIB) {
+    throw new Error(`Argon2id memory must be between ${MIN_ARGON2_MEMORY_KIB} and ${MAX_ARGON2_MEMORY_KIB} KiB`);
+  }
+  if (!Number.isInteger(params.t) || params.t < MIN_ARGON2_TIME || params.t > MAX_ARGON2_TIME) {
+    throw new Error(`Argon2id time cost must be between ${MIN_ARGON2_TIME} and ${MAX_ARGON2_TIME}`);
+  }
+  if (!Number.isInteger(params.p) || params.p < MIN_ARGON2_PARALLELISM || params.p > MAX_ARGON2_PARALLELISM) {
+    throw new Error(`Argon2id parallelism must be between ${MIN_ARGON2_PARALLELISM} and ${MAX_ARGON2_PARALLELISM}`);
+  }
+}
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -60,6 +122,53 @@ export async function deriveKey(
 }
 
 /**
+ * Derives an extractable AES-256-GCM master key using memory-hard Argon2id.
+ * Yields periodically (`asyncTick`) so the MV3 service-worker event loop stays responsive,
+ * and zeroes both password bytes and raw derived key bytes immediately after WebCrypto import.
+ */
+export async function deriveKeyArgon2id(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  params: Pick<Argon2idKdf, 'm' | 't' | 'p'> = DEFAULT_ARGON2_KDF
+): Promise<CryptoKey> {
+  validateArgon2KeyDerivation(password, salt, params);
+
+  const passwordBytes = encoder.encode(password);
+  let rawKey: Uint8Array<ArrayBuffer> | null = null;
+  try {
+    rawKey = await argon2idAsync(passwordBytes, salt, {
+      m: params.m,
+      t: params.t,
+      p: params.p,
+      dkLen: AES_KEY_BITS / 8,
+      asyncTick: ARGON2_ASYNC_TICK_MS,
+    });
+    return await crypto.subtle.importKey(
+      'raw',
+      rawKey,
+      { name: 'AES-GCM', length: AES_KEY_BITS },
+      true, // extractable - needed for session storage
+      ['encrypt', 'decrypt']
+    );
+  } finally {
+    passwordBytes.fill(0);
+    rawKey?.fill(0);
+  }
+}
+
+/** Dispatches key derivation according to the stored KDF descriptor (PBKDF2 v1 or Argon2id). */
+export async function deriveKeyForKdf(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  kdf: KeychainKdf
+): Promise<CryptoKey> {
+  if (kdf.algorithm === 'argon2id') {
+    return deriveKeyArgon2id(password, salt, kdf);
+  }
+  return deriveKey(password, salt, kdf.iterations);
+}
+
+/**
  * Exports a CryptoKey to base64 string for session storage.
  *
  * @param key - The CryptoKey to export
@@ -67,7 +176,12 @@ export async function deriveKey(
  */
 export async function exportKey(key: CryptoKey): Promise<string> {
   const exported = await crypto.subtle.exportKey('raw', key);
-  return bufferToBase64(exported);
+  const bytes = new Uint8Array(exported);
+  try {
+    return bufferToBase64(bytes);
+  } finally {
+    bytes.fill(0);
+  }
 }
 
 /**
@@ -78,13 +192,17 @@ export async function exportKey(key: CryptoKey): Promise<string> {
  */
 export async function importKey(keyBase64: string): Promise<CryptoKey> {
   const keyBytes = base64ToBuffer(keyBase64);
-  return crypto.subtle.importKey(
-    'raw',
-    keyBytes,
-    { name: 'AES-GCM', length: AES_KEY_BITS },
-    false, // not extractable after import (security)
-    ['encrypt', 'decrypt']
-  );
+  try {
+    return await crypto.subtle.importKey(
+      'raw',
+      keyBytes,
+      { name: 'AES-GCM', length: AES_KEY_BITS },
+      false, // not extractable after import (security)
+      ['encrypt', 'decrypt']
+    );
+  } finally {
+    keyBytes.fill(0);
+  }
 }
 
 /**
@@ -93,21 +211,33 @@ export async function importKey(keyBase64: string): Promise<CryptoKey> {
  *
  * @param data - The plaintext string to encrypt
  * @param key - The AES-GCM CryptoKey
+ * @param additionalData - Optional AAD bound into the GCM authentication tag
  * @returns Base64-encoded IV + ciphertext
  */
-export async function encryptWithKey(data: string, key: CryptoKey): Promise<string> {
+export async function encryptWithKey(
+  data: string,
+  key: CryptoKey,
+  additionalData?: Uint8Array<ArrayBuffer>
+): Promise<string> {
   const iv = generateRandomBytes(IV_BYTES);
   const plaintext = encoder.encode(data);
 
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv, tagLength: GCM_TAG_LENGTH },
-    key,
-    plaintext as BufferSource
-  );
+  try {
+    const algorithm: AesGcmParams = additionalData
+      ? { name: 'AES-GCM', iv, tagLength: GCM_TAG_LENGTH, additionalData }
+      : { name: 'AES-GCM', iv, tagLength: GCM_TAG_LENGTH };
+    const ciphertext = await crypto.subtle.encrypt(
+      algorithm,
+      key,
+      plaintext as BufferSource
+    );
 
-  // Combine IV + ciphertext
-  const combined = combineBuffers(iv, new Uint8Array(ciphertext));
-  return bufferToBase64(combined);
+    // Combine IV + ciphertext
+    const combined = combineBuffers(iv, new Uint8Array(ciphertext));
+    return bufferToBase64(combined);
+  } finally {
+    plaintext.fill(0);
+  }
 }
 
 /**
@@ -118,10 +248,15 @@ export async function encryptWithKey(data: string, key: CryptoKey): Promise<stri
  *
  * @param encrypted - Base64-encoded IV + ciphertext
  * @param key - The AES-GCM CryptoKey
+ * @param additionalData - Optional AAD that must match what was authenticated during encryption
  * @returns Decrypted plaintext string
  * @throws Error if decryption fails
  */
-export async function decryptWithKey(encrypted: string, key: CryptoKey): Promise<string> {
+export async function decryptWithKey(
+  encrypted: string,
+  key: CryptoKey,
+  additionalData?: Uint8Array<ArrayBuffer>
+): Promise<string> {
   let combined: Uint8Array;
   try {
     combined = base64ToBuffer(encrypted);
@@ -142,8 +277,11 @@ export async function decryptWithKey(encrypted: string, key: CryptoKey): Promise
   let decryptionError: Error | null = null;
 
   try {
+    const algorithm: AesGcmParams = additionalData
+      ? { name: 'AES-GCM', iv: iv as BufferSource, tagLength: GCM_TAG_LENGTH, additionalData }
+      : { name: 'AES-GCM', iv: iv as BufferSource, tagLength: GCM_TAG_LENGTH };
     decryptedBuffer = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: iv as BufferSource, tagLength: GCM_TAG_LENGTH },
+      algorithm,
       key,
       ciphertext
     );
@@ -164,7 +302,11 @@ export async function decryptWithKey(encrypted: string, key: CryptoKey): Promise
     throw new Error('Failed to decrypt: invalid password or corrupted data');
   }
 
-  return decoder.decode(decryptedBuffer);
+  try {
+    return decoder.decode(decryptedBuffer);
+  } finally {
+    new Uint8Array(decryptedBuffer).fill(0);
+  }
 }
 
 /**
@@ -172,11 +314,16 @@ export async function decryptWithKey(encrypted: string, key: CryptoKey): Promise
  *
  * @param obj - The object to encrypt
  * @param key - The AES-GCM CryptoKey
+ * @param additionalData - Optional AAD bound into the GCM authentication tag
  * @returns Base64-encoded encrypted data
  */
-export async function encryptJsonWithKey<T>(obj: T, key: CryptoKey): Promise<string> {
+export async function encryptJsonWithKey<T>(
+  obj: T,
+  key: CryptoKey,
+  additionalData?: Uint8Array<ArrayBuffer>
+): Promise<string> {
   const json = JSON.stringify(obj);
-  return encryptWithKey(json, key);
+  return encryptWithKey(json, key, additionalData);
 }
 
 /**
@@ -187,8 +334,12 @@ export async function encryptJsonWithKey<T>(obj: T, key: CryptoKey): Promise<str
  * @returns The decrypted and parsed object
  * @throws Error if decryption or JSON parsing fails
  */
-export async function decryptJsonWithKey<T>(encrypted: string, key: CryptoKey): Promise<T> {
-  const json = await decryptWithKey(encrypted, key);
+export async function decryptJsonWithKey<T>(
+  encrypted: string,
+  key: CryptoKey,
+  additionalData?: Uint8Array<ArrayBuffer>
+): Promise<T> {
+  const json = await decryptWithKey(encrypted, key, additionalData);
 
   // Parse JSON with error handling to avoid leaking decrypted content in error messages
   try {

@@ -35,10 +35,23 @@ export async function validateCounterpartyApi(url: string): Promise<ApiValidatio
     return { isValid: false, error: "API URL is required", diagnostic: { code: 'url_required' } };
   }
 
+  let parsedUrl: URL;
   try {
-    new URL(url);
+    parsedUrl = new URL(url);
   } catch {
     return { isValid: false, error: "Invalid URL format", diagnostic: { code: 'invalid_url' } };
+  }
+
+  // Require HTTPS for remote nodes so asset divisibility and UTXO metadata cannot be MITMed.
+  // Local HTTP is permitted only for loopback development nodes, matching the provider policy.
+  const isLocalHttp = parsedUrl.protocol === 'http:'
+    && (parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1' || parsedUrl.hostname === '[::1]');
+  if (parsedUrl.protocol !== 'https:' && !isLocalHttp) {
+    return {
+      isValid: false,
+      error: "API URL must use HTTPS (except localhost)",
+      diagnostic: { code: 'invalid_url' },
+    };
   }
 
   // Create abort controller for timeout

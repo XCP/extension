@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bufferToBase64, generateRandomBytes } from '@/core/encryption/buffer';
-import { deriveKey, encryptJsonWithKey } from '@/core/encryption/encryption';
+import { deriveKey, deriveKeyArgon2id, encryptJsonWithKey } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
 import type { Keychain } from '@/types/wallet';
 import { decryptKeychain, encryptKeychainRecord, KEYCHAIN_VERSION, parseKeychain } from '../keychainCrypto';
@@ -22,7 +22,7 @@ describe('keychainCrypto', () => {
     const record = await encryptKeychainRecord(keychain, key, bufferToBase64(salt), ITERATIONS);
 
     expect(record.version).toBe(KEYCHAIN_VERSION);
-    expect(record.kdf.iterations).toBe(ITERATIONS);
+    expect(record.kdf).toEqual({ iterations: ITERATIONS });
     expect(record.salt).toBe(bufferToBase64(salt));
     expect(typeof record.encryptedKeychain).toBe('string');
 
@@ -97,6 +97,25 @@ describe('keychainCrypto', () => {
     { version: 1, wallets: [], settings: { providerCapabilities: { 'https://example.com': { pairedAddresses: 1 } } } },
   ])('rejects malformed keychain data without including decrypted values: %j', value => {
     expect(() => parseKeychain(value)).toThrow('Invalid keychain data');
+  });
+
+  it('round-trips an Argon2id keychain and rejects tampered KDF/salt header metadata via AAD', async () => {
+    const salt = generateRandomBytes(16);
+    const kdf = { algorithm: 'argon2id' as const, m: 19_456, t: 1, p: 1 };
+    const key = await deriveKeyArgon2id('correct-horse-battery', salt, kdf);
+    const keychain = sampleKeychain();
+
+    const record = await encryptKeychainRecord(keychain, key, bufferToBase64(salt), kdf);
+    expect(record.kdf).toEqual(kdf);
+    expect(await decryptKeychain(record, key)).toEqual(keychain);
+
+    // Tampering with outer KDF params or salt must fail GCM authentication.
+    await expect(
+      decryptKeychain({ ...record, kdf: { ...kdf, m: 32_768 } }, key)
+    ).rejects.toThrow();
+    await expect(
+      decryptKeychain({ ...record, salt: bufferToBase64(generateRandomBytes(16)) }, key)
+    ).rejects.toThrow();
   });
 
   it('rejects unsupported versions before returning a typed keychain', () => {

@@ -1,15 +1,18 @@
-import { beforeEach, describe, expect, it, } from 'vitest';
-import { deriveKeyAsync } from '@/platform/encryption/keyDerivation';
-import { generateRandomBytes } from '../buffer';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { encodeString, generateRandomBytes } from '../buffer';
 import {
+  DEFAULT_ARGON2_KDF,
   DEFAULT_PBKDF2_ITERATIONS,
   decryptJsonWithKey,
   decryptWithKey,
   deriveKey,
+  deriveKeyArgon2id,
+  deriveKeyForKdf,
   encryptJsonWithKey,
   encryptWithKey,
   exportKey,
   importKey,
+  isValidKdf,
 } from '../encryption';
 
 // Test constants matching encryption.ts security requirements
@@ -143,49 +146,78 @@ describe('encryption.ts', () => {
     });
   });
 
-  describe('deriveKeyAsync', () => {
-    // In test environment, deriveKeyAsync falls back to deriveKey (no worker)
-    // So these tests verify the same validation logic applies
+  describe('deriveKeyArgon2id / deriveKeyForKdf', () => {
+    const FAST_ARGON2 = { m: 19_456, t: 1, p: 1 };
 
     describe('validation', () => {
-      it('should reject empty password', async () => {
+      it('should reject empty or short passwords', async () => {
         const salt = generateRandomBytes(MIN_SALT_SIZE);
-        await expect(deriveKeyAsync(EMPTY_PASSWORD, salt)).rejects.toThrow(
+        await expect(deriveKeyArgon2id(EMPTY_PASSWORD, salt, FAST_ARGON2)).rejects.toThrow(
           'Password must be at least 8 characters'
         );
-      });
-
-      it('should reject password shorter than 8 characters', async () => {
-        const salt = generateRandomBytes(MIN_SALT_SIZE);
-        await expect(deriveKeyAsync(SHORT_PASSWORD, salt)).rejects.toThrow(
+        await expect(deriveKeyArgon2id(SHORT_PASSWORD, salt, FAST_ARGON2)).rejects.toThrow(
           'Password must be at least 8 characters'
         );
       });
 
       it('should reject salt smaller than 16 bytes', async () => {
         const smallSalt = generateRandomBytes(15);
-        await expect(deriveKeyAsync(VALID_PASSWORD, smallSalt)).rejects.toThrow(
+        await expect(deriveKeyArgon2id(VALID_PASSWORD, smallSalt, FAST_ARGON2)).rejects.toThrow(
           'Salt must be at least 16 bytes'
         );
       });
 
-      it('should reject iterations below 500,000', async () => {
+      it('should reject out-of-bounds Argon2id parameters', async () => {
         const salt = generateRandomBytes(MIN_SALT_SIZE);
-        await expect(deriveKeyAsync(VALID_PASSWORD, salt, LOW_ITERATIONS)).rejects.toThrow(
-          'PBKDF2 iterations must be at least 500000'
+        await expect(deriveKeyArgon2id(VALID_PASSWORD, salt, { m: 1024, t: 1, p: 1 })).rejects.toThrow(
+          'Argon2id memory must be between'
         );
+        await expect(deriveKeyArgon2id(VALID_PASSWORD, salt, { m: 19_456, t: 0, p: 1 })).rejects.toThrow(
+          'Argon2id time cost must be between'
+        );
+        await expect(deriveKeyArgon2id(VALID_PASSWORD, salt, { m: 19_456, t: 1, p: 0 })).rejects.toThrow(
+          'Argon2id parallelism must be between'
+        );
+      });
+
+      it('validates KDF descriptors for both PBKDF2 and Argon2id', () => {
+        expect(isValidKdf({ iterations: 600_000 })).toBe(true);
+        expect(isValidKdf({ algorithm: 'pbkdf2-sha256', iterations: 600_000 })).toBe(true);
+        expect(isValidKdf(DEFAULT_ARGON2_KDF)).toBe(true);
+        expect(isValidKdf({ algorithm: 'argon2id', m: 1024, t: 2, p: 1 })).toBe(false);
+        expect(isValidKdf({ algorithm: 'unknown', iterations: 600_000 })).toBe(false);
+        expect(isValidKdf(null)).toBe(false);
       });
     });
 
     describe('key derivation', () => {
-      it('should derive a CryptoKey (fallback path)', async () => {
+      it('derives deterministic AES-256-GCM keys via Argon2id and dispatches via deriveKeyForKdf', async () => {
         const salt = generateRandomBytes(MIN_SALT_SIZE);
-        const key = await deriveKeyAsync(VALID_PASSWORD, salt);
+        const kdf = { algorithm: 'argon2id' as const, ...FAST_ARGON2 };
+        const key1 = await deriveKeyArgon2id(VALID_PASSWORD, salt, FAST_ARGON2);
+        const key2 = await deriveKeyForKdf(VALID_PASSWORD, salt, kdf);
+        const keyDifferent = await deriveKeyArgon2id('DifferentPass1', salt, FAST_ARGON2);
 
-        expect(key).toBeDefined();
-        expect(key.type).toBe('secret');
-        expect(key.algorithm.name).toBe('AES-GCM');
+        expect(key1.type).toBe('secret');
+        expect(key1.algorithm.name).toBe('AES-GCM');
+        expect(key1.extractable).toBe(true);
+        expect(await exportKey(key1)).toBe(await exportKey(key2));
+        expect(await exportKey(key1)).not.toBe(await exportKey(keyDifferent));
       });
+    });
+  });
+
+  describe('AES-GCM additional authenticated data (AAD)', () => {
+    it('binds ciphertext to AAD and rejects tampered or missing AAD', async () => {
+      const salt = generateRandomBytes(MIN_SALT_SIZE);
+      const key = await deriveKey(VALID_PASSWORD, salt);
+      const aad = encodeString('xcp-keychain:v1:argon2id:32768:2:1:salt');
+      const wrongAad = encodeString('xcp-keychain:v1:argon2id:19456:2:1:salt');
+
+      const encrypted = await encryptWithKey('secret-vault', key, aad);
+      expect(await decryptWithKey(encrypted, key, aad)).toBe('secret-vault');
+      await expect(decryptWithKey(encrypted, key, wrongAad)).rejects.toThrow();
+      await expect(decryptWithKey(encrypted, key)).rejects.toThrow();
     });
   });
 

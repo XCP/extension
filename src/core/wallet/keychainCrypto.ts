@@ -1,17 +1,19 @@
 /**
- * Keychain encrypt/decrypt for an already-derived master key. KDF derivation
- * stays with the caller so the unlock path can use the off-thread worker.
+ * Keychain encrypt/decrypt for an already-derived master key.
+ * Argon2id records bind their outer header (version, KDF parameters, salt) via AES-GCM AAD;
+ * legacy PBKDF2 v1 records decrypt without AAD for full backward compatibility.
  */
 
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
 import { sanitizeCoinLocks } from '@/core/bitcoin/coinLocks';
+import { encodeString } from '@/core/encryption/buffer';
 import { decryptJsonWithKey, encryptJsonWithKey } from '@/core/encryption/encryption';
 import { isRecord } from '@/core/isRecord';
 import { type AppSettings, DEFAULT_SETTINGS, MAX_ORDER_EXPIRATION, VALID_AUTO_LOCK_TIMERS } from '@/core/settings';
 import { MAX_ADDRESSES_PER_WALLET, MAX_WALLETS } from '@/core/wallet/constants';
 import { sanitizeZeldOutpointEntries } from '@/core/zeld/knownOutpoints';
 import { isValidZeldHuntSeconds } from '@/core/zeld/protocol';
-import type { Keychain, KeychainRecord, WalletRecord } from '@/types/wallet';
+import type { Keychain, KeychainKdf, KeychainRecord, WalletRecord } from '@/types/wallet';
 
 /** Keychain blob schema version. */
 export const KEYCHAIN_VERSION = 1;
@@ -103,17 +105,32 @@ export function parseKeychain(value: unknown): Keychain {
   return keychain;
 }
 
+/**
+ * Canonical AAD binding the outer KeychainRecord header to the AES-GCM tag.
+ * Omitted for legacy PBKDF2 v1 vaults (which were encrypted without AAD).
+ */
+function keychainRecordAad(
+  version: number,
+  kdf: KeychainKdf,
+  salt: string
+): Uint8Array<ArrayBuffer> | undefined {
+  if (kdf.algorithm !== 'argon2id') return undefined;
+  return encodeString(`xcp-keychain:v${version}:argon2id:${kdf.m}:${kdf.t}:${kdf.p}:${salt}`);
+}
+
 /** Encrypt a keychain into a storable record. */
 export async function encryptKeychainRecord(
   keychain: Keychain,
   masterKey: CryptoKey,
   salt: string,
-  iterations: number,
+  kdf: KeychainKdf | number,
 ): Promise<KeychainRecord> {
-  const encryptedKeychain = await encryptJsonWithKey(keychain, masterKey);
+  const normalizedKdf: KeychainKdf = typeof kdf === 'number' ? { iterations: kdf } : { ...kdf };
+  const aad = keychainRecordAad(KEYCHAIN_VERSION, normalizedKdf, salt);
+  const encryptedKeychain = await encryptJsonWithKey(keychain, masterKey, aad);
   return {
     version: KEYCHAIN_VERSION,
-    kdf: { iterations },
+    kdf: normalizedKdf,
     salt,
     encryptedKeychain,
   };
@@ -121,6 +138,7 @@ export async function encryptKeychainRecord(
 
 /** Decrypt a keychain record. */
 export async function decryptKeychain(record: KeychainRecord, masterKey: CryptoKey): Promise<Keychain> {
-  const decrypted = await decryptJsonWithKey<unknown>(record.encryptedKeychain, masterKey);
+  const aad = keychainRecordAad(record.version, record.kdf, record.salt);
+  const decrypted = await decryptJsonWithKey<unknown>(record.encryptedKeychain, masterKey, aad);
   return parseKeychain(decrypted);
 }

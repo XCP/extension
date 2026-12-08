@@ -30,14 +30,6 @@ export default defineConfig({
     name: '__MSG_appName__',
     description: '__MSG_appDescription__',
     default_locale: 'en',
-    web_accessible_resources: [
-      {
-        resources: ['injected.js'],
-        // Mirror the content-script matches so injected.js isn't probeable on
-        // pages where the provider is never injected (fingerprinting surface).
-        matches: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
-      },
-    ],
     optional_permissions: ['clipboardRead', 'clipboardWrite'],
     permissions: [
       'sidePanel',

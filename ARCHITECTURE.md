@@ -44,7 +44,7 @@ without React or importing background service implementations. New browser lifec
 in `platform`; new transaction rules and pure transformations belong in `core`.
 
 Browser runtime owners live in `platform`: Trezor transport in `hardware`, hunt workers in
-`zeld`, worker-backed KDF in `encryption`, and replay/coin-lock state in their named modules.
+`zeld`, and replay/coin-lock state in their named modules.
 Core retains crypto operations, hardware contracts, transaction checks, and mining algorithms.
 The coin-lock adapter is supplied by each entrypoint; replay records are local to their runtime.
 
