@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from "react";
+import type { ReactElement } from "react";
 import { FiGlobe, FiX } from "@/components/icons";
 
 import { t } from '@/i18n';
@@ -50,9 +50,6 @@ export function ConnectedSiteCard({
   className = "",
   ariaLabel
 }: ConnectedSiteCardProps): ReactElement {
-  const [faviconError, setFaviconError] = useState(false);
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${hostname}&sz=32`;
-
   const handleDisconnect = (event: React.MouseEvent) => {
     event.stopPropagation();
     onDisconnect();
@@ -76,16 +73,7 @@ export function ConnectedSiteCard({
         <div className="flex items-center gap-2">
           {/* Icon */}
           <div className="flex-shrink-0">
-            {icon || (faviconError ? (
-              <FiGlobe className="size-4 text-gray-400" aria-hidden="true" />
-            ) : (
-              <img
-                src={faviconUrl}
-                alt={t('connect_approve_favicon', [String(hostname)])}
-                className="size-4 rounded-sm"
-                onError={() => setFaviconError(true)}
-              />
-            ))}
+            {icon || <FiGlobe className="size-4 text-gray-400" aria-hidden="true" />}
           </div>
           
           {/* Site Details */}

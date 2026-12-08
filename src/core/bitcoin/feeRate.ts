@@ -2,6 +2,7 @@ import { CacheTTL, TTLCache } from '@/core/api/cache';
 import { apiClient } from '@/core/api/client';
 import { DataFetchError } from '@/core/errors';
 import { maximum, toBigNumber, toNumber } from '@/core/numeric';
+import { MAX_FEE_RATE } from '@/core/validation/fee';
 
 export interface FeeRates {
   fastestFee: number;
@@ -13,6 +14,15 @@ export interface FeeRates {
 const QUOTED_DECIMALS = 2;
 /** And clamped to the same 0.1 sat/vB floor that input enforces. */
 const MIN_QUOTED_FEE_RATE = 0.1;
+
+/**
+ * External fee APIs are untrusted: reject non-finite values and quotes above the wallet's
+ * maximum fee rate so a buggy or compromised source cannot pre-fill an absurd preset or
+ * raise provider high-fee warning thresholds.
+ */
+function isValidQuotedRate(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value <= MAX_FEE_RATE;
+}
 
 /**
  * Brings a source's rate to the precision the wallet quotes.
@@ -53,9 +63,10 @@ export async function fetchFromMempoolSpace(): Promise<FeeRates> {
   const response = await apiClient.get<Record<string, number>>('https://mempool.space/api/v1/fees/precise', { retries: 0, reportStatus: false });
   const data = response.data;
   if (
-    typeof data.fastestFee !== 'number' || Number.isNaN(data.fastestFee) ||
-    typeof data.halfHourFee !== 'number' || Number.isNaN(data.halfHourFee) ||
-    typeof data.hourFee !== 'number' || Number.isNaN(data.hourFee)
+    !data || typeof data !== 'object' ||
+    !isValidQuotedRate(data.fastestFee) ||
+    !isValidQuotedRate(data.halfHourFee) ||
+    !isValidQuotedRate(data.hourFee)
   ) {
     throw new DataFetchError('Invalid response data format', 'mempool.space', {
       endpoint: '/api/v1/fees/precise',
@@ -80,13 +91,13 @@ export async function fetchFromMempoolSpace(): Promise<FeeRates> {
 export async function fetchFromBlockstream(): Promise<FeeRates> {
   const response = await apiClient.get<Record<string, number>>('https://blockstream.info/api/fee-estimates', { retries: 0, reportStatus: false });
   const data = response.data;
-  const fastestFee = data["2"];
-  const halfHourFee = data["3"];
-  const hourFee = data["6"];
+  const fastestFee = data && typeof data === 'object' ? data["2"] : undefined;
+  const halfHourFee = data && typeof data === 'object' ? data["3"] : undefined;
+  const hourFee = data && typeof data === 'object' ? data["6"] : undefined;
   if (
-    typeof fastestFee !== 'number' || Number.isNaN(fastestFee) ||
-    typeof halfHourFee !== 'number' || Number.isNaN(halfHourFee) ||
-    typeof hourFee !== 'number' || Number.isNaN(hourFee)
+    !isValidQuotedRate(fastestFee) ||
+    !isValidQuotedRate(halfHourFee) ||
+    !isValidQuotedRate(hourFee)
   ) {
     throw new DataFetchError('Invalid response data format', 'blockstream.info', {
       endpoint: '/api/fee-estimates',
@@ -115,9 +126,9 @@ async function fetchFeeRatesWithFallback(): Promise<FeeRates> {
       const rates = await fetcher();
       // Check that the returned rates are valid.
       if (
-        typeof rates.fastestFee === 'number' && !Number.isNaN(rates.fastestFee) &&
-        typeof rates.halfHourFee === 'number' && !Number.isNaN(rates.halfHourFee) &&
-        typeof rates.hourFee === 'number' && !Number.isNaN(rates.hourFee)
+        isValidQuotedRate(rates.fastestFee) &&
+        isValidQuotedRate(rates.halfHourFee) &&
+        isValidQuotedRate(rates.hourFee)
       ) {
         return rates;
       }

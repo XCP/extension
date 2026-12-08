@@ -2,12 +2,21 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ApproveMessagePage from '../approve';
 
-const state = vi.hoisted(() => ({ approve: vi.fn(), cancel: vi.fn(), cancellation: true, presigned: false, header: vi.fn() }));
+const state = vi.hoisted(() => ({
+  approve: vi.fn(),
+  cancel: vi.fn(),
+  cancellation: true,
+  presigned: false,
+  message: 'Original message bytes',
+  requiresAcknowledgement: false,
+  header: vi.fn(),
+}));
 vi.mock('@/hooks/useSignMessageRequest', () => ({ useSignMessageRequest: () => ({
-  request: { id: 'cancel', address: 'bc1qaddress', origin: 'https://market.example', message: 'Original message bytes',
+  request: { id: 'cancel', address: 'bc1qaddress', origin: 'https://market.example', message: state.message,
     ...(state.cancellation ? { cancelOffersIntent: { offerIds: ['a', 'b'] } } : {}) },
   review: { cancellationCoins: [{ outpoint: 'a'.repeat(64) + ':0', effect: 'unlocks', presigned: state.presigned },
     { outpoint: 'b'.repeat(64) + ':1', effect: 'stays_locked', presigned: false }] },
+  approvalPolicy: { blocked: false, requiresAcknowledgement: state.requiresAcknowledgement, safeOwnChange: false },
   requestId: 'cancel', isLoading: false, error: null, handleApprove: state.approve, handleCancel: state.cancel,
 }) }));
 vi.mock('@/contexts/wallet-context', () => ({ useWallet: () => ({
@@ -19,6 +28,8 @@ vi.mock('@/hooks/usePopupLifecycle', () => ({ usePopupLifecycle: vi.fn() }));
 beforeEach(() => {
   state.cancellation = true;
   state.presigned = false;
+  state.message = 'Original message bytes';
+  state.requiresAcknowledgement = false;
   state.approve.mockReset().mockResolvedValue(undefined);
   state.cancel.mockReset().mockResolvedValue(undefined);
   vi.spyOn(window, 'close').mockImplementation(() => {});
@@ -59,4 +70,20 @@ it('says signed Bitcoin authorizations outlive the cancellation only where the w
   render(<ApproveMessagePage />);
   expect(screen.getByText(PRESIGNED)).toBeInTheDocument();
   expect(screen.getByText('Unlocks')).toBeInTheDocument();
+});
+
+it('reveals deceptive bidi characters as code points and requires a second review step before signing', async () => {
+  state.cancellation = false;
+  state.message = 'pay \u202ebob\u202c';
+  state.requiresAcknowledgement = true;
+  render(<ApproveMessagePage />);
+
+  expect(screen.getByText('pay [U+202E]bob[U+202C]')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  expect(state.approve).not.toHaveBeenCalled();
+
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('pay [U+202E]bob[U+202C]');
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm and sign' }));
+  await waitFor(() => expect(state.approve).toHaveBeenCalledWith(true));
 });

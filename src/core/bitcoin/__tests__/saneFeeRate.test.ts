@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { exceedsSaneFeeRate, HIGH_FEE_RATE_WARNING } from '../feeVerification';
+import { exceedsSaneFeeRate, HIGH_FEE_RATE_WARNING, MAX_SANE_FEE_RATE } from '../feeVerification';
 
 describe('exceedsSaneFeeRate', () => {
   it('flags a fee that slips under the absolute ceiling but drains a small transaction', () => {
@@ -47,6 +47,12 @@ describe('exceedsSaneFeeRate', () => {
   it('keeps a floor when the mempool is quiet', () => {
     expect(exceedsSaneFeeRate(20_000, 200, 1)).toBe(false); // exactly 100 sat/vB
     expect(exceedsSaneFeeRate(20_200, 200, 1)).toBe(true);
+  });
+
+  it('caps the relative warning threshold at MAX_SANE_FEE_RATE even if an external quote spikes', () => {
+    expect(exceedsSaneFeeRate(MAX_SANE_FEE_RATE * 200, 200, 5_000)).toBe(false);
+    expect(exceedsSaneFeeRate(MAX_SANE_FEE_RATE * 200 + 200, 200, 5_000)).toBe(true);
+    expect(exceedsSaneFeeRate(MAX_SANE_FEE_RATE * 200 + 200, 200, 100_000)).toBe(true);
   });
 
   it('says nothing when the fee or size is unknown', () => {

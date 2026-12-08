@@ -15,6 +15,7 @@ import {
   lockedCoinWarning,
   releasedOnSpend,
 } from '@/core/bitcoin/lockedCoinSpends';
+import { hasMessageSigningRisks } from '@/core/bitcoin/messageRisk';
 import { cancellationCoinReview } from '@/core/bitcoin/offerCancellation';
 import { getPsbtApprovalPolicy, getPsbtBundleApprovalPolicy, getTransactionApprovalPolicy, type ProviderApprovalPolicy } from '@/core/bitcoin/providerApprovalPolicy';
 import { resolveProviderSignInputs } from '@/core/bitcoin/providerSigningPlan';
@@ -47,6 +48,7 @@ import { assertSignDeliveryAuthorized, needsPairedAddressGrant } from '@/service
 import { PROVIDER_SIGNING_SERVICE_NAME, PROVIDER_SIGNING_SERVICE_POLICY, type ProviderSigningReview, type ReviewBase } from '@/services/providerSigningServiceClient';
 import { getWalletService } from '@/services/walletService';
 import type { CoinLock, OfferCoinCommitment } from '@/types/coinLocks';
+import type { SignPsbtOptions } from '@/types/wallet';
 
 export interface SigningDecision {
   /** Identifies the facts the user actually reviewed, including the execution policy. */
@@ -311,7 +313,14 @@ export function createProviderSigningService(): ProviderSigningService {
         if (!request.message || typeof request.message !== 'string' || request.message.startsWith(CONNECTION_PROOF_PREFIX)) {
           throw new ProviderReviewError('invalid_message');
         }
-        review = { kind: request.kind, request, policy: ordinaryPolicy };
+        review = {
+          kind: request.kind,
+          request,
+          policy: {
+            ...ordinaryPolicy,
+            requiresAcknowledgement: hasMessageSigningRisks(request.message),
+          },
+        };
         if (request.cancelOffersIntent) {
           const store = getCoinLockStore();
           const locks = store ? (await Promise.all(ownedAddresses.map(address => store.read(address)))).flat() : [];
@@ -478,9 +487,23 @@ export function createProviderSigningService(): ProviderSigningService {
           result = { signedTxHex: await wallet.signTransaction(request.rawTxHex, request.address, lockOptions, identity),
             safeOwnChange: review.policy.safeOwnChange };
           break;
-        case 'sign-psbt':
-          result = { signedPsbtHex: await wallet.signPsbt(request.psbtHex, request.signInputs, request.sighashTypes, identity, lockOptions) };
+        case 'sign-psbt': {
+          const intent = request.marketplaceIntent;
+          const psbtOptions: SignPsbtOptions = {
+            ...lockOptions,
+            ...(intent?.action === 'create_listing' ? { placeholderInputIndices: [0] } : {}),
+            ...(intent?.action === 'accept_policy_offer'
+              ? { packageTransactions: { [intent.offerOutpoint.parentTxid.toLowerCase()]: intent.parentRawHex } }
+              : {}),
+          };
+          result = {
+            signedPsbtHex: await wallet.signPsbt(
+              request.psbtHex, request.signInputs, request.sighashTypes, identity,
+              Object.keys(psbtOptions).length > 0 ? psbtOptions : undefined,
+            ),
+          };
           break;
+        }
         case 'sign-psbts': {
           // A child that spends its unbroadcast parent in the same bundle verifies that input
           // from the parent's reviewed bytes; the network has never seen them. Only bundle kinds
@@ -490,8 +513,24 @@ export function createProviderSigningService(): ProviderSigningService {
             : undefined;
           const sign = async (item: (typeof request.items)[number], index: number) => {
             await assertAuthorization(request, item, parsed);
-            return wallet.signPsbt(item.psbtHex, item.signInputs, item.sighashTypes, identity,
-              packageTransactions && index > 0 ? { ...lockOptions, packageTransactions } : lockOptions);
+            const itemIntent = item.marketplaceIntent.standard === 'counterparty-marketplace'
+              ? item.marketplaceIntent
+              : undefined;
+            const itemPackageTxs: Record<string, string> = {
+              ...(packageTransactions && index > 0 ? packageTransactions : {}),
+              ...(itemIntent?.action === 'accept_policy_offer'
+                ? { [itemIntent.offerOutpoint.parentTxid.toLowerCase()]: itemIntent.parentRawHex }
+                : {}),
+            };
+            const itemOptions: SignPsbtOptions = {
+              ...lockOptions,
+              ...(Object.keys(itemPackageTxs).length > 0 ? { packageTransactions: itemPackageTxs } : {}),
+              ...(itemIntent?.action === 'create_listing' ? { placeholderInputIndices: [0] } : {}),
+            };
+            return wallet.signPsbt(
+              item.psbtHex, item.signInputs, item.sighashTypes, identity,
+              Object.keys(itemOptions).length > 0 ? itemOptions : undefined,
+            );
           };
           const attach = request.items[0]?.marketplaceIntent;
           const signedPsbtHexes = request.bundleKind === 'commit-and-reveal'

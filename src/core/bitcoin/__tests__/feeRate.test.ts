@@ -144,6 +144,25 @@ describe('Fee Rate Utilities', () => {
       const feeRates = await fetchFromMempoolSpace();
       expect(feeRates).toEqual({ fastestFee: 0.1, halfHourFee: 0.1, hourFee: 0.1 });
     });
+
+    it('should reject non-finite or absurdly high fee rates', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse({
+        fastestFee: Infinity,
+        halfHourFee: 15,
+        hourFee: 10,
+      }));
+      await expect(fetchFromMempoolSpace()).rejects.toThrow('Invalid response data format');
+
+      vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse({
+        fastestFee: 5001,
+        halfHourFee: 15,
+        hourFee: 10,
+      }));
+      await expect(fetchFromMempoolSpace()).rejects.toThrow('Invalid response data format');
+
+      vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse(null as unknown as Record<string, number>));
+      await expect(fetchFromMempoolSpace()).rejects.toThrow('Invalid response data format');
+    });
   });
 
   describe('fetchFromBlockstream', () => {
@@ -277,6 +296,22 @@ describe('Fee Rate Utilities', () => {
         halfHourFee: 15.31,
         hourFee: 10.1
       });
+    });
+
+    it('should reject non-finite or absurdly high fee rates', async () => {
+      vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse({
+        "2": Number.POSITIVE_INFINITY,
+        "3": 15,
+        "6": 10,
+      }));
+      await expect(fetchFromBlockstream()).rejects.toThrow('Invalid response data format');
+
+      vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse({
+        "2": 99_999,
+        "3": 15,
+        "6": 10,
+      }));
+      await expect(fetchFromBlockstream()).rejects.toThrow('Invalid response data format');
     });
   });
 
@@ -417,6 +452,27 @@ describe('Fee Rate Utilities', () => {
         fastestFee: 40,
         halfHourFee: 35,
         hourFee: 30
+      });
+    });
+
+    it('should fall back when the primary source returns an absurd fee quote', async () => {
+      vi.mocked(apiClient.get)
+        .mockResolvedValueOnce(okResponse({
+          fastestFee: 50_000,
+          halfHourFee: 40_000,
+          hourFee: 30_000,
+        }))
+        .mockResolvedValueOnce(okResponse({
+          "2": 18,
+          "3": 12,
+          "6": 8,
+        }));
+
+      const feeRates = await getFeeRates();
+      expect(feeRates).toEqual({
+        fastestFee: 18,
+        halfHourFee: 12,
+        hourFee: 8,
       });
     });
   });

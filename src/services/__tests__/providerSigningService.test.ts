@@ -488,4 +488,74 @@ describe('background provider signing execution', () => {
       expect(mocks.wallet.signTransaction).not.toHaveBeenCalled();
     });
   });
+
+  describe('message signing risk acknowledgement and PSBT placeholder options', () => {
+    it('requires explicit acknowledgement for messages with deceptive bidi or control characters', async () => {
+      await beginSignFlow(request({ kind: 'sign-message', message: 'pay \u202ebob\u202c' }));
+      const review = await service.getReview('req-1');
+      expect(review.policy.requiresAcknowledgement).toBe(true);
+
+      await expect(
+        service.approveAndSign('req-1', { reviewKey: review.reviewKey, risksAcknowledged: false }),
+      ).rejects.toThrow(/acknowledge/i);
+      expect(mocks.wallet.signMessage).not.toHaveBeenCalled();
+
+      await service.approveAndSign('req-1', { reviewKey: review.reviewKey, risksAcknowledged: true });
+      expect(mocks.wallet.signMessage).toHaveBeenCalledWith('pay \u202ebob\u202c', identity.address, identity);
+    });
+
+    it('passes placeholderInputIndices: [0] only for create_listing PSBTs', async () => {
+      await beginSignFlow(request({
+        kind: 'sign-psbt',
+        psbtHex: 'listing-psbt',
+        signInputs: { [identity.address]: [1] },
+        marketplaceIntent: { action: 'create_listing' } as never,
+      }));
+      mocks.extractPsbtDetails.mockReturnValue({
+        inputs: [
+          { index: 0, txid: '00'.repeat(32), vout: 0 },
+          { index: 1, address: identity.address, value: 330 },
+        ],
+        outputs: [],
+      });
+      await approve();
+      expect(mocks.wallet.signPsbt).toHaveBeenCalledWith(
+        'listing-psbt',
+        { [identity.address]: [1] },
+        undefined,
+        identity,
+        { placeholderInputIndices: [0] },
+      );
+    });
+
+    it('passes the reviewed unbroadcast parent to signPsbt for accept_policy_offer', async () => {
+      const parentTxid = 'ab'.repeat(32);
+      const parentRawHex = '0300000000';
+      await beginSignFlow(request({
+        kind: 'sign-psbt',
+        psbtHex: 'accept-policy-psbt',
+        signInputs: { [identity.address]: [1] },
+        marketplaceIntent: {
+          action: 'accept_policy_offer',
+          offerOutpoint: { parentTxid, vout: 0 },
+          parentRawHex,
+        } as never,
+      }));
+      mocks.extractPsbtDetails.mockReturnValue({
+        inputs: [
+          { index: 0, txid: parentTxid, vout: 0 },
+          { index: 1, address: identity.address, value: 330 },
+        ],
+        outputs: [],
+      });
+      await approve();
+      expect(mocks.wallet.signPsbt).toHaveBeenCalledWith(
+        'accept-policy-psbt',
+        { [identity.address]: [1] },
+        undefined,
+        identity,
+        { packageTransactions: { [parentTxid]: parentRawHex } },
+      );
+    });
+  });
 });

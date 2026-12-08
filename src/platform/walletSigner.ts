@@ -639,13 +639,31 @@ export class WalletSigner {
     }
 
     // The PSBT may contain witnessUtxo metadata supplied by an untrusted dApp. Validate every
-    // input against its actual parent transaction before selecting keys or producing signatures.
-    const requestedInputIndices = signInputs && Object.keys(signInputs).length > 0
-      ? Object.values(signInputs).flat()
+    // non-placeholder input — including external inputs we do not sign — against its actual
+    // parent transaction before selecting keys or producing signatures. Only explicitly approved
+    // null-outpoint placeholders (e.g. create_listing input 0) that are not being signed are skipped.
+    const requestedInputSet = new Set(
+      signInputs && Object.keys(signInputs).length > 0
+        ? Object.values(signInputs).flat()
+        : [],
+    );
+    const skippedPlaceholders = new Set(
+      (options?.placeholderInputIndices ?? []).filter((index) => {
+        if (!Number.isSafeInteger(index) || index < 0 || index >= lockTx.inputsLength) return false;
+        if (requestedInputSet.has(index)) return false;
+        const input = lockTx.getInput(index);
+        return input?.index === 0
+          && input.txid?.length === 32
+          && input.txid.every((byte) => byte === 0);
+      }),
+    );
+    const inputIndicesToVerify = skippedPlaceholders.size > 0
+      ? Array.from({ length: lockTx.inputsLength }, (_, index) => index)
+          .filter((index) => !skippedPlaceholders.has(index))
       : undefined;
     const verified = await verifyPsbtPrevouts(psbtHex, {
       resolveTrustedPrevout: getTrustedBroadcastPrevout,
-      ...(requestedInputIndices ? { inputIndices: requestedInputIndices } : {}),
+      ...(inputIndicesToVerify ? { inputIndices: inputIndicesToVerify } : {}),
       ...(packageTransactions ? { packageTransactions } : {}),
     });
     // Prevout verification awaits the network. A lock or identity change during it must stop

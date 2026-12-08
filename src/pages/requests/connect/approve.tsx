@@ -61,7 +61,6 @@ function ConnectionApproval({ requestId, activeWallet, activeAddress, isLoading 
   const { setHeaderProps } = useHeader();
   const mounted = useRef(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [faviconError, setFaviconError] = useState(false);
   const [approvalLoading, setApprovalLoading] = useState(true);
   const [requestOrigin, setRequestOrigin] = useState("");
   const [pairedAddressesRequested, setPairedAddressesRequested] = useState(false);
@@ -72,7 +71,6 @@ function ConnectionApproval({ requestId, activeWallet, activeAddress, isLoading 
   // The displayed site comes only from the matched background request.
   let domain = requestOrigin;
   try { domain = new URL(requestOrigin).hostname; } catch { /* Keep an unavailable origin empty. */ }
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
 
   const address = activeAddress?.address;
   const walletId = activeWallet?.id;
@@ -252,16 +250,7 @@ function ConnectionApproval({ requestId, activeWallet, activeAddress, isLoading 
           {/* Site info card */}
           <div className="bg-gray-50 rounded-xl p-5 text-center">
             <div className="inline-flex items-center justify-center size-14 bg-blue-100 rounded-full mb-3">
-              {faviconError || !requestOrigin ? (
-                <FiGlobe className="size-7 text-blue-600" aria-hidden="true" />
-              ) : (
-                <img
-                  src={faviconUrl}
-                  alt={t('connect_approve_favicon', [String(domain)])}
-                  className="size-7 rounded"
-                  onError={() => setFaviconError(true)}
-                />
-              )}
+              <FiGlobe className="size-7 text-blue-600" aria-hidden="true" />
             </div>
 
             <h2 className="text-lg font-bold text-gray-900 mb-0.5">{domain}</h2>

@@ -2063,9 +2063,6 @@
   "connect_approve_connect_both": {
     "message": "同時連接兩者"
   },
-  "connect_approve_favicon": {
-    "message": "$1 的網站圖標"
-  },
   "connect_approve_legacy_address": {
     "message": "傳統地址"
   },

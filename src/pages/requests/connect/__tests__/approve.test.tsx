@@ -478,5 +478,18 @@ describe('ApproveConnection', () => {
       // Should redirect since no wallet
       expect(mockNavigate).toHaveBeenCalledWith('/');
     });
+
+    it('does not load third-party favicons for the requesting origin', async () => {
+      setupWalletContext({
+        activeWallet: { id: 'test-wallet' },
+        activeAddress: { address: 'bc1qtest123' },
+        isLoading: false,
+      });
+
+      renderWithRouter();
+
+      expect(await screen.findByText('test.example.com')).toBeVisible();
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    });
   });
 });
