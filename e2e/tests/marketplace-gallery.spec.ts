@@ -298,17 +298,19 @@ async function selectAddressType(page: Page, addressType: Extract<AddressType, '
 async function readActiveAddress(page: Page): Promise<string> {
   const extensionRoot = page.url().split('#')[0];
   await page.goto(`${extensionRoot}#/addresses/details`);
-  await page.waitForLoadState('networkidle');
-  const address = await page.evaluate(() => {
-    for (const el of Array.from(document.querySelectorAll('*'))) {
-      const m = (el.textContent || '').match(
-        /\b(?:bc1|tb1)[0-9a-z]{30,}\b|\b[13mn2][1-9A-HJ-NP-Za-km-z]{25,34}\b/
-      );
-      if (m) return m[0];
-    }
-    return '';
-  });
-  expect(address, 'should read the full active address').toMatch(
+  let address = '';
+  await expect.poll(async () => {
+    address = await page.evaluate(() => {
+      for (const el of Array.from(document.querySelectorAll('*'))) {
+        const m = (el.textContent || '').match(
+          /\b(?:bc1|tb1)[0-9a-z]{30,}\b|\b[13mn2][1-9A-HJ-NP-Za-km-z]{25,34}\b/
+        );
+        if (m) return m[0];
+      }
+      return '';
+    });
+    return address;
+  }, { message: 'should read the full active address', timeout: 10_000 }).toMatch(
     /^(?:bc1|tb1|[13mn2][1-9A-HJ-NP-Za-km-z])/
   );
   return address;

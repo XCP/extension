@@ -31,7 +31,7 @@
      caption  text-xs                         addresses, fees, meta, detail rows
      eyebrow  text-xs  font-medium uppercase  detail-section headers
    ========================================================================= */
-@theme {
+@theme inline {
   /* success — verified / positive (green) */
   --color-success-50: var(--color-green-50);
   --color-success-100: var(--color-green-100);
@@ -83,23 +83,25 @@
   --color-info-800: var(--color-sky-800);
   --color-info-900: var(--color-sky-900);
   --color-info-950: var(--color-sky-950);
+
+  /* Modal and overlay animations */
+  --animate-fadeIn: fadeIn 150ms ease-out;
+  --animate-slideUp: slideUp 150ms ease-out;
 }
 
-/* Add scrollbar hiding utilities */
-@layer utilities {
+/* Add scrollbar hiding utility (Tailwind v4) */
+@utility no-scrollbar {
   /* Chrome, Safari and Opera */
-  .no-scrollbar::-webkit-scrollbar {
+  &::-webkit-scrollbar {
     display: none;
   }
 
   /* IE, Edge and Firefox */
-  .no-scrollbar {
-    -ms-overflow-style: none;  /* IE and Edge */
-    scrollbar-width: none;  /* Firefox */
-  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-/* Modal and overlay animations */
+/* Modal and overlay keyframes */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -117,15 +119,5 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@layer utilities {
-  .animate-fadeIn {
-    animation: fadeIn 150ms ease-out;
-  }
-
-  .animate-slideUp {
-    animation: slideUp 150ms ease-out;
   }
 }

@@ -25,7 +25,15 @@ export function retryFailedPages(): void {
  * choice is made once per mount so a later re-render never swaps the component type under a
  * mounted page and resets its state.
  */
-export function lazyPage(load: () => Promise<PageModule>): ComponentType {
+export interface LazyPageOptions {
+  /** Preload this chunk during idle periods after popup boot (hot routes only). */
+  preload?: boolean;
+}
+
+export function lazyPage(
+  load: () => Promise<PageModule>,
+  options: LazyPageOptions = {},
+): ComponentType {
   let loaded: ComponentType | undefined;
   let pending: Promise<PageModule> | undefined;
   const preload = (): Promise<PageModule> => {
@@ -44,7 +52,7 @@ export function lazyPage(load: () => Promise<PageModule>): ComponentType {
     throw error;
   }));
   let Lazy = attempt();
-  preloaders.push(preload);
+  if (options.preload) preloaders.push(preload);
   retries.push(() => {
     if (!failed) return;
     failed = false;
@@ -58,8 +66,9 @@ export function lazyPage(load: () => Promise<PageModule>): ComponentType {
 }
 
 /**
- * Load every lazy page's chunk in the background, one per idle period, so later navigation
- * does not show the loading spinner. Failures are ignored here; a visit retries the load.
+ * Load hot lazy pages' chunks in the background, one per idle period, so common navigation
+ * does not show the loading spinner without eagerly parsing every rare compose/settings route
+ * on every popup open. Failures are ignored here; a visit retries the load.
  */
 export function preloadPages(): () => void {
   let cancelled = false;

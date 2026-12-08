@@ -6,9 +6,10 @@ import {
   createContext,
   type ReactElement,
   type ReactNode,
-  use, 
+  use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -204,7 +205,10 @@ interface WalletContextType {
   broadcastTransaction: (signedTxHex: string) => Promise<{ txid: string; fees?: number }>;
 }
 
+export type WalletActionsType = Omit<WalletContextType, keyof WalletState>;
+
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
+const WalletActionsContext = createContext<WalletActionsType | undefined>(undefined);
 
 /**
  * Wraps an async function with state refresh and proper locking.
@@ -240,7 +244,9 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
   // Use ref to access current state without adding to dependency array
   // This prevents stale closure issues and infinite re-renders
   const walletStateRef = useRef(walletState);
-  walletStateRef.current = walletState;
+  useLayoutEffect(() => {
+    walletStateRef.current = walletState;
+  }, [walletState]);
 
   // Track lock state version to prevent stale updates from overriding lock events.
   //
@@ -504,15 +510,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
     return !(await walletService.isKeychainUnlocked());
   }, [walletService]);
 
-  const value = useMemo<WalletContextType>(() => ({
-    authState: walletState.authState,
-    keychainExists: walletState.keychainExists,
-    wallets: walletState.wallets,
-    activeWallet: walletState.activeWallet,
-    activeAddress: walletState.activeAddress,
-    keychainLocked: walletState.keychainLocked,
-    isLoading: walletState.isLoading,
-    hardwareOperationInProgress: walletState.hardwareOperationInProgress,
+  const actions = useMemo<WalletActionsType>(() => ({
     setHardwareOperationInProgress,
     unlockKeychain: withRefresh(walletService.unlockKeychain, async () => {
       await refreshWalletState();
@@ -634,7 +632,6 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
     },
     isKeychainLocked,
   }), [
-    walletState,
     walletService,
     refreshWalletState,
     setActiveAddress,
@@ -644,7 +641,16 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
     isKeychainLocked,
   ]);
 
-  return <WalletContext value={value}>{children}</WalletContext>;
+  const value = useMemo<WalletContextType>(() => ({
+    ...walletState,
+    ...actions,
+  }), [walletState, actions]);
+
+  return (
+    <WalletActionsContext value={actions}>
+      <WalletContext value={value}>{children}</WalletContext>
+    </WalletActionsContext>
+  );
 }
 
 /**
@@ -655,5 +661,14 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
 export function useWallet(): WalletContextType {
   const context = use(WalletContext);
   if (!context) throw new Error("useWallet must be used within a WalletProvider");
+  return context;
+}
+
+/**
+ * Hook to access stable wallet actions without subscribing to wallet state updates.
+ */
+export function useWalletActions(): WalletActionsType {
+  const context = use(WalletActionsContext);
+  if (!context) throw new Error("useWalletActions must be used within a WalletProvider");
   return context;
 }

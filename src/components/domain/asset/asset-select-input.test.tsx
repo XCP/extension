@@ -133,6 +133,7 @@ describe("AssetSelectInput", () => {
       () => {
         expect(global.fetch).toHaveBeenCalledWith(
           "https://api.xcp.io/v2/assets?query=XCP&limit=20",
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
         );
       },
       { timeout: 1000 },
@@ -211,6 +212,7 @@ describe("AssetSelectInput", () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(global.fetch).toHaveBeenCalledWith(
       "https://api.xcp.io/v2/assets?query=XCP&limit=20",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 

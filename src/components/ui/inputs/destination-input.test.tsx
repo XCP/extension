@@ -136,7 +136,7 @@ describe('DestinationInput', () => {
     render(<DestinationInput value="invalidaddress" onChange={vi.fn()} />);
     
     const input = screen.getByRole('textbox');
-    expect(input).toHaveClass('!border-red-500');
+    expect(input).toHaveClass('border-red-500!');
   });
 
   it('should not show invalid border when value is valid', () => {
@@ -267,8 +267,8 @@ describe('DestinationInput', () => {
     expect(input.value).toBe('bc1qsecond');
   });
 
-  it('should have displayName for debugging', () => {
-    expect(DestinationInput.displayName).toBe('DestinationInput');
+  it('should have component name for debugging', () => {
+    expect(DestinationInput.name).toBe('DestinationInput');
   });
 
   it('should validate different Bitcoin address formats', () => {

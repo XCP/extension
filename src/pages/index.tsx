@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { Activity, useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { displayAccountName } from '@/components/domain/account-name';
 import { AddressTypeShortcut } from '@/components/domain/address/address-type-shortcut';
@@ -200,15 +200,15 @@ export default function HomePage(): ReactElement {
 
   const renderActionButtons = (): ReactElement => (
     <div className="grid grid-cols-3 gap-4 my-4">
-      <Button color="gray" onClick={() => void navigate(PATHS.VIEW_ADDRESS)} className="flex-col !py-4" aria-label={t('app_receive_tokens')}>
+      <Button color="gray" onClick={() => void navigate(PATHS.VIEW_ADDRESS)} className="flex-col py-4!" aria-label={t('app_receive_tokens')}>
         <FaQrcode className="text-xl mb-2" aria-hidden="true" />
         <span>{t('app_receive')}</span>
       </Button>
-      <Button color="gray" onClick={() => void navigate(PATHS.SEND_BTC)} className="flex-col !py-4" aria-label={t('app_send_tokens')}>
+      <Button color="gray" onClick={() => void navigate(PATHS.SEND_BTC)} className="flex-col py-4!" aria-label={t('app_send_tokens')}>
         <FaPaperPlane className="text-xl mb-2" aria-hidden="true" />
         <span>{t('common_send')}</span>
       </Button>
-      <Button color="gray" onClick={() => void navigate(PATHS.ADDRESS_HISTORY)} className="flex-col !py-4" aria-label={t('app_transaction_history')}>
+      <Button color="gray" onClick={() => void navigate(PATHS.ADDRESS_HISTORY)} className="flex-col py-4!" aria-label={t('app_transaction_history')}>
         <FaHistory className="text-xl mb-2" aria-hidden="true" />
         <span>{t('common_history')}</span>
       </Button>
@@ -294,19 +294,25 @@ export default function HomePage(): ReactElement {
           {content}
         </div>
         {visitedTabs.has("Balances") && (
-          <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4" style={{ display: activeTab === "Balances" ? "block" : "none" }}>
-            <BalanceList refreshNonce={refreshNonces.Balances} onRefreshed={stopRefreshing} />
-          </div>
+          <Activity mode={activeTab === "Balances" ? "visible" : "hidden"}>
+            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
+              <BalanceList refreshNonce={refreshNonces.Balances} onRefreshed={stopRefreshing} />
+            </div>
+          </Activity>
         )}
         {visitedTabs.has("Assets") && (
-          <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4" style={{ display: activeTab === "Assets" ? "block" : "none" }}>
-            <AssetList refreshNonce={refreshNonces.Assets} onRefreshed={stopRefreshing} />
-          </div>
+          <Activity mode={activeTab === "Assets" ? "visible" : "hidden"}>
+            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
+              <AssetList refreshNonce={refreshNonces.Assets} onRefreshed={stopRefreshing} />
+            </div>
+          </Activity>
         )}
         {hasUtxos && visitedTabs.has("UTXOs") && (
-          <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4" style={{ display: activeTab === "UTXOs" ? "block" : "none" }}>
-            <UtxoList refreshNonce={refreshNonces.UTXOs} onRefreshed={stopRefreshing} />
-          </div>
+          <Activity mode={activeTab === "UTXOs" ? "visible" : "hidden"}>
+            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
+              <UtxoList refreshNonce={refreshNonces.UTXOs} onRefreshed={stopRefreshing} />
+            </div>
+          </Activity>
         )}
       </div>
     </section>

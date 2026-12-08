@@ -1,5 +1,5 @@
 import { Button as HeadlessButton } from '@headlessui/react';
-import { forwardRef, useMemo } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { FaYoutube } from '@/components/icons';
 
 import { t } from '@/i18n';
@@ -9,10 +9,11 @@ export type ButtonVariant = 'solid' | 'transparent' | 'icon' | 'header' | 'menu'
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   color?: ButtonColor;
   variant?: ButtonVariant;
-  children: React.ReactNode;
+  children: ReactNode;
   fullWidth?: boolean;
   className?: string;
   href?: string; // For youtube variant
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**
@@ -38,27 +39,12 @@ const BASE_STYLES: Record<ButtonVariant, string> = {
   youtube: '', // Handled separately
 };
 
-const COLOR_STYLES: Record<ButtonColor, { base: string; active: string }> = {
-  blue: {
-    base: 'bg-blue-500 hover:bg-blue-600 text-white focus-visible:ring-blue-500',
-    active: 'bg-blue-700 text-white focus-visible:ring-blue-500'
-  },
-  gray: {
-    base: 'bg-gray-200 hover:bg-gray-300 text-gray-800 focus-visible:ring-gray-400',
-    active: 'bg-gray-400 text-gray-800 focus-visible:ring-gray-400'
-  },
-  green: {
-    base: 'bg-green-500 hover:bg-green-600 text-white focus-visible:ring-green-500',
-    active: 'bg-green-700 text-white focus-visible:ring-green-500'
-  },
-  red: {
-    base: 'bg-red-500 hover:bg-red-600 text-white focus-visible:ring-red-500',
-    active: 'bg-red-700 text-white focus-visible:ring-red-500'
-  },
-  black: {
-    base: 'bg-black hover:bg-gray-800 text-white focus-visible:ring-black',
-    active: 'bg-gray-900 text-white focus-visible:ring-black'
-  },
+const COLOR_STYLES: Record<ButtonColor, string> = {
+  blue: 'bg-blue-500 hover:bg-blue-600 data-active:bg-blue-700 text-white focus-visible:ring-blue-500',
+  gray: 'bg-gray-200 hover:bg-gray-300 data-active:bg-gray-400 text-gray-800 focus-visible:ring-gray-400',
+  green: 'bg-green-500 hover:bg-green-600 data-active:bg-green-700 text-white focus-visible:ring-green-500',
+  red: 'bg-red-500 hover:bg-red-600 data-active:bg-red-700 text-white focus-visible:ring-red-500',
+  black: 'bg-black hover:bg-gray-800 data-active:bg-gray-900 text-white focus-visible:ring-black',
 };
 
 const VARIANT_STYLES: Record<ButtonVariant, string> = {
@@ -72,7 +58,7 @@ const VARIANT_STYLES: Record<ButtonVariant, string> = {
   youtube: '', // Handled separately
 };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
+export function Button({
   color = 'blue',
   variant = 'solid',
   children,
@@ -80,30 +66,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
   fullWidth = false,
   disabled = false,
   href,
+  ref,
   ...props
-}, ref) => {
-  // Memoize the class computation to avoid recalculation on every render
-  // MUST be called before any early returns to follow Rules of Hooks
-  const computedClassName = useMemo(() => {
-    const getColorStyle = (active: boolean) => {
-      if (variant === 'solid') {
-        const colorConfig = COLOR_STYLES[color];
-        return active ? colorConfig.active : colorConfig.base;
-      }
-      return '';
-    };
-
-    return (active: boolean) => {
-      const baseStyle = BASE_STYLES[variant];
-      const variantStyle = VARIANT_STYLES[variant];
-      const colorStyle = getColorStyle(active);
-      const widthStyle = fullWidth ? 'w-full' : '';
-      const disabledStyle = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer';
-
-      return `${baseStyle} ${variantStyle} ${colorStyle} ${widthStyle} ${disabledStyle} ${className}`.trim();
-    };
-  }, [variant, color, fullWidth, disabled, className]);
-
+}: ButtonProps) {
   // YouTube variant is a special case - render as link
   if (variant === 'youtube') {
     const youtubeHref = href || 'https://youtube.com/';
@@ -123,17 +88,22 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
     );
   }
 
+  const baseStyle = BASE_STYLES[variant];
+  const variantStyle = VARIANT_STYLES[variant];
+  const colorStyle = variant === 'solid' ? COLOR_STYLES[color] : '';
+  const widthStyle = fullWidth ? 'w-full' : '';
+  const disabledStyle = disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer';
+  const computedClassName = `${baseStyle} ${variantStyle} ${colorStyle} ${widthStyle} ${disabledStyle} ${className}`.trim();
+
   return (
     <HeadlessButton
       as="button"
       ref={ref}
       disabled={disabled}
-      className={({ active }) => computedClassName(active)}
+      className={computedClassName}
       {...props}
     >
       {children}
     </HeadlessButton>
   );
-});
-
-Button.displayName = 'Button';
+}

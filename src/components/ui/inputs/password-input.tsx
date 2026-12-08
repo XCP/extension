@@ -68,7 +68,7 @@ export function PasswordInput({
           variant="input"
           disabled={disabled}
           aria-label={showPassword ? t('inputs_password_input_hide_password') : t('inputs_password_input_show_password')}
-          className={label ? "!top-[calc(50%+0.125rem)]" : ""}
+          className={label ? "top-[calc(50%+0.125rem)]!" : ""}
         >
           {showPassword ? (
             <FaEyeSlash aria-hidden="true" />
