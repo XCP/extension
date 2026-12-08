@@ -36,8 +36,8 @@
   },
   "dependencies": {
     "@headlessui/react": "2.2.10",
-    "@noble/curves": "2.4.0",
-    "@noble/hashes": "2.4.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
     "@scure/base": "2.4.0",
     "@scure/bip32": "2.4.0",
     "@scure/bip39": "2.4.0",
@@ -47,39 +47,39 @@
     "events": "3.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.1"
+    "react-router": "8.5.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.10",
     "@noble/secp256k1": "3.2.0",
-    "@playwright/test": "1.65.0",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "4.3.5",
-    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.9",
+    "@testing-library/user-event": "14.6.14",
     "@trezor/connect": "10.0.1",
     "@trezor/transport-common": "10.0.1",
-    "@types/chrome": "0.3.7",
+    "@types/chrome": "0.3.10",
     "@types/pngjs": "6.0.5",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@wxt-dev/module-react": "1.2.2",
-    "fast-check": "4.10.2",
+    "fast-check": "4.11.0",
     "happy-dom": "21.0.4",
     "jsqr": "1.4.0",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2006",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "pngjs": "7.0.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.3.7",
-    "vitest": "5.1.0",
-    "ws": "8.22.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "ws": "8.23.1",
     "wxt": "0.21.5"
   },
   "overrides": {
     "@stellar/stellar-sdk": {
-      "axios": "1.21.1"
+      "axios": "1.22.0"
     }
   },
   "packageManager": "npm@12.2.2"

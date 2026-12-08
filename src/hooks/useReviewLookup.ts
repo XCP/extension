@@ -18,14 +18,15 @@ export type ReviewLookup<T> =
  */
 export function useReviewLookup<T>(key: string | undefined, read: () => Promise<T>): ReviewLookup<T> {
   const [snapshot, setSnapshot] = useState<{ key: string; value: ReviewLookup<T> } | null>(null);
+  const [trackedKey, setTrackedKey] = useState(key);
+  if (trackedKey !== key) {
+    setTrackedKey(key);
+    setSnapshot(null);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    if (!key) {
-      setSnapshot(null);
-      return;
-    }
-    setSnapshot({ key, value: { status: "loading" } });
+    if (!key) return;
     read().then(
       (value) => {
         if (!cancelled) setSnapshot({ key, value: { status: "ready", value } });

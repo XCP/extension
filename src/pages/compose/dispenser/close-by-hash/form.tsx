@@ -29,54 +29,52 @@ export function DispenserCloseByHashForm({
   // and open_address — the only address-shaped field on it — is the dispenser's
   // host, which the hash input rejects as "must be 64 hexadecimal characters".
   const [txHash, setTxHash] = useState<string>(initialTxHash || "");
+  const [prevInitialTxHash, setPrevInitialTxHash] = useState(initialTxHash);
+  if (prevInitialTxHash !== initialTxHash) {
+    setPrevInitialTxHash(initialTxHash);
+    if (initialTxHash) setTxHash(initialTxHash);
+  }
   const [selectedDispenser, setSelectedDispenser] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   const closingOnAnotherAddress =
     !!selectedDispenser && selectedDispenser.source !== activeAddress?.address;
 
-  // Fetch dispenser data when initialTxHash is provided or when txHash changes
+  // Auto-lookup when txHash changes (including initialTxHash on mount/prop update)
   useEffect(() => {
-    if (initialTxHash) {
-      setTxHash(initialTxHash);
-      void handleLookup(initialTxHash);
-    }
-  }, [initialTxHash]);
-
-  // Auto-lookup when txHash changes
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (txHash && txHash.trim().length > 0) {
-        void handleLookup(txHash);
-      } else {
+    let cancelled = false;
+    const trimmed = txHash.trim();
+    const runLookup = async () => {
+      if (!trimmed) {
         setSelectedDispenser(null);
+        return;
       }
-    }, 500); // Debounce for 500ms
-
-    return () => clearTimeout(timeoutId);
-  }, [txHash]);
-
-  // Auto-focus handled by HashInput component
-
-  const handleLookup = async (hashToLookup: string) => {
-    if (!hashToLookup) return;
-    
-    setIsLoading(true);
-    
-    try {
-      const dispenser = await fetchDispenserByHash(hashToLookup);
-      if (dispenser && dispenser.status === 0 && isFixedRateDispenser(dispenser)) { // STATUS_OPEN
-        setSelectedDispenser(dispenser);
-      } else {
+      setIsLoading(true);
+      try {
+        const dispenser = await fetchDispenserByHash(trimmed);
+        if (cancelled) return;
+        if (dispenser && dispenser.status === 0 && isFixedRateDispenser(dispenser)) { // STATUS_OPEN
+          setSelectedDispenser(dispenser);
+        } else {
+          setSelectedDispenser(null);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.error("Failed to fetch dispenser:", err);
         setSelectedDispenser(null);
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    } catch (err) {
-      console.error("Failed to fetch dispenser:", err);
-      setSelectedDispenser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    };
+
+    const delay = initialTxHash && trimmed === initialTxHash.trim() ? 0 : 500;
+    const timeoutId = setTimeout(() => void runLookup(), delay);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
+  }, [txHash, initialTxHash]);
 
   return (
     <ComposerForm

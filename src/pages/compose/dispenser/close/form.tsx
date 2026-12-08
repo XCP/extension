@@ -27,6 +27,19 @@ interface DispenserCloseFormProps {
   initialAsset?: string;
 }
 
+function DispenserAssetIcon({ asset }: { asset: string }): ReactElement {
+  return (
+    <img
+      src={`https://cdn.xcp.io/img/icon/${encodeURIComponent(asset)}`}
+      alt={t('close_form_icon', [String(asset)])}
+      className="size-5 rounded-full"
+      onError={(e) => {
+        (e.target as HTMLImageElement).style.display = "none";
+      }}
+    />
+  );
+}
+
 /**
  * Form for closing dispensers using React 19 Actions.
  */
@@ -63,18 +76,6 @@ export function DispenserCloseForm({
     const only = relevantDispensers.length === 1 ? relevantDispensers[0] : null;
     if (only) setSelectedTxHash(only.tx_hash);
   }, [relevantDispensers]);
-
-  // Handlers
-  const AssetIcon = ({ asset }: { asset: string }): ReactElement => (
-    <img
-      src={`https://cdn.xcp.io/img/icon/${asset}`}
-      alt={t('close_form_icon', [String(asset)])}
-      className="size-5 rounded-full"
-      onError={(e) => {
-        (e.target as HTMLImageElement).style.display = "none";
-      }}
-    />
-  );
 
   return (
     <ComposerForm
@@ -121,7 +122,7 @@ export function DispenserCloseForm({
                   <ListboxButton className="relative w-full cursor-pointer rounded-lg bg-gray-50 py-2.5 pl-3 pr-10 text-left border border-gray-200 outline-none focus:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500 text-base disabled:bg-gray-100 disabled:cursor-not-allowed">
                     <div className="flex items-center">
                       {selectedDispenser?.asset && (
-                        <AssetIcon asset={selectedDispenser.asset} />
+                        <DispenserAssetIcon asset={selectedDispenser.asset} />
                       )}
                       <span
                         className={`block truncate ${selectedDispenser ? "ml-2" : ""}`}
@@ -154,7 +155,7 @@ export function DispenserCloseForm({
                           <>
                             <div className="flex items-center">
                               <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                                <AssetIcon asset={dispenser.asset} />
+                                <DispenserAssetIcon asset={dispenser.asset} />
                               </span>
                               <span
                                 className={`ml-2 block truncate ${selected ? "font-medium" : "font-normal"}`}
