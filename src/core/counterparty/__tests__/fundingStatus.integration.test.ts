@@ -125,7 +125,7 @@ it('proves a multi-input confirmed indexed transaction in 3 bounded Counterparty
 
   const calledUrls = vi.mocked(apiClient.get).mock.calls.map(([url]) => url);
   // 1 initial /withbalances + 1 /v2/ height check + 1 fresh post-height /withbalances batch.
-  expect(calledUrls.filter(url => url.includes('api.counterparty.io'))).toHaveLength(3);
+  expect(calledUrls.filter(url => new URL(url).hostname === 'api.counterparty.io')).toHaveLength(3);
   expect(calledUrls.some(url => url.includes('/bitcoin/transactions/'))).toBe(false);
   expect(calledUrls.some(url => url.endsWith('/balances'))).toBe(false);
 });
