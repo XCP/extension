@@ -28,6 +28,19 @@ interface AssetSelectInputProps {
   required?: boolean;
 }
 
+function AssetOptionIcon({ asset }: { asset: string }): ReactElement {
+  return (
+    <img
+      src={`https://cdn.xcp.io/img/icon/${encodeURIComponent(asset)}`}
+      alt={t('close_form_icon', [String(asset)])}
+      className="size-5 rounded-full"
+      onError={(e) => {
+        (e.target as HTMLImageElement).style.display = "none";
+      }}
+    />
+  );
+}
+
 /**
  * AssetSelectInput provides a searchable dropdown for selecting Counterparty assets.
  *
@@ -49,6 +62,9 @@ export function AssetSelectInput({
   const { settings } = useSettings();
 
   useEffect(() => {
+    const controller = new AbortController();
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
     const searchAssets = async () => {
       if (query.length < 2) {
         if (isInitialLoad && settings?.pinnedAssets) {
@@ -68,11 +84,14 @@ export function AssetSelectInput({
       }
       setIsInitialLoad(false);
       setIsLoading(true);
+      timeoutId = setTimeout(() => controller.abort(), 10_000);
       try {
         const response = await fetch(
           `https://api.xcp.io/v2/assets?query=${encodeURIComponent(query)}&limit=20`,
+          { signal: controller.signal },
         );
         const data = await response.json();
+        if (controller.signal.aborted) return;
         const rows = Array.isArray(data.result) ? data.result : [];
         setAssets(
           rows.map(
@@ -89,15 +108,21 @@ export function AssetSelectInput({
           ),
         );
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Failed to fetch assets:", error);
         setAssets([]);
       } finally {
-        setIsLoading(false);
+        clearTimeout(timeoutId);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     };
 
     const debounceTimeout = setTimeout(() => void searchAssets(), 300);
-    return () => clearTimeout(debounceTimeout);
+    return () => {
+      clearTimeout(debounceTimeout);
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [query, isInitialLoad, settings?.pinnedAssets]);
 
   const handleComboboxButtonClick = () => {
@@ -111,19 +136,6 @@ export function AssetSelectInput({
       setAssets(pinnedAssetsList);
     }
   };
-
-  function AssetIcon({ asset }: { asset: string }) {
-    return (
-      <img
-        src={`https://cdn.xcp.io/img/icon/${asset}`}
-        alt={t('close_form_icon', [String(asset)])}
-        className="size-5 rounded-full"
-        onError={(e) => {
-          (e.target as HTMLImageElement).style.display = "none";
-        }}
-      />
-    );
-  }
 
   const handleAssetChange = (asset: string | null) => {
     if (asset) {
@@ -149,7 +161,7 @@ export function AssetSelectInput({
               <div className="flex items-center">
                 {selectedAsset && (
                   <div className="absolute left-3">
-                    <AssetIcon asset={selectedAsset} />
+                    <AssetOptionIcon asset={selectedAsset} />
                   </div>
                 )}
                 <ComboboxInput
@@ -192,7 +204,7 @@ export function AssetSelectInput({
                     {({ selected, focus }) => (
                       <>
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                          <AssetIcon asset={asset.asset} />
+                          <AssetOptionIcon asset={asset.asset} />
                         </span>
                         <span
                           className={`block truncate ${selected ? "font-medium" : "font-normal"}`}

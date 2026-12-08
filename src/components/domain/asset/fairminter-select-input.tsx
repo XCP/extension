@@ -23,6 +23,19 @@ import { t } from '@/i18n';
 
 const fairminterKey = (fairminter: FairminterDetails) => fairminter.tx_hash;
 
+function FairminterAssetIcon({ asset }: { asset: string }): ReactElement {
+  return (
+    <img
+      src={`https://cdn.xcp.io/img/icon/${encodeURIComponent(asset)}`}
+      alt={t('close_form_icon', [String(asset)])}
+      className="size-5 rounded-full"
+      onError={(e) => {
+        (e.target as HTMLImageElement).style.display = "none";
+      }}
+    />
+  );
+}
+
 interface FairminterSelectInputProps {
   selectedAsset: string;
   onChange: (asset: string, fairminter?: FairminterDetails) => void;
@@ -153,19 +166,6 @@ export function FairminterSelectInput({
     setQuery(searchQuery);
   };
 
-  function AssetIcon({ asset }: { asset: string }) {
-    return (
-      <img
-        src={`https://cdn.xcp.io/img/icon/${asset}`}
-        alt={t('close_form_icon', [String(asset)])}
-        className="size-5 rounded-full"
-        onError={(e) => {
-          (e.target as HTMLImageElement).style.display = "none";
-        }}
-      />
-    );
-  }
-
   return (
     <div className="relative">
       <Combobox value={selectedAsset} onChange={handleAssetChange}>
@@ -180,7 +180,7 @@ export function FairminterSelectInput({
               <div className="flex items-center">
                 {selectedAsset && (
                   <div className="absolute left-3">
-                    <AssetIcon asset={selectedAsset} />
+                    <FairminterAssetIcon asset={selectedAsset} />
                   </div>
                 )}
                 <ComboboxInput
@@ -221,7 +221,7 @@ export function FairminterSelectInput({
                     {({ selected, focus }) => (
                       <>
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                          <AssetIcon asset={fairminter.asset} />
+                          <FairminterAssetIcon asset={fairminter.asset} />
                         </span>
                         <div className="flex flex-col">
                           <span

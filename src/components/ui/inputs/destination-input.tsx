@@ -1,5 +1,5 @@
 import { Description, Field, Input, Label } from "@headlessui/react";
-import { type ChangeEvent, forwardRef, type ReactNode, useCallback, useEffect } from "react";
+import { type ChangeEvent, type ReactNode, type Ref, useCallback, useEffect } from "react";
 import { shouldTriggerAssetLookup } from "@/core/validation/assetOwner";
 import { isValidBitcoinAddress } from "@/core/validation/bitcoin";
 import { useAssetOwnerLookup } from "@/hooks/useAssetOwnerLookup";
@@ -19,26 +19,24 @@ interface DestinationInputProps {
   label?: string;
   helpText?: string;
   labelRight?: ReactNode; // Optional content aligned right of the label
+  ref?: Ref<HTMLInputElement>;
 }
 
-export const DestinationInput = forwardRef<HTMLInputElement, DestinationInputProps>(
-  (
-    {
-      value,
-      onChange,
-      onValidationChange,
-      placeholder = t('move_form_enter_destination_address'),
-      required = true,
-      disabled = false,
-      showHelpText = false,
-      className = "",
-      name = "destination",
-      label = t('common_destination'),
-      helpText = t('common_enter_recipient_s_address'),
-      labelRight,
-    },
-    ref
-  ) => {
+export function DestinationInput({
+  value,
+  onChange,
+  onValidationChange,
+  placeholder = t('move_form_enter_destination_address'),
+  required = true,
+  disabled = false,
+  showHelpText = false,
+  className = "",
+  name = "destination",
+  label = t('common_destination'),
+  helpText = t('common_enter_recipient_s_address'),
+  labelRight,
+  ref,
+}: DestinationInputProps) {
     const onResolve = useCallback((assetName: string, ownerAddress: string) => {
       onChange(ownerAddress);
     }, [onChange]);
@@ -106,8 +104,8 @@ export const DestinationInput = forwardRef<HTMLInputElement, DestinationInputPro
             placeholder={placeholder}
             disabled={disabled}
             className={`mt-1 block w-full p-2.5 rounded-md border border-gray-200 bg-gray-50 outline-none focus-visible:ring-2 ${
-              isInvalid ? "!border-red-500 focus:!border-red-500 focus-visible:!ring-red-500" :
-              lookupResult && isValidAddress ? "!border-green-500 focus:!border-green-500 focus-visible:!ring-green-500" :
+              isInvalid ? "border-red-500! focus:border-red-500! focus-visible:ring-red-500!" :
+              lookupResult && isValidAddress ? "border-green-500! focus:border-green-500! focus-visible:ring-green-500!" :
               "focus:border-blue-500 focus-visible:ring-blue-500"
             } ${className}`}
           />
@@ -124,7 +122,4 @@ export const DestinationInput = forwardRef<HTMLInputElement, DestinationInputPro
         )}
       </Field>
     );
-  }
-);
-
-DestinationInput.displayName = "DestinationInput";
+}

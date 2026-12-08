@@ -47,7 +47,7 @@ const getActionSections = (
           description: t('actions_find_and_consolidate_bare_multisig'),
           onClick: () => navigate("/actions/consolidate"),
           showNotification: showRecoverBitcoinNotification,
-          className: showRecoverBitcoinNotification ? "!border !border-orange-500" : "",
+          className: showRecoverBitcoinNotification ? "border! border-orange-500!" : "",
         }] : []),
         ...(enableMPMA ? [{
           id: "upload-mpma",

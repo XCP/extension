@@ -16,23 +16,22 @@ import NotFoundPage from '@/pages/not-found';
 import { analytics, sanitizePath } from '@/platform/fathom';
 
 // Pages a popup can open on stay in the entry chunk: home, unlock, onboarding and not-found.
-// Everything else is split per route and preloaded when the browser is idle after first render,
-// in the order declared here. The provider approval windows open on the /requests/*/approve
-// pages, which are lazy too (a chunk from the extension package loads in milliseconds, and
-// bundling them would add to every popup open), so they are declared first and preloaded first.
-const ApproveConnectionPage = lazyPage(() => import('@/pages/requests/connect/approve'));
-const ApproveMessagePage = lazyPage(() => import('@/pages/requests/message/approve'));
-const ApprovePsbtPage = lazyPage(() => import('@/pages/requests/psbt/approve'));
-const ApprovePsbtsPage = lazyPage(() => import('@/pages/requests/psbts/approve'));
-const ApproveTransactionPage = lazyPage(() => import('@/pages/requests/transaction/approve'));
-const ActionsPage = lazyPage(() => import('@/pages/actions'));
+// Everything else is split per route. Only high-frequency routes (provider approval windows,
+// bottom-nav tabs, addresses, and BTC/asset send) are preloaded during idle time so every
+// popup open does not eagerly parse dozens of rare compose/settings chunks from disk.
+const ApproveConnectionPage = lazyPage(() => import('@/pages/requests/connect/approve'), { preload: true });
+const ApproveMessagePage = lazyPage(() => import('@/pages/requests/message/approve'), { preload: true });
+const ApprovePsbtPage = lazyPage(() => import('@/pages/requests/psbt/approve'), { preload: true });
+const ApprovePsbtsPage = lazyPage(() => import('@/pages/requests/psbts/approve'), { preload: true });
+const ApproveTransactionPage = lazyPage(() => import('@/pages/requests/transaction/approve'), { preload: true });
+const ActionsPage = lazyPage(() => import('@/pages/actions'), { preload: true });
 const ConsolidatePage = lazyPage(() => import('@/pages/actions/consolidate'));
 const ConsolidateStatusPage = lazyPage(() => import('@/pages/actions/consolidate/status'));
 const ConsolidateSuccessPage = lazyPage(() => import('@/pages/actions/consolidate/success'));
 const SignMessagePage = lazyPage(() => import('@/pages/actions/sign-message'));
 const VerifyMessagePage = lazyPage(() => import('@/pages/actions/verify-message'));
-const AddressesPage = lazyPage(() => import('@/pages/addresses'));
-const AddressDetailsPage = lazyPage(() => import('@/pages/addresses/details'));
+const AddressesPage = lazyPage(() => import('@/pages/addresses'), { preload: true });
+const AddressDetailsPage = lazyPage(() => import('@/pages/addresses/details'), { preload: true });
 const AddressHistoryPage = lazyPage(() => import('@/pages/addresses/history'));
 const AssetPage = lazyPage(() => import('@/pages/assets/[asset]'));
 const AssetBalancePage = lazyPage(() => import('@/pages/assets/[asset]/balance'));
@@ -59,7 +58,7 @@ const ComposeOrderBtcPayPage = lazyPage(() => import('@/pages/compose/order/btcp
 const ComposeOrderCancelPage = lazyPage(() => import('@/pages/compose/order/cancel'));
 const ComposePoolDepositPage = lazyPage(() => import('@/pages/compose/pool/deposit'));
 const ComposePoolWithdrawPage = lazyPage(() => import('@/pages/compose/pool/withdraw'));
-const ComposeSendPage = lazyPage(() => import('@/pages/compose/send'));
+const ComposeSendPage = lazyPage(() => import('@/pages/compose/send'), { preload: true });
 const ComposeMpmaPage = lazyPage(() => import('@/pages/compose/send/mpma'));
 const ComposeSwapPage = lazyPage(() => import('@/pages/compose/swap'));
 const ComposeSweepPage = lazyPage(() => import('@/pages/compose/sweep'));
@@ -77,14 +76,14 @@ const AddWalletPage = lazyPage(() => import('@/pages/keychain/wallets/add'));
 const ConnectHardwarePage = lazyPage(() => import('@/pages/keychain/wallets/connect-hardware'));
 const RemoveWalletPage = lazyPage(() => import('@/pages/keychain/wallets/remove'));
 const ResetWalletPage = lazyPage(() => import('@/pages/keychain/wallets/reset'));
-const MarketPage = lazyPage(() => import('@/pages/market'));
+const MarketPage = lazyPage(() => import('@/pages/market'), { preload: true });
 const BtcPricePage = lazyPage(() => import('@/pages/market/btc'));
 const AssetDispensersPage = lazyPage(() => import('@/pages/market/dispensers/[asset]'));
 const AssetOrdersPage = lazyPage(() => import('@/pages/market/orders/[baseAsset]/[quoteAsset]'));
 const XcpPricePage = lazyPage(() => import('@/pages/market/xcp'));
 const PoolPage = lazyPage(() => import('@/pages/pools/[assetA]/[assetB]'));
 const PoolPositionPage = lazyPage(() => import('@/pages/pools/[lpAsset]'));
-const SettingsPage = lazyPage(() => import('@/pages/settings'));
+const SettingsPage = lazyPage(() => import('@/pages/settings'), { preload: true });
 const AddressTypesPage = lazyPage(() => import('@/pages/settings/address-types'));
 const AdvancedSettingsPage = lazyPage(() => import('@/pages/settings/advanced'));
 const CoinsPage = lazyPage(() => import('@/pages/settings/coins'));
