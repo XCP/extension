@@ -907,6 +907,10 @@
     "message": "Could not update this coin. Try again.",
     "description": "pages/settings/coins.tsx. Error when locking or unlocking a coin failed."
   },
+  "composer_context_encoding_drift_warning": {
+    "message": "The server used a different wire encoding than expected, but every decoded field, output, and fee matches your request. Review carefully before signing.",
+    "description": "contexts/composer-context.tsx"
+  },
   "file_validation_invalid_file": {
     "message": "This file could not be read.",
     "description": "core/validation/file.ts, shown by the MPMA CSV upload."
@@ -9249,7 +9253,7 @@
     "message": "Broadcast Incomplete",
     "description": "Broadcast result title when the commit was accepted but the reveal submission failed."
   },
-"utxo_spent_indexing": {
+  "utxo_spent_indexing": {
     "message": "Spent — updating balances",
     "description": "An asset output is spent but the asset balance index still shows the previous location."
   },
