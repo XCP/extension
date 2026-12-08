@@ -350,22 +350,21 @@ export const analytics = {
       return;
     }
 
-    const params: Record<string, string | number> = {
+    // Matches Fathom's official script.js: `trackEvent(name, { _value })` sends JSON `payload`
+    // containing `_value` as a non-negative integer.
+    const payload = value !== undefined && Number.isFinite(value) && value >= 0
+      ? { _value: Math.round(value) }
+      : {};
+
+    await sendToFathom({
       name: eventName,
+      payload: JSON.stringify(payload),
       p: currentSanitizedPath(),
       h: `https://${VIRTUAL_DOMAIN}`,
       r: '',
       sid: FATHOM_SITE_ID,
       qs: JSON.stringify({}),
-    };
-
-    // Fathom's tracker reads event values from top-level `_value` (non-negative integer),
-    // not from a JSON `payload` param.
-    if (value !== undefined && Number.isFinite(value) && value >= 0) {
-      params._value = Math.round(value);
-    }
-
-    await sendToFathom(params);
+    });
   },
 
   /**

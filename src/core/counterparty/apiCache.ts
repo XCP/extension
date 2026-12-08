@@ -1,8 +1,8 @@
 /**
  * Shared response cache for Counterparty API reads (`api.ts`, `capabilities.ts`, `transaction.ts`).
  *
- * Keeps an in-memory bounded Map plus an optional cross-context backing (e.g. `chrome.storage.session`
- * registered by popup/background entrypoints) so closing and reopening the extension popup does not
+ * Keeps an in-memory bounded Map plus an optional cross-context backing (registered by the
+ * extension's popup and background entrypoints) so closing and reopening the popup does not
  * discard short-lived responses and hammer `api.counterparty.io`.
  */
 
@@ -29,7 +29,7 @@ const memoryCache = new Map<string, ApiCacheEntry<unknown>>();
 let cacheBacking: ApiCacheBacking | null = null;
 
 /**
- * Register an optional cross-context cache backing (such as `chrome.storage.session`).
+ * Register an optional cross-context cache backing.
  * Pass `null` to detach (e.g. in tests).
  */
 export function setApiCacheBacking(backing: ApiCacheBacking | null): void {
@@ -57,10 +57,13 @@ function setInMemory<T>(key: string, entry: ApiCacheEntry<T>): void {
   memoryCache.set(key, entry);
 }
 
-export async function getCachedApiValue<T>(key: string): Promise<T | null> {
+export async function getCachedApiValue<T>(
+  key: string,
+  options?: { persist?: boolean },
+): Promise<T | null> {
   const inMem = getFromMemory<T>(key);
   if (inMem !== null) return inMem;
-  if (!cacheBacking) return null;
+  if (options?.persist === false || !cacheBacking) return null;
   const persisted = await cacheBacking.get<T>(key);
   if (!persisted || Date.now() - persisted.timestamp > persisted.ttlMs) return null;
   setInMemory(key, persisted);
@@ -71,10 +74,13 @@ export function setCachedApiValue<T>(
   key: string,
   data: T,
   ttlMs: number = DEFAULT_API_CACHE_TTL_MS,
+  options?: { persist?: boolean },
 ): void {
   const entry: ApiCacheEntry<T> = { data, timestamp: Date.now(), ttlMs };
   setInMemory(key, entry);
-  cacheBacking?.set(key, entry);
+  if (options?.persist !== false) {
+    cacheBacking?.set(key, entry);
+  }
 }
 
 export function clearSharedApiCache(): void {

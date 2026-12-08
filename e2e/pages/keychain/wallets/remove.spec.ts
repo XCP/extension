@@ -200,8 +200,9 @@ walletTest.describe('Remove Wallet - Full Flow', () => {
     await page.goto(`${baseUrl}/keychain/wallets`);
     await page.waitForLoadState('networkidle');
 
-    // Count wallet items (each wallet has options button)
+    // Wait for lazy-loaded select-wallet page and wallet rows before counting
     const walletOptions = page.locator('[aria-label="Wallet options"]');
+    await expect(walletOptions.first()).toBeVisible({ timeout: 5000 });
     return await walletOptions.count();
   }
 

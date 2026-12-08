@@ -131,18 +131,12 @@ walletTest.describe('Pinned Assets Page (/settings/pinned-assets)', () => {
 
   walletTest('shows empty state when no assets pinned', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/settings/pinned-assets'));
-    await page.waitForLoadState('networkidle');
+    await pinnedAssets.searchInput(page).waitFor({ state: 'visible', timeout: 10000 });
 
-    // If no assets are pinned, should show empty state message
+    // Either shows pinned section OR empty state once the page has mounted
     const emptyState = page.locator('text=/No pinned assets|Search for assets to pin/i').first();
     const pinnedHeader = page.locator('text=/^Pinned$/i').first();
-
-    // Either shows pinned section OR empty state
-    const isPinned = await pinnedHeader.count() > 0;
-
-    if (!isPinned) {
-      await expect(emptyState).toBeVisible({ timeout: 5000 });
-    }
+    await expect(pinnedHeader.or(emptyState)).toBeVisible({ timeout: 5000 });
   });
 
   walletTest('search input has clear button', async ({ page }) => {

@@ -20,6 +20,11 @@ import { expect, sharedWalletTest } from '../fixtures';
 sharedWalletTest.describe('SearchInput Component', () => {
   // Navigate to pinned assets settings which uses SearchInput
   sharedWalletTest.beforeEach(async ({ page }) => {
+    // Stub live asset search so rapid input tests do not rate-limit api.xcp.io
+    // or keep SearchInput in its loading spinner state past the clear-button timeout.
+    await page.route('https://api.xcp.io/v2/assets?*', (route) =>
+      route.fulfill({ json: { result: [] } }),
+    );
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     await page.goto(`${baseUrl}/settings/pinned-assets`);

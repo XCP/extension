@@ -414,7 +414,7 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
     expect(currentSanitizedPath()).toBe('/');
   });
 
-  it('sends top-level _value and sanitized pathname on track()', async () => {
+  it('sends payload._value and sanitized pathname matching Fathom script.js on track()', async () => {
     const { fakeBrowser } = await import('wxt/testing/fake-browser');
     const { DEFAULT_SETTINGS, setSettingsProvider } = await import('@/core/settings');
     setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, analyticsAllowed: true }));
@@ -430,8 +430,7 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
       expect(sendBeacon).toHaveBeenCalledTimes(1);
       const sentUrl = new URL(sendBeacon.mock.calls[0]![0] as string);
       expect(sentUrl.searchParams.get('name')).toBe('broadcast');
-      expect(sentUrl.searchParams.get('_value')).toBe('1000');
-      expect(sentUrl.searchParams.get('payload')).toBeNull();
+      expect(JSON.parse(sentUrl.searchParams.get('payload') ?? '{}')).toEqual({ _value: 1000 });
       expect(sentUrl.searchParams.get('p')).toBe('/compose/order');
     } finally {
       Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });

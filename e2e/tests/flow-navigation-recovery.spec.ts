@@ -56,9 +56,7 @@ walletTest.describe('Navigation Recovery - Send Flow Cancel', () => {
     await expect(common.backButton(page)).toBeVisible({ timeout: 5000 });
     await common.backButton(page).click();
 
-    
-    const isOnIndex = page.url().includes('index');
-    expect(isOnIndex).toBe(true);
+    await expect(page).toHaveURL(/index/, { timeout: 5000 });
   });
 
   walletTest('can cancel settings change and return to settings index', async ({ page }) => {
@@ -72,9 +70,7 @@ walletTest.describe('Navigation Recovery - Send Flow Cancel', () => {
     await expect(common.backButton(page)).toBeVisible({ timeout: 5000 });
     await common.backButton(page).click();
 
-    
-    const isOnSettingsIndex = page.url().includes('settings') && !page.url().includes('advanced');
-    expect(isOnSettingsIndex).toBe(true);
+    await expect(page).toHaveURL(/#\/settings(?:\?|$)/, { timeout: 5000 });
   });
 });
 
