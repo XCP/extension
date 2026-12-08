@@ -441,7 +441,7 @@ export const walletTest = base.extend<WalletFixtures>({
  * mutate keychain state, storage settings, or context-level routes.
  */
 export const sharedWalletTest = base.extend<
-  { page: Page; extensionId: string },
+  { context: BrowserContext; page: Page; extensionId: string },
   { sharedContext: BrowserContext; sharedExtensionId: string }
 >({
   sharedContext: [async ({}, use, workerInfo) => {
@@ -476,6 +476,10 @@ export const sharedWalletTest = base.extend<
     }
     throw new Error('Extension ID not found');
   }, { scope: 'worker' }],
+
+  context: async ({ sharedContext }, use) => {
+    await use(sharedContext);
+  },
 
   extensionId: async ({ sharedExtensionId }, use) => {
     await use(sharedExtensionId);
