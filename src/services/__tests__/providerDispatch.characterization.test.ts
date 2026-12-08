@@ -507,7 +507,7 @@ function normalize(value: unknown, key?: string): unknown {
     const named = NAMED_HEX.find(([, candidate]) => candidate === value);
     if (named) return `<${named[0]}>`;
     let text = value
-      .replace(/-\d{13}-[a-z0-9]{1,6}\b/g, '-<ts>-<rand>')
+      .replace(/-\d{13}-(?:[0-9a-f]{16}|[a-z0-9]{1,6})\b/g, '-<ts>-<rand>')
       .replace(/nonce:[0-9a-f]{16}/g, 'nonce:<nonce>');
     if (key === 'requestKey') text = text.replace(/:[0-9a-f]{64}$/, ':<sha256>');
     return text.length > 120 ? `${text.slice(0, 40)}…<${text.length} chars>` : text;
