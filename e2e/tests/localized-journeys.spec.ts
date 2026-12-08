@@ -180,10 +180,11 @@ walletTest('canonical slippage and BTC Max survive currency changes', async ({ c
     const expectedRaw = 123456789 - 337;
     for (const fiat of ['usd', 'cny']) {
       await controls.first().selectOption(fiat);
+      await btc.fill('');
       const checksBeforeMax = checkedOutpoints.length;
       await page.getByRole('button', { name: message(locale, 'balance_amount_with_max_input_use_maximum_available_amount'), exact: true }).click();
+      await expect.poll(() => checkedOutpoints.length).toBeGreaterThan(checksBeforeMax);
       await expect(btc).toHaveValue((expectedRaw / 100000000).toFixed(8));
-      expect(checkedOutpoints.length).toBeGreaterThan(checksBeforeMax);
       await page.locator('form').evaluate(form => (form as HTMLFormElement).requestSubmit());
       await expect.poll(() => composeRequests.length).toBe(fiat === 'usd' ? 1 : 2);
       expect(composeRequests.at(-1)!.searchParams.get('quantity')).toBe(String(expectedRaw));

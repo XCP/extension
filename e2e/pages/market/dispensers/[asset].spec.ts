@@ -4,11 +4,11 @@
  * Tests for /market/dispensers/:asset route - dispensers for a specific asset
  */
 
-import { expect, walletTest } from '@e2e/fixtures';
+import { expect, sharedWalletTest } from '@e2e/fixtures';
 import { common, market } from '@e2e/selectors';
 
-walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
-  walletTest.beforeEach(async ({ page }) => {
+sharedWalletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     // Navigate to XCP dispensers
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
@@ -16,7 +16,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await page.waitForLoadState('networkidle');
   });
 
-  walletTest('asset dispensers page loads', async ({ page }) => {
+  sharedWalletTest('asset dispensers page loads', async ({ page }) => {
     // Should show dispensers UI - title, asset name, or loading state
     const content = page.locator('text=/XCP|Dispensers|Loading/i')
       .or(page.locator('[aria-label*="dispenser" i]'))
@@ -24,7 +24,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows asset header with icon', async ({ page }) => {
+  sharedWalletTest('shows asset header with icon', async ({ page }) => {
     // Should show asset icon, name, or supply info
     const assetHeader = page.locator('[class*="icon"], img[alt*="XCP"]')
       .or(page.locator('text=/XCP|Supply/i'))
@@ -32,7 +32,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(assetHeader).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows Open and Dispensed tabs', async ({ page }) => {
+  sharedWalletTest('shows Open and Dispensed tabs', async ({ page }) => {
     // Should show tab navigation
     const openTab = market.openTab(page);
     const dispensedTab = market.dispensedTab(page);
@@ -49,7 +49,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     }
   });
 
-  walletTest('shows stats card with Floor and Avg', async ({ page }) => {
+  sharedWalletTest('shows stats card with Floor and Avg', async ({ page }) => {
     // Should show stats (Floor price, Average price, or loading/title)
     const statsOrContent = page.locator(
       'text=/Floor|Avg|Average|—|Loading|XCP/i'
@@ -57,7 +57,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(statsOrContent).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('can switch between Open and Dispensed tabs', async ({ page }) => {
+  sharedWalletTest('can switch between Open and Dispensed tabs', async ({ page }) => {
     // Click on Dispensed tab
     const dispensedTab = market.dispensedTab(page);
     const tabCount = await dispensedTab.count();
@@ -71,7 +71,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     }
   });
 
-  walletTest('shows dispenser list or empty state', async ({ page }) => {
+  sharedWalletTest('shows dispenser list or empty state', async ({ page }) => {
     // Should show dispenser cards, empty state, or loading
     const dispenserContent = page.locator(
       'text=/satoshi|BTC|No dispensers|empty|Loading|XCP/i'
@@ -79,7 +79,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(dispenserContent).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has refresh button', async ({ page }) => {
+  sharedWalletTest('has refresh button', async ({ page }) => {
     const refreshButton = market.refreshButton(page);
     const retryButton = market.retryButton(page);
 
@@ -88,7 +88,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(hasButton).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has My Dispensers link', async ({ page }) => {
+  sharedWalletTest('has My Dispensers link', async ({ page }) => {
     const myDispensersLink = market.myDispensersLink(page);
     const linkCount = await myDispensersLink.count();
 
@@ -96,7 +96,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     expect(linkCount >= 0 && page.url().includes('dispensers')).toBe(true);
   });
 
-  walletTest('has back navigation to market', async ({ page }) => {
+  sharedWalletTest('has back navigation to market', async ({ page }) => {
     // Back returns to the previous screen, so arrive from the market as a user would.
     const baseUrl = page.url().substring(0, page.url().indexOf('#') + 1);
     await page.goto(`${baseUrl}/market`);
@@ -111,7 +111,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     }
   });
 
-  walletTest('has price unit toggle', async ({ page }) => {
+  sharedWalletTest('has price unit toggle', async ({ page }) => {
     // Price toggle or page content should be visible
     const toggleOrContent = page.locator('button[aria-label*="toggle" i]')
       .or(page.locator('text=/sats|BTC|XCP/i'))
@@ -119,7 +119,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(toggleOrContent).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows dispenser prices in selected unit', async ({ page }) => {
+  sharedWalletTest('shows dispenser prices in selected unit', async ({ page }) => {
     // Should show prices in sats, BTC, fiat, or dashes for no data
     const priceContent = page.locator(
       'text=/sats|BTC|\\$[0-9]|—|XCP/i'

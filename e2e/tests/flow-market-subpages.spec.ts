@@ -7,11 +7,11 @@
  * - /market/orders/:baseAsset/:quoteAsset
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 import { compose, market } from '../selectors';
 
-walletTest.describe('BTC Price Page (/market/btc)', () => {
-  walletTest('can navigate to BTC price page', async ({ page }) => {
+sharedWalletTest.describe('BTC Price Page (/market/btc)', () => {
+  sharedWalletTest('can navigate to BTC price page', async ({ page }) => {
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
     await page.goto(`${baseUrl}/market/btc`);
@@ -24,7 +24,7 @@ walletTest.describe('BTC Price Page (/market/btc)', () => {
     await expect(priceContent.or(chart).first()).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('BTC price page shows price chart or data', async ({ page }) => {
+  sharedWalletTest('BTC price page shows price chart or data', async ({ page }) => {
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
     await page.goto(`${baseUrl}/market/btc`);
@@ -37,7 +37,7 @@ walletTest.describe('BTC Price Page (/market/btc)', () => {
     await expect(chart.or(priceData).first()).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('BTC price page has back navigation', async ({ page }) => {
+  sharedWalletTest('BTC price page has back navigation', async ({ page }) => {
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
     await page.goto(`${baseUrl}/market/btc`);
@@ -52,21 +52,21 @@ walletTest.describe('BTC Price Page (/market/btc)', () => {
   });
 });
 
-walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
-  walletTest.beforeEach(async ({ page }) => {
+sharedWalletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
     await page.goto(`${baseUrl}/market/dispensers/XCP`);
     await page.waitForLoadState('networkidle');
   });
 
-  walletTest('shows dispensers page content', async ({ page }) => {
+  sharedWalletTest('shows dispensers page content', async ({ page }) => {
     // Page should show dispensers page heading
     const pageHeading = page.getByRole('heading', { name: /Dispensers/i });
     await expect(pageHeading).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('displays dispenser list or empty state', async ({ page }) => {
+  sharedWalletTest('displays dispenser list or empty state', async ({ page }) => {
     // Wait for loading to complete - the page shows "Loading..." initially
     await page.waitForLoadState('networkidle');
 
@@ -75,7 +75,7 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
     await expect(pageHeading).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('dispense button is enabled when available', async ({ page }) => {
+  sharedWalletTest('dispense button is enabled when available', async ({ page }) => {
     const dispenseButton = page.locator('button:has-text("Dispense"), a:has-text("Dispense")').first();
     const buttonCount = await dispenseButton.count();
 
@@ -86,21 +86,21 @@ walletTest.describe('Asset Dispensers Page (/market/dispensers/:asset)', () => {
   });
 });
 
-walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)', () => {
-  walletTest.beforeEach(async ({ page }) => {
+sharedWalletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const currentUrl = page.url();
     const baseUrl = currentUrl.substring(0, currentUrl.indexOf('#') + 1);
     await page.goto(`${baseUrl}/market/orders/XCP/BTC`);
     await page.waitForLoadState('networkidle');
   });
 
-  walletTest('shows orders page content', async ({ page }) => {
+  sharedWalletTest('shows orders page content', async ({ page }) => {
     // Page should show Orders heading
     const pageHeading = page.getByRole('heading', { name: 'Orders' });
     await expect(pageHeading).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('displays order book or empty state', async ({ page }) => {
+  sharedWalletTest('displays order book or empty state', async ({ page }) => {
     // Wait for loading to complete
     await page.waitForLoadState('networkidle');
 
@@ -109,7 +109,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(pageHeading).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('create order button enabled when available', async ({ page }) => {
+  sharedWalletTest('create order button enabled when available', async ({ page }) => {
     const createButton = page.locator(
       'button:has-text("New Order"), button:has-text("Create Order"), a:has-text("Order")'
     ).first();
@@ -122,7 +122,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     expect(page.url()).toMatch(/market.*orders/);
   });
 
-  walletTest('shows asset info on page', async ({ page }) => {
+  sharedWalletTest('shows asset info on page', async ({ page }) => {
     // Should show XCP or BTC somewhere
     await expect(page.locator('text=/XCP|BTC/i').first()).toBeVisible({ timeout: 5000 });
   });

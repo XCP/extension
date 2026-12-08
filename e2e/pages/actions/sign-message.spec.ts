@@ -4,11 +4,11 @@
  * Tests for signing messages via the Actions page UI.
  */
 
-import { expect, grantClipboardPermissions, navigateTo, TEST_PASSWORD, walletTest } from '../../fixtures';
+import { expect, grantClipboardPermissions, navigateTo, sharedWalletTest, TEST_PASSWORD } from '../../fixtures';
 import { actions, signMessage } from '../../selectors';
 
-walletTest.describe('Sign Message', () => {
-  walletTest('navigates to sign message page', async ({ page }) => {
+sharedWalletTest.describe('Sign Message', () => {
+  sharedWalletTest('navigates to sign message page', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
     await expect(actions.toolsSection(page)).toBeVisible({ timeout: 15000 });
@@ -20,7 +20,7 @@ walletTest.describe('Sign Message', () => {
     await expect(page.locator('label:has-text("Message")')).toBeVisible();
   });
 
-  walletTest('shows message input and signature fields', async ({ page }) => {
+  sharedWalletTest('shows message input and signature fields', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 
@@ -34,7 +34,7 @@ walletTest.describe('Sign Message', () => {
     await expect(signMessage.signatureOutput(page)).toBeVisible();
   });
 
-  walletTest('requires message before signing', async ({ page }) => {
+  sharedWalletTest('requires message before signing', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 
@@ -48,7 +48,7 @@ walletTest.describe('Sign Message', () => {
     await expect(signMessage.signButton(page)).toBeEnabled();
   });
 
-  walletTest('signs a message successfully', async ({ page }) => {
+  sharedWalletTest('signs a message successfully', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 
@@ -69,13 +69,10 @@ walletTest.describe('Sign Message', () => {
     }
 
     await expect(signMessage.signedIndicator(page)).toBeVisible({ timeout: 15000 });
-
-    const signatureValue = await signMessage.signatureOutput(page).inputValue();
-    expect(signatureValue).toBeTruthy();
-    expect(signatureValue.length).toBeGreaterThan(50);
+    await expect(signMessage.signatureOutput(page)).toHaveValue(/.{51,}/, { timeout: 10000 });
   });
 
-  walletTest('copies signature to clipboard', async ({ page, context }) => {
+  sharedWalletTest('copies signature to clipboard', async ({ page, context }) => {
     await grantClipboardPermissions(context);
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
@@ -101,7 +98,7 @@ walletTest.describe('Sign Message', () => {
     await expect(page.locator('text="Copied!"')).toBeVisible();
   });
 
-  walletTest('exports signature as JSON', async ({ page }) => {
+  sharedWalletTest('exports signature as JSON', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 
@@ -137,7 +134,7 @@ walletTest.describe('Sign Message', () => {
     expect(fileName.endsWith('.json')).toBe(true);
   });
 
-  walletTest('shows character count', async ({ page }) => {
+  sharedWalletTest('shows character count', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 
@@ -154,7 +151,7 @@ walletTest.describe('Sign Message', () => {
     await expect(page.locator(`text=/${testMessage.length} character/`)).toBeVisible();
   });
 
-  walletTest('handles special characters in messages', async ({ page }) => {
+  sharedWalletTest('handles special characters in messages', async ({ page }) => {
     await navigateTo(page, 'actions');
     await page.waitForLoadState('networkidle');
 

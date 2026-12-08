@@ -10,10 +10,10 @@
  * - Success state: "Details" heading with UTXO info
  */
 
-import { expect, walletTest } from '@e2e/fixtures';
+import { expect, sharedWalletTest } from '@e2e/fixtures';
 import type { Page } from '@playwright/test';
 
-walletTest.describe('View UTXO Page (/assets/utxos/:txHash)', () => {
+sharedWalletTest.describe('View UTXO Page (/assets/utxos/:txHash)', () => {
   const testTxid = '0000000000000000000000000000000000000000000000000000000000000000';
   const testUtxo = `${testTxid}:0`;
 
@@ -47,30 +47,30 @@ walletTest.describe('View UTXO Page (/assets/utxos/:txHash)', () => {
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(`#${path}`);
   }
 
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     await installUtxoStubs(page);
   });
 
-  walletTest('page loads and shows details', async ({ page }) => {
+  sharedWalletTest('page loads and shows details', async ({ page }) => {
     await navigateToUtxo(page, testUtxo);
 
     await expect(page.getByRole('heading', { name: 'Details', exact: true })).toBeVisible();
   });
 
-  walletTest('displays Output field with UTXO identifier', async ({ page }) => {
+  sharedWalletTest('displays Output field with UTXO identifier', async ({ page }) => {
     await navigateToUtxo(page, testUtxo);
 
     await expect(page.getByText('Output', { exact: true })).toBeVisible();
   });
 
-  walletTest('shows Move and Detach action buttons', async ({ page }) => {
+  sharedWalletTest('shows Move and Detach action buttons', async ({ page }) => {
     await navigateToUtxo(page, testUtxo);
 
     await expect(page.getByRole('button', { name: /Move/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Detach/ })).toBeVisible();
   });
 
-  walletTest('handles invalid UTXO format gracefully', async ({ page }) => {
+  sharedWalletTest('handles invalid UTXO format gracefully', async ({ page }) => {
     await navigateToUtxo(page, 'invalid-utxo-format');
 
     await expect(page.getByRole('alert')).toContainText('Invalid UTXO identifier');

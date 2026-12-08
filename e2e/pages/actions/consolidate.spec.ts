@@ -7,11 +7,11 @@
  * - /actions/consolidate/status
  */
 
-import { expect, navigateTo, walletTest } from '../../fixtures';
+import { expect, navigateTo, sharedWalletTest } from '../../fixtures';
 import { actions, compose } from '../../selectors';
 
-walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
-  walletTest('can navigate to consolidate from actions', async ({ page }) => {
+sharedWalletTest.describe('Consolidation Page (/actions/consolidate)', () => {
+  sharedWalletTest('can navigate to consolidate from actions', async ({ page }) => {
     await navigateTo(page, 'actions');
     await expect(page).toHaveURL(/actions/);
 
@@ -30,7 +30,7 @@ walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
     await expect(page).toHaveURL(/actions\/consolidate/);
   });
 
-  walletTest('consolidate page shows explanation or warning', async ({ page }) => {
+  sharedWalletTest('consolidate page shows explanation or warning', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -39,7 +39,7 @@ walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidate page shows explanation text', async ({ page }) => {
+  sharedWalletTest('consolidate page shows explanation text', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -50,7 +50,7 @@ walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
     await expect(explanationText).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidate page displays page title', async ({ page }) => {
+  sharedWalletTest('consolidate page displays page title', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -61,7 +61,7 @@ walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
     await expect(pageTitle).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidate page has back navigation', async ({ page }) => {
+  sharedWalletTest('consolidate page has back navigation', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -80,15 +80,15 @@ walletTest.describe('Consolidation Page (/actions/consolidate)', () => {
   });
 });
 
-walletTest.describe('Consolidation Success Page (/actions/consolidate/success)', () => {
-  walletTest('consolidation success page redirects without state data', async ({ page }) => {
+sharedWalletTest.describe('Consolidation Success Page (/actions/consolidate/success)', () => {
+  sharedWalletTest('consolidation success page redirects without state data', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/success'));
 
     // Without results state, ConsolidateSuccessPage returns to '/' (the wallet index).
     await expect(page).toHaveURL(/#\/index$/, { timeout: 10000 });
   });
 
-  walletTest('consolidation success page has correct route defined', async ({ page }) => {
+  sharedWalletTest('consolidation success page has correct route defined', async ({ page }) => {
     // Verify the route exists by checking that navigation doesn't 404
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/success'));
     
@@ -98,7 +98,7 @@ walletTest.describe('Consolidation Success Page (/actions/consolidate/success)',
     expect(notFoundCount).toBe(0);
   });
 
-  walletTest('consolidation success has return button when on page', async ({ page }) => {
+  sharedWalletTest('consolidation success has return button when on page', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/success'));
     await page.waitForLoadState('networkidle');
 
@@ -122,8 +122,8 @@ walletTest.describe('Consolidation Success Page (/actions/consolidate/success)',
   });
 });
 
-walletTest.describe('Consolidation Status Page (/actions/consolidate/status)', () => {
-  walletTest('consolidation status page loads with content or redirects', async ({ page }) => {
+sharedWalletTest.describe('Consolidation Status Page (/actions/consolidate/status)', () => {
+  sharedWalletTest('consolidation status page loads with content or redirects', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/status'));
     await page.waitForLoadState('networkidle');
 
@@ -138,7 +138,7 @@ walletTest.describe('Consolidation Status Page (/actions/consolidate/status)', (
     // If redirected, that's acceptable behavior
   });
 
-  walletTest('consolidation status shows status text when on page', async ({ page }) => {
+  sharedWalletTest('consolidation status shows status text when on page', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/status'));
     await page.waitForLoadState('networkidle');
 
@@ -152,7 +152,7 @@ walletTest.describe('Consolidation Status Page (/actions/consolidate/status)', (
     await expect(statusText).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidation status page has back navigation when on page', async ({ page }) => {
+  sharedWalletTest('consolidation status page has back navigation when on page', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate/status'));
     await page.waitForLoadState('networkidle');
 
@@ -171,8 +171,8 @@ walletTest.describe('Consolidation Status Page (/actions/consolidate/status)', (
 // Consolidation Form Tests
 // ============================================================================
 
-walletTest.describe('Consolidation Form', () => {
-  walletTest('consolidate page shows Recovery Tool header', async ({ page }) => {
+sharedWalletTest.describe('Consolidation Form', () => {
+  sharedWalletTest('consolidate page shows Recovery Tool header', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -183,7 +183,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(headerTitle).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidate page has help toggle button', async ({ page }) => {
+  sharedWalletTest('consolidate page has help toggle button', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -192,7 +192,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(helpButton).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('consolidate page has fee rate input', async ({ page }) => {
+  sharedWalletTest('consolidate page has fee rate input', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -202,7 +202,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(feeInput.or(feeLabel)).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('consolidate page has destination address input', async ({ page }) => {
+  sharedWalletTest('consolidate page has destination address input', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -211,7 +211,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(destInput.first()).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('consolidate page has submit button', async ({ page }) => {
+  sharedWalletTest('consolidate page has submit button', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -220,7 +220,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(submitButton.first()).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('fee rate input accepts numeric values', async ({ page }) => {
+  sharedWalletTest('fee rate input accepts numeric values', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -247,7 +247,7 @@ walletTest.describe('Consolidation Form', () => {
     expect(value).toBeTruthy();
   });
 
-  walletTest('help toggle changes help text visibility', async ({ page }) => {
+  sharedWalletTest('help toggle changes help text visibility', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -262,7 +262,7 @@ walletTest.describe('Consolidation Form', () => {
     await expect(page).toHaveURL(/actions\/consolidate/);
   });
 
-  walletTest('back button navigates away from consolidate page', async ({ page }) => {
+  sharedWalletTest('back button navigates away from consolidate page', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -279,8 +279,8 @@ walletTest.describe('Consolidation Form', () => {
 // Consolidation History Tests
 // ============================================================================
 
-walletTest.describe('Consolidation History', () => {
-  walletTest('consolidate page shows history section if available', async ({ page }) => {
+sharedWalletTest.describe('Consolidation History', () => {
+  sharedWalletTest('consolidate page shows history section if available', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -297,8 +297,8 @@ walletTest.describe('Consolidation History', () => {
 // Consolidation Page Accessibility Tests
 // ============================================================================
 
-walletTest.describe('Consolidation Accessibility', () => {
-  walletTest('consolidate page has proper page structure', async ({ page }) => {
+sharedWalletTest.describe('Consolidation Accessibility', () => {
+  sharedWalletTest('consolidate page has proper page structure', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 
@@ -307,7 +307,7 @@ walletTest.describe('Consolidation Accessibility', () => {
     await expect(mainContent.first()).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('form inputs have associated labels', async ({ page }) => {
+  sharedWalletTest('form inputs have associated labels', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/actions/consolidate'));
     await page.waitForLoadState('networkidle');
 

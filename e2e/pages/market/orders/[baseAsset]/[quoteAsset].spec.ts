@@ -5,7 +5,7 @@
  */
 
 import type { Locator, Page } from '@playwright/test';
-import { expect, walletTest } from '../../../../fixtures';
+import { expect, sharedWalletTest } from '../../../../fixtures';
 import { common, market } from '../../../../selectors';
 
 /**
@@ -22,8 +22,8 @@ async function firstPriceLevel(page: Page, side: 'buy' | 'sell'): Promise<Locato
   return (await level.isVisible()) ? level : null;
 }
 
-walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)', () => {
-  walletTest('asset orders page loads', async ({ page }) => {
+sharedWalletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)', () => {
+  sharedWalletTest('asset orders page loads', async ({ page }) => {
     // Navigate to XCP/BTC orders
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
@@ -36,7 +36,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows asset header with icon or pair name', async ({ page }) => {
+  sharedWalletTest('shows asset header with icon or pair name', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -44,7 +44,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(page.getByRole('heading', { level: 2, name: 'XCP' })).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('shows Buy, Sell, and Matched tabs or loading', async ({ page }) => {
+  sharedWalletTest('shows Buy, Sell, and Matched tabs or loading', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -61,7 +61,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows stats card or loading', async ({ page }) => {
+  sharedWalletTest('shows stats card or loading', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -77,7 +77,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('can switch between Buy, Sell, and Matched tabs', async ({ page }) => {
+  sharedWalletTest('can switch between Buy, Sell, and Matched tabs', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -116,7 +116,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(market.lastPrice(page)).toBeVisible({ timeout: 3000 });
   });
 
-  walletTest('shows orders list or empty state', async ({ page }) => {
+  sharedWalletTest('shows orders list or empty state', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -132,7 +132,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has refresh button or page title', async ({ page }) => {
+  sharedWalletTest('has refresh button or page title', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -146,7 +146,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has My Orders link or page title', async ({ page }) => {
+  sharedWalletTest('has My Orders link or page title', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -157,7 +157,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has back navigation to market', async ({ page }) => {
+  sharedWalletTest('has back navigation to market', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -174,7 +174,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(page).toHaveURL(/market/);
   });
 
-  walletTest('has price unit toggle or page title', async ({ page }) => {
+  sharedWalletTest('has price unit toggle or page title', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -185,7 +185,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('clicking sell order navigates to buy form with price and amount', async ({ page }) => {
+  sharedWalletTest('clicking sell order navigates to buy form with price and amount', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 
@@ -206,7 +206,7 @@ walletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)',
     await expect(buyTab).toHaveClass(/underline/);
   });
 
-  walletTest('clicking buy order navigates to sell form with price and amount', async ({ page }) => {
+  sharedWalletTest('clicking buy order navigates to sell form with price and amount', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
     await page.waitForLoadState('networkidle');
 

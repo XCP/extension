@@ -4,10 +4,10 @@
  * Tests for the 404 page shown when navigating to an invalid route.
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('Not Found Page (/not-found)', () => {
-  walletTest('displays not found message for invalid route', async ({ page }) => {
+sharedWalletTest.describe('Not Found Page (/not-found)', () => {
+  sharedWalletTest('displays not found message for invalid route', async ({ page }) => {
     // Navigate to an invalid route
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
@@ -20,7 +20,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     await expect(notFoundMessage).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('shows placeholder text or not found message', async ({ page }) => {
+  sharedWalletTest('shows placeholder text or not found message', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -34,7 +34,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     await expect(content).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('has title element', async ({ page }) => {
+  sharedWalletTest('has title element', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -46,7 +46,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     await expect(heading).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('handles deeply nested invalid routes', async ({ page }) => {
+  sharedWalletTest('handles deeply nested invalid routes', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -66,7 +66,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     }
   });
 
-  walletTest('handles special characters in route', async ({ page }) => {
+  sharedWalletTest('handles special characters in route', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -77,7 +77,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     await expect(page.locator('body')).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('page has proper padding/styling', async ({ page }) => {
+  sharedWalletTest('page has proper padding/styling', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';
@@ -89,7 +89,7 @@ walletTest.describe('Not Found Page (/not-found)', () => {
     await expect(container).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('loads content on not found page', async ({ page }) => {
+  sharedWalletTest('loads content on not found page', async ({ page }) => {
     const currentUrl = page.url();
     const hashIndex = currentUrl.indexOf('#');
     const baseUrl = hashIndex !== -1 ? currentUrl.substring(0, hashIndex + 1) : currentUrl + '#';

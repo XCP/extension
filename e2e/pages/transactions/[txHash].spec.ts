@@ -8,14 +8,14 @@
  * but the page structure (header, back button) is consistent regardless.
  */
 
-import { expect, walletTest } from '../../fixtures';
+import { expect, sharedWalletTest } from '../../fixtures';
 import { common } from '../../selectors';
 
-walletTest.describe('Transaction Pages', () => {
-  walletTest.describe('View Transaction (/transactions/:txHash)', () => {
+sharedWalletTest.describe('Transaction Pages', () => {
+  sharedWalletTest.describe('View Transaction (/transactions/:txHash)', () => {
     const testTxid = '0000000000000000000000000000000000000000000000000000000000000000';
 
-    walletTest('view transaction page loads and shows header title', async ({ page }) => {
+    sharedWalletTest('view transaction page loads and shows header title', async ({ page }) => {
       await page.goto(page.url().replace(/\/index.*/, `/transactions/${testTxid}`));
       await page.waitForLoadState('domcontentloaded');
 
@@ -24,7 +24,7 @@ walletTest.describe('Transaction Pages', () => {
       await expect(headerTitle).toHaveText('Transaction', { timeout: 10000 });
     });
 
-    walletTest('view transaction page has back button in header', async ({ page }) => {
+    sharedWalletTest('view transaction page has back button in header', async ({ page }) => {
       await page.goto(page.url().replace(/\/index.*/, `/transactions/${testTxid}`));
       await page.waitForLoadState('domcontentloaded');
 
@@ -33,7 +33,7 @@ walletTest.describe('Transaction Pages', () => {
       await expect(backButton).toBeVisible({ timeout: 10000 });
     });
 
-    walletTest('view transaction page has view on xchain button', async ({ page }) => {
+    sharedWalletTest('view transaction page has view on xchain button', async ({ page }) => {
       await page.goto(page.url().replace(/\/index.*/, `/transactions/${testTxid}`));
       await page.waitForLoadState('domcontentloaded');
 
