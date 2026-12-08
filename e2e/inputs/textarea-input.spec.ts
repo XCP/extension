@@ -17,12 +17,12 @@
  * - Issue asset (description)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 import { signMessage } from '../selectors';
 
-walletTest.describe('TextAreaInput Component', () => {
+sharedWalletTest.describe('TextAreaInput Component', () => {
   // Navigate to sign message page which uses TextAreaInput
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     // Navigate to actions page first, then to sign message
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
@@ -35,24 +35,24 @@ walletTest.describe('TextAreaInput Component', () => {
   // Helper to get the message textarea - uses centralized selector
   const getMessageTextarea = (page: any) => signMessage.messageInput(page);
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders textarea element', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders textarea element', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await expect(textarea).toBeVisible();
     });
 
-    walletTest('renders with label', async ({ page }) => {
+    sharedWalletTest('renders with label', async ({ page }) => {
       const label = page.locator('label:has-text("Message")');
       await expect(label).toBeVisible();
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const placeholder = await textarea.getAttribute('placeholder');
       expect(placeholder).toBeTruthy();
     });
 
-    walletTest('has multiple rows by default', async ({ page }) => {
+    sharedWalletTest('has multiple rows by default', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const rows = await textarea.getAttribute('rows');
       // Should have at least 1 row, but typically 3+
@@ -63,35 +63,35 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Text Input', () => {
-    walletTest('accepts text input', async ({ page }) => {
+  sharedWalletTest.describe('Text Input', () => {
+    sharedWalletTest('accepts text input', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('Hello, this is a test message.');
       await expect(textarea).toHaveValue('Hello, this is a test message.');
     });
 
-    walletTest('accepts multi-line text', async ({ page }) => {
+    sharedWalletTest('accepts multi-line text', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const multiLineText = 'Line 1\nLine 2\nLine 3';
       await textarea.fill(multiLineText);
       await expect(textarea).toHaveValue(multiLineText);
     });
 
-    walletTest('accepts long text', async ({ page }) => {
+    sharedWalletTest('accepts long text', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const longText = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '.repeat(10);
       await textarea.fill(longText);
       await expect(textarea).toHaveValue(longText);
     });
 
-    walletTest('accepts special characters', async ({ page }) => {
+    sharedWalletTest('accepts special characters', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const specialText = '!@#$%^&*()_+-=[]{}|;:,.<>?/\\`~"\'';
       await textarea.fill(specialText);
       await expect(textarea).toHaveValue(specialText);
     });
 
-    walletTest('accepts unicode characters', async ({ page }) => {
+    sharedWalletTest('accepts unicode characters', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const unicodeText = '日本語テスト 中文测试 한국어 테스트 emoji: 😀🎉';
       await textarea.fill(unicodeText);
@@ -99,15 +99,15 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Editing Behavior', () => {
-    walletTest('allows clearing text', async ({ page }) => {
+  sharedWalletTest.describe('Editing Behavior', () => {
+    sharedWalletTest('allows clearing text', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('Some text');
       await textarea.clear();
       await expect(textarea).toHaveValue('');
     });
 
-    walletTest('allows editing text', async ({ page }) => {
+    sharedWalletTest('allows editing text', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('First text');
       await textarea.clear();
@@ -115,7 +115,7 @@ walletTest.describe('TextAreaInput Component', () => {
       await expect(textarea).toHaveValue('Second text');
     });
 
-    walletTest('preserves text after blur', async ({ page }) => {
+    sharedWalletTest('preserves text after blur', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('Test message');
       await textarea.blur();
@@ -128,8 +128,8 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Validation', () => {
-    walletTest('Sign button disabled when message is empty', async ({ page }) => {
+  sharedWalletTest.describe('Validation', () => {
+    sharedWalletTest('Sign button disabled when message is empty', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await expect(textarea).toBeVisible();
 
@@ -139,7 +139,7 @@ walletTest.describe('TextAreaInput Component', () => {
       await expect(signButton).toBeDisabled();
     });
 
-    walletTest('removes error when valid text is entered', async ({ page }) => {
+    sharedWalletTest('removes error when valid text is entered', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('Valid message');
       await textarea.blur();
@@ -149,14 +149,14 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('textarea has name attribute', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('textarea has name attribute', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       const name = await textarea.getAttribute('name');
       expect(name).toBeTruthy();
     });
 
-    walletTest('textarea is connected to sign button', async ({ page }) => {
+    sharedWalletTest('textarea is connected to sign button', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       // Sign message page uses textarea with Sign Message button
       await textarea.fill('Test message');
@@ -167,8 +167,8 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('textarea has accessible name', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('textarea has accessible name', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       // The label is associated with the textarea by for/id
       const label = page.locator('label:has-text("Message")');
@@ -180,7 +180,7 @@ walletTest.describe('TextAreaInput Component', () => {
       expect(name).toBeTruthy();
     });
 
-    walletTest('textarea has aria-invalid on error', async ({ page }) => {
+    sharedWalletTest('textarea has aria-invalid on error', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       // Valid input should have aria-invalid="false" or null
       await textarea.fill('Valid text');
@@ -191,14 +191,14 @@ walletTest.describe('TextAreaInput Component', () => {
     });
   });
 
-  walletTest.describe('Edge Cases', () => {
-    walletTest('handles whitespace-only input', async ({ page }) => {
+  sharedWalletTest.describe('Edge Cases', () => {
+    sharedWalletTest('handles whitespace-only input', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('   ');
       await expect(textarea).toHaveValue('   ');
     });
 
-    walletTest('handles newline characters', async ({ page }) => {
+    sharedWalletTest('handles newline characters', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('line1\nline2');
       const value = await textarea.inputValue();
@@ -206,7 +206,7 @@ walletTest.describe('TextAreaInput Component', () => {
       expect(value).toContain('line2');
     });
 
-    walletTest('handles tab characters', async ({ page }) => {
+    sharedWalletTest('handles tab characters', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       // Note: Tab in textarea may be intercepted by browser
       await textarea.fill('text\twith\ttabs');
@@ -214,7 +214,7 @@ walletTest.describe('TextAreaInput Component', () => {
       expect(value).toContain('text');
     });
 
-    walletTest('handles carriage returns', async ({ page }) => {
+    sharedWalletTest('handles carriage returns', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       await textarea.fill('line1\r\nline2');
       const value = await textarea.inputValue();
@@ -222,7 +222,7 @@ walletTest.describe('TextAreaInput Component', () => {
       expect(value).toContain('line2');
     });
 
-    walletTest('handles paste operation', async ({ page }) => {
+    sharedWalletTest('handles paste operation', async ({ page }) => {
       const textarea = getMessageTextarea(page);
       // Simulate paste by filling
       await textarea.fill('Pasted content from clipboard');

@@ -18,12 +18,12 @@
  * - Update description page (inscribe content)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('FileUploadInput Component', () => {
+sharedWalletTest.describe('FileUploadInput Component', () => {
   // Navigate to broadcast page which uses InscriptionUploadInput
   // The inscribe option is only available for SegWit addresses (Taproot)
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
 
@@ -69,52 +69,52 @@ walletTest.describe('FileUploadInput Component', () => {
   const getChooseFileButton = (page: any) => page.locator('button:has-text("Choose File")');
   const getHiddenInput = (page: any) => page.locator('input[type="file"]');
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders file upload area when inscribe enabled', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders file upload area when inscribe enabled', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const uploadArea = getFileUploadArea(page);
       await expect(uploadArea).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('renders Choose File button', async ({ page }) => {
+    sharedWalletTest('renders Choose File button', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const chooseButton = getChooseFileButton(page);
       await expect(chooseButton).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('shows max file size', async ({ page }) => {
+    sharedWalletTest('shows max file size', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const maxSizeText = page.locator('text=/Max file size.*240KB/');
       await expect(maxSizeText).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('has hidden file input', async ({ page }) => {
+    sharedWalletTest('has hidden file input', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
       await expect(hiddenInput).toHaveClass(/hidden/);
     });
   });
 
-  walletTest.describe('File Selection', () => {
-    walletTest('clicking Choose File triggers file input', async ({ page }) => {
+  sharedWalletTest.describe('File Selection', () => {
+    sharedWalletTest('clicking Choose File triggers file input', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
       await expect(hiddenInput).toBeAttached();
     });
 
-    walletTest('can select a file programmatically', async ({ page }) => {
+    sharedWalletTest('can select a file programmatically', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -133,9 +133,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(fileName).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('shows file size after selection', async ({ page }) => {
+    sharedWalletTest('shows file size after selection', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -154,9 +154,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(sizeText).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('shows file type after selection', async ({ page }) => {
+    sharedWalletTest('shows file type after selection', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -171,9 +171,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(typeText).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('shows success state after selection', async ({ page }) => {
+    sharedWalletTest('shows success state after selection', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -191,10 +191,10 @@ walletTest.describe('FileUploadInput Component', () => {
     });
   });
 
-  walletTest.describe('Remove File', () => {
-    walletTest('shows Remove file button after selection', async ({ page }) => {
+  sharedWalletTest.describe('Remove File', () => {
+    sharedWalletTest('shows Remove file button after selection', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -208,9 +208,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(removeButton).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('clicking Remove file clears selection', async ({ page }) => {
+    sharedWalletTest('clicking Remove file clears selection', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -231,9 +231,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(chooseButton).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('after removal, can select new file', async ({ page }) => {
+    sharedWalletTest('after removal, can select new file', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -265,10 +265,10 @@ walletTest.describe('FileUploadInput Component', () => {
     });
   });
 
-  walletTest.describe('File Size Validation', () => {
-    walletTest('shows error for file over 240KB', async ({ page }) => {
+  sharedWalletTest.describe('File Size Validation', () => {
+    sharedWalletTest('shows error for file over 240KB', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -287,9 +287,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(errorText).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('accepts file under 240KB', async ({ page }) => {
+    sharedWalletTest('accepts file under 240KB', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -309,19 +309,19 @@ walletTest.describe('FileUploadInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('submit button disabled without file when inscribe enabled', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('submit button disabled without file when inscribe enabled', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       // No file selected, submit should be disabled
       const submitButton = page.locator('button[type="submit"]:has-text("Continue")');
       await expect(submitButton).toBeDisabled({ timeout: 3000 });
     });
 
-    walletTest('submit button enabled with valid file', async ({ page }) => {
+    sharedWalletTest('submit button enabled with valid file', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -337,10 +337,10 @@ walletTest.describe('FileUploadInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('Choose File button is keyboard accessible', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('Choose File button is keyboard accessible', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const chooseButton = getChooseFileButton(page);
 
@@ -356,10 +356,10 @@ walletTest.describe('FileUploadInput Component', () => {
     });
   });
 
-  walletTest.describe('Different File Types', () => {
-    walletTest('accepts image files', async ({ page }) => {
+  sharedWalletTest.describe('Different File Types', () => {
+    sharedWalletTest('accepts image files', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 
@@ -377,9 +377,9 @@ walletTest.describe('FileUploadInput Component', () => {
       await expect(fileName).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('accepts JSON files', async ({ page }) => {
+    sharedWalletTest('accepts JSON files', async ({ page }) => {
       const inscribeEnabled = await enableInscribeMode(page);
-      walletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
+      sharedWalletTest.skip(!inscribeEnabled, 'Inscribe mode not available');
 
       const hiddenInput = getHiddenInput(page);
 

@@ -16,11 +16,11 @@
  * - Create dispenser page (set BTC price)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('PriceWithSuggestInput Component', () => {
+sharedWalletTest.describe('PriceWithSuggestInput Component', () => {
   // Navigate to dispenser page which uses PriceWithSuggestInput
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     // Use XCP asset for dispenser - it's a common asset
@@ -33,27 +33,27 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
   // Helper to get price input - dispenser uses name="mainchainrate_display"
   const getPriceInput = (page: any) => page.locator('input[name="mainchainrate_display"]');
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders price input field', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders price input field', async ({ page }) => {
       const input = getPriceInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has Price label', async ({ page }) => {
+    sharedWalletTest('has Price label', async ({ page }) => {
       // Dispenser uses "Price in Bitcoin" label
       const label = page.locator('label:has-text("Price")');
       await expect(label).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = getPriceInput(page);
       const placeholder = await input.getAttribute('placeholder');
       expect(placeholder).toBe('0.00000000');
     });
   });
 
-  walletTest.describe('Valid Price Entry', () => {
-    walletTest('accepts positive decimal numbers', async ({ page }) => {
+  sharedWalletTest.describe('Valid Price Entry', () => {
+    sharedWalletTest('accepts positive decimal numbers', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('0.00001');
       await input.blur();
@@ -65,7 +65,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('accepts zero as starting value', async ({ page }) => {
+    sharedWalletTest('accepts zero as starting value', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('0');
 
@@ -73,7 +73,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       expect(value).toContain('0');
     });
 
-    walletTest('handles 8 decimal places', async ({ page }) => {
+    sharedWalletTest('handles 8 decimal places', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('0.12345678');
 
@@ -81,7 +81,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       expect(value).toContain('12345678');
     });
 
-    walletTest('accepts large numbers', async ({ page }) => {
+    sharedWalletTest('accepts large numbers', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('1000000');
 
@@ -91,9 +91,9 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     });
   });
 
-  walletTest.describe('Invalid Drafts', () => {
+  sharedWalletTest.describe('Invalid Drafts', () => {
     for (const draft of ['abc123', '1.2.3', '$100.50', '-5', '1e5', '0,5', '0.000000001']) {
-      walletTest(`preserves and rejects ${draft}`, async ({ page, context }) => {
+      sharedWalletTest(`preserves and rejects ${draft}`, async ({ page, context }) => {
         const input = getPriceInput(page);
         const composeRequests: string[] = [];
         context.on('request', request => {
@@ -112,24 +112,24 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     }
   });
 
-  walletTest.describe('Min Button (Suggested Price)', () => {
-    walletTest('Min button has accessible label when visible', async ({ page }) => {
+  sharedWalletTest.describe('Min Button (Suggested Price)', () => {
+    sharedWalletTest('Min button has accessible label when visible', async ({ page }) => {
       const minButton = page.locator('button:has-text("Min")');
       const minButtonCount = await minButton.count();
 
-      walletTest.skip(minButtonCount === 0, 'Min button not available');
+      sharedWalletTest.skip(minButtonCount === 0, 'Min button not available');
 
       await expect(minButton).toBeVisible({ timeout: 2000 });
       const ariaLabel = await minButton.getAttribute('aria-label');
       expect(ariaLabel).toContain('suggested price');
     });
 
-    walletTest('clicking Min populates price field', async ({ page }) => {
+    sharedWalletTest('clicking Min populates price field', async ({ page }) => {
       const input = getPriceInput(page);
       const minButton = page.locator('button:has-text("Min")');
       const minButtonCount = await minButton.count();
 
-      walletTest.skip(minButtonCount === 0, 'Min button not available');
+      sharedWalletTest.skip(minButtonCount === 0, 'Min button not available');
 
       await expect(minButton).toBeVisible({ timeout: 2000 });
 
@@ -144,8 +144,8 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('allows clearing price', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('allows clearing price', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('100');
       await input.clear();
@@ -154,7 +154,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       expect(value).toBe('');
     });
 
-    walletTest('allows editing price', async ({ page }) => {
+    sharedWalletTest('allows editing price', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('100');
       await input.clear();
@@ -164,7 +164,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       expect(value.replace(/,/g, '')).toContain('200');
     });
 
-    walletTest('preserves value after blur', async ({ page }) => {
+    sharedWalletTest('preserves value after blur', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('0.5');
       await input.blur();
@@ -174,28 +174,28 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('input has name attribute', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('input has name attribute', async ({ page }) => {
       const input = getPriceInput(page);
       const name = await input.getAttribute('name');
       // Dispenser form uses mainchainrate_display for price input
       expect(name).toBe('mainchainrate_display');
     });
 
-    walletTest('input has id attribute', async ({ page }) => {
+    sharedWalletTest('input has id attribute', async ({ page }) => {
       const input = getPriceInput(page);
       const id = await input.getAttribute('id');
       // Dispenser form uses mainchainrate_display for price input
       expect(id).toBe('mainchainrate_display');
     });
 
-    walletTest('input is required', async ({ page }) => {
+    sharedWalletTest('input is required', async ({ page }) => {
       const input = getPriceInput(page);
       const required = await input.getAttribute('required');
       expect(required).not.toBeNull();
     });
 
-    walletTest('input is within form', async ({ page }) => {
+    sharedWalletTest('input is within form', async ({ page }) => {
       const input = getPriceInput(page);
       const isInForm = await input.evaluate((el: HTMLElement) => {
         return el.closest('form') !== null;
@@ -205,8 +205,8 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     });
   });
 
-  walletTest.describe('Number Formatting', () => {
-    walletTest('formats large numbers with thousands separators', async ({ page }) => {
+  sharedWalletTest.describe('Number Formatting', () => {
+    sharedWalletTest('formats large numbers with thousands separators', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('1000000');
 
@@ -216,7 +216,7 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
       expect(hasFormatting).toBe(true);
     });
 
-    walletTest('preserves decimal precision', async ({ page }) => {
+    sharedWalletTest('preserves decimal precision', async ({ page }) => {
       const input = getPriceInput(page);
       await input.fill('0.00000001');
 
@@ -226,8 +226,8 @@ walletTest.describe('PriceWithSuggestInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('input is focusable', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('input is focusable', async ({ page }) => {
       const input = getPriceInput(page);
       await input.focus();
 

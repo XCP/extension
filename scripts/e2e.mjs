@@ -23,6 +23,20 @@ export function fileFilter(file) {
   return file.split('/').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\\\/]') + '$';
 }
 
+export function collectionFilters(args) {
+  const filters = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--grep' || arg === '--grep-invert' || arg === '-g') {
+      filters.push(arg);
+      if (args[i + 1] !== undefined) filters.push(args[++i]);
+    } else if (arg.startsWith('--grep=') || arg.startsWith('--grep-invert=')) {
+      filters.push(arg);
+    }
+  }
+  return filters;
+}
+
 function runShard([selector, ...args]) {
   const match = /^(\d+)\/(\d+)$/.exec(selector ?? '');
   if (!match || Number(match[1]) < 1 || Number(match[1]) > Number(match[2])) {
@@ -30,9 +44,9 @@ function runShard([selector, ...args]) {
   }
   if (args.some(arg => arg.startsWith('--shard'))) throw new Error('Do not combine weighted and native sharding');
   const cli = path.resolve('node_modules/@playwright/test/cli.js');
-  // Ask Playwright what it actually collects: new specs enter the plan even without timing data,
-  // while deleted files and config-excluded specs cannot influence the selection.
-  const collected = spawnSync(process.execPath, [cli, 'test', '--list', '--reporter=json'], {
+  // Ask Playwright what it actually collects (applying any --grep / --grep-invert filter):
+  // new specs enter the plan even without timing data, while excluded/deleted files cannot skew shards.
+  const collected = spawnSync(process.execPath, [cli, 'test', '--list', '--reporter=json', ...collectionFilters(args)], {
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
   });
   if (collected.status !== 0) {
@@ -133,6 +147,13 @@ async function check() {
     assert.deepEqual(timings, { 'e2e/a.spec.ts': 1.485, 'e2e/b.spec.ts': 60 });
     assert.deepEqual(Object.keys(timings), ['e2e/a.spec.ts', 'e2e/b.spec.ts']);
     assert.throws(() => parseTimings('no E2E results'), /keeping the existing baseline/);
+  });
+
+  test('collection filters forward only grep options to --list', () => {
+    assert.deepEqual(
+      collectionFilters(['--workers=2', '--retries=1', '--grep-invert', '@gallery', '--grep=@smoke']),
+      ['--grep-invert', '@gallery', '--grep=@smoke'],
+    );
   });
 
   test('invalid shard selectors and native sharding fail before collection', () => {

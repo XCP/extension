@@ -17,7 +17,7 @@
  * - Close dispenser by hash
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
 // Valid test hashes
 const VALID_TX_HASH = 'a'.repeat(64);
@@ -25,10 +25,10 @@ const VALID_TX_HASH_MIXED = 'abcdef1234567890ABCDEF1234567890abcdef1234567890ABC
 const INVALID_SHORT_HASH = 'a'.repeat(32);
 const INVALID_CHARS_HASH = 'g'.repeat(64); // g is not valid hex
 
-walletTest.describe('HashInput Component', () => {
+sharedWalletTest.describe('HashInput Component', () => {
   // Navigate to cancel order page which uses HashInput
   // Route is /compose/order/cancel/:hash? (not /compose/order/cancel)
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/compose/order/cancel'));
     await page.waitForLoadState('networkidle');
     // Wait for hash input to be ready
@@ -38,33 +38,33 @@ walletTest.describe('HashInput Component', () => {
   // Helper to get hash input
   const getHashInput = (page: any) => page.locator('textarea[name="offer_hash"]');
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders hash input field', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders hash input field', async ({ page }) => {
       const input = getHashInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = getHashInput(page);
       const placeholder = await input.getAttribute('placeholder');
       expect(placeholder).toBeTruthy();
     });
 
-    walletTest('has monospace font for hash display', async ({ page }) => {
+    sharedWalletTest('has monospace font for hash display', async ({ page }) => {
       const input = getHashInput(page);
       const classes = await input.getAttribute('class') || '';
       expect(classes).toContain('font-mono');
     });
 
-    walletTest('renders with label', async ({ page }) => {
+    sharedWalletTest('renders with label', async ({ page }) => {
       // Hash input may have various label texts
       const label = page.locator('label:has-text("Offer Hash"), label:has-text("Hash"), label:has-text("TX Hash"), label:has-text("Transaction")');
       await expect(label.first()).toBeVisible({ timeout: 3000 });
     });
   });
 
-  walletTest.describe('Valid Hash Input', () => {
-    walletTest('accepts valid 64-character hex hash', async ({ page }) => {
+  sharedWalletTest.describe('Valid Hash Input', () => {
+    sharedWalletTest('accepts valid 64-character hex hash', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(VALID_TX_HASH);
       await input.blur();
@@ -76,7 +76,7 @@ walletTest.describe('HashInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('accepts mixed case hex hash', async ({ page }) => {
+    sharedWalletTest('accepts mixed case hex hash', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(VALID_TX_HASH_MIXED);
       await input.blur();
@@ -88,7 +88,7 @@ walletTest.describe('HashInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('trims whitespace from hash', async ({ page }) => {
+    sharedWalletTest('trims whitespace from hash', async ({ page }) => {
       const input = getHashInput(page);
       // Enter hash with spaces
       await input.fill(`  ${VALID_TX_HASH}  `);
@@ -102,8 +102,8 @@ walletTest.describe('HashInput Component', () => {
     });
   });
 
-  walletTest.describe('Invalid Hash Input', () => {
-    walletTest('shows error for too short hash', async ({ page }) => {
+  sharedWalletTest.describe('Invalid Hash Input', () => {
+    sharedWalletTest('shows error for too short hash', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(INVALID_SHORT_HASH);
       await input.blur();
@@ -118,7 +118,7 @@ walletTest.describe('HashInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('shows error for invalid hex characters', async ({ page }) => {
+    sharedWalletTest('shows error for invalid hex characters', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(INVALID_CHARS_HASH);
       await input.blur();
@@ -133,7 +133,7 @@ walletTest.describe('HashInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('shows error for random text', async ({ page }) => {
+    sharedWalletTest('shows error for random text', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill('not a valid hash');
       await input.blur();
@@ -146,8 +146,8 @@ walletTest.describe('HashInput Component', () => {
     });
   });
 
-  walletTest.describe('Copy Button', () => {
-    walletTest('copy button appears when hash is entered', async ({ page }) => {
+  sharedWalletTest.describe('Copy Button', () => {
+    sharedWalletTest('copy button appears when hash is entered', async ({ page }) => {
       const input = getHashInput(page);
 
       // Enter valid hash
@@ -158,7 +158,7 @@ walletTest.describe('HashInput Component', () => {
       await expect(copyButton.first()).toBeVisible({ timeout: 2000 });
     });
 
-    walletTest('clicking copy button copies hash to clipboard', async ({ page, context }) => {
+    sharedWalletTest('clicking copy button copies hash to clipboard', async ({ page, context }) => {
       await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
       const input = getHashInput(page);
@@ -167,7 +167,7 @@ walletTest.describe('HashInput Component', () => {
       const copyButton = page.locator('button[aria-label*="Copy"], button[aria-label*="copy"]').first();
       const copyButtonCount = await copyButton.count();
 
-      walletTest.skip(copyButtonCount === 0, 'Copy button not available');
+      sharedWalletTest.skip(copyButtonCount === 0, 'Copy button not available');
 
       await expect(copyButton).toBeVisible({ timeout: 2000 });
       await copyButton.click();
@@ -178,8 +178,8 @@ walletTest.describe('HashInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('allows clearing hash', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('allows clearing hash', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(VALID_TX_HASH);
       await input.clear();
@@ -188,7 +188,7 @@ walletTest.describe('HashInput Component', () => {
       expect(value).toBe('');
     });
 
-    walletTest('allows editing hash', async ({ page }) => {
+    sharedWalletTest('allows editing hash', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(VALID_TX_HASH);
       await input.clear();
@@ -198,7 +198,7 @@ walletTest.describe('HashInput Component', () => {
       expect(value).toBe('b'.repeat(64));
     });
 
-    walletTest('preserves value after blur', async ({ page }) => {
+    sharedWalletTest('preserves value after blur', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill(VALID_TX_HASH);
       await input.blur();
@@ -208,14 +208,14 @@ walletTest.describe('HashInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('has name attribute', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('has name attribute', async ({ page }) => {
       const input = getHashInput(page);
       const name = await input.getAttribute('name');
       expect(name).toBeTruthy();
     });
 
-    walletTest('shows error state on invalid input', async ({ page }) => {
+    sharedWalletTest('shows error state on invalid input', async ({ page }) => {
       const input = getHashInput(page);
       await input.fill('invalid');
       await input.blur();
@@ -227,7 +227,7 @@ walletTest.describe('HashInput Component', () => {
       }).toPass({ timeout: 2000 });
     });
 
-    walletTest('spellcheck is disabled', async ({ page }) => {
+    sharedWalletTest('spellcheck is disabled', async ({ page }) => {
       const input = getHashInput(page);
       const spellcheck = await input.getAttribute('spellcheck');
       expect(spellcheck).toBe('false');

@@ -26,9 +26,10 @@ export default defineConfig({
 
     // Memory management for large test suites
     pool: 'forks', // Process isolation prevents memory buildup between tests
-    maxWorkers: process.env.CI ? 1 : 4, // Single worker in CI to reduce memory pressure
-    // Run test files sequentially in CI to prevent OOM
-    fileParallelism: !process.env.CI,
+    // GitHub ubuntu-latest runners have 4 vCPUs / 16 GB RAM; 2 workers keeps memory well under
+    // the 4 GB heap ceiling while cutting unit-test wall clock and runner minutes in half.
+    maxWorkers: process.env.CI ? 2 : 4,
+    fileParallelism: true,
     // Isolate test files to prevent shared state memory buildup
     isolate: true,
     // No retries: a test that passes only on a second attempt is flaky, and retrying hides it.

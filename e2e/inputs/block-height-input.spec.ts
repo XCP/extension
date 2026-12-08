@@ -15,12 +15,12 @@
  * - Fairminter page (start/end block heights)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('BlockHeightInput Component', () => {
+sharedWalletTest.describe('BlockHeightInput Component', () => {
   // Navigate to fairminter page which uses BlockHeightInput
   // Note: BlockHeightInput is inside "Advanced Options" disclosure that needs to be expanded
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     await page.goto(`${baseUrl}/compose/fairminter`);
@@ -40,25 +40,25 @@ walletTest.describe('BlockHeightInput Component', () => {
   const getNowButton = (page: any) =>
     page.locator('button:has-text("Now")').first();
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders block height input field', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders block height input field', async ({ page }) => {
       // The fairminter page has both start_block and end_block inputs in Advanced Options
       const startInput = getBlockHeightInput(page, 'start_block');
       await expect(startInput).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has Block Height label', async ({ page }) => {
+    sharedWalletTest('has Block Height label', async ({ page }) => {
       // The fairminter page has "Start Block" and "End Block" labels
       const startBlockLabel = page.locator('label:has-text("Start Block")');
       await expect(startBlockLabel).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('has Now button', async ({ page }) => {
+    sharedWalletTest('has Now button', async ({ page }) => {
       const nowButton = getNowButton(page);
       await expect(nowButton).toBeVisible({ timeout: 3000 });
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       const placeholder = await input.getAttribute('placeholder');
@@ -66,15 +66,15 @@ walletTest.describe('BlockHeightInput Component', () => {
     });
   });
 
-  walletTest.describe('Manual Entry', () => {
-    walletTest('accepts numeric input', async ({ page }) => {
+  sharedWalletTest.describe('Manual Entry', () => {
+    sharedWalletTest('accepts numeric input', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       await input.fill('850000');
       await expect(input).toHaveValue('850000');
     });
 
-    walletTest('allows editing block height', async ({ page }) => {
+    sharedWalletTest('allows editing block height', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       await input.fill('800000');
@@ -83,7 +83,7 @@ walletTest.describe('BlockHeightInput Component', () => {
       await expect(input).toHaveValue('850000');
     });
 
-    walletTest('allows clearing input', async ({ page }) => {
+    sharedWalletTest('allows clearing input', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       await input.fill('850000');
@@ -91,7 +91,7 @@ walletTest.describe('BlockHeightInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('preserves value after blur', async ({ page }) => {
+    sharedWalletTest('preserves value after blur', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       await input.fill('850000');
@@ -100,8 +100,8 @@ walletTest.describe('BlockHeightInput Component', () => {
     });
   });
 
-  walletTest.describe('Now Button', () => {
-    walletTest('Now button has accessible label', async ({ page }) => {
+  sharedWalletTest.describe('Now Button', () => {
+    sharedWalletTest('Now button has accessible label', async ({ page }) => {
       const nowButton = getNowButton(page);
       await expect(nowButton).toBeVisible({ timeout: 3000 });
       const ariaLabel = await nowButton.getAttribute('aria-label');
@@ -109,7 +109,7 @@ walletTest.describe('BlockHeightInput Component', () => {
       expect(ariaLabel).toContain('block height');
     });
 
-    walletTest('clicking Now fetches current block height', async ({ page }) => {
+    sharedWalletTest('clicking Now fetches current block height', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       const nowButton = getNowButton(page);
       await expect(nowButton).toBeVisible({ timeout: 3000 });
@@ -131,8 +131,8 @@ walletTest.describe('BlockHeightInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('input has name attribute', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('input has name attribute', async ({ page }) => {
       const startInput = getBlockHeightInput(page, 'start_block');
       const endInput = getBlockHeightInput(page, 'end_block');
 
@@ -150,14 +150,14 @@ walletTest.describe('BlockHeightInput Component', () => {
       }
     });
 
-    walletTest('input has id attribute', async ({ page }) => {
+    sharedWalletTest('input has id attribute', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       const id = await input.getAttribute('id');
       expect(id).toBeTruthy();
     });
 
-    walletTest('input has autocomplete off', async ({ page }) => {
+    sharedWalletTest('input has autocomplete off', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       const autocomplete = await input.getAttribute('autocomplete');
@@ -165,8 +165,8 @@ walletTest.describe('BlockHeightInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('input is focusable', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('input is focusable', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
       await input.focus();
@@ -178,7 +178,7 @@ walletTest.describe('BlockHeightInput Component', () => {
       expect(isFocused).toBe(true);
     });
 
-    walletTest('label is associated with input', async ({ page }) => {
+    sharedWalletTest('label is associated with input', async ({ page }) => {
       const input = getBlockHeightInput(page, 'start_block');
       await expect(input).toBeVisible({ timeout: 3000 });
 

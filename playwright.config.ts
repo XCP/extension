@@ -50,10 +50,10 @@ export default defineConfig({
     // Headless in CI, headed locally for debugging
     headless: isCI,
     viewport: { width: 350, height: 600 },
-    video: 'retain-on-failure',
+    video: 'on-first-retry',
     screenshot: 'only-on-failure',
     trace: {
-      mode: 'retain-on-failure',
+      mode: 'on-first-retry',
       snapshots: { dom: true, aria: true, screen: true },
     },
     

@@ -15,11 +15,11 @@
  * - Pinned assets settings (search assets)
  */
 
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('SearchInput Component', () => {
+sharedWalletTest.describe('SearchInput Component', () => {
   // Navigate to pinned assets settings which uses SearchInput
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     const hashIndex = page.url().indexOf('#');
     const baseUrl = hashIndex !== -1 ? page.url().substring(0, hashIndex + 1) : page.url() + '#';
     await page.goto(`${baseUrl}/settings/pinned-assets`);
@@ -31,46 +31,46 @@ walletTest.describe('SearchInput Component', () => {
   // Helper to get search input
   const getSearchInput = (page: any) => page.locator('input[name="search"]');
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders search input field', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders search input field', async ({ page }) => {
       const input = getSearchInput(page);
       await expect(input).toBeVisible();
     });
 
-    walletTest('has search icon', async ({ page }) => {
+    sharedWalletTest('has search icon', async ({ page }) => {
       // Search icon is inside the input container with aria-hidden (decorative)
       const searchIcon = page.locator('div:has(input[name="search"]) svg[aria-hidden="true"]').first();
       await expect(searchIcon).toBeVisible();
     });
 
-    walletTest('has placeholder text', async ({ page }) => {
+    sharedWalletTest('has placeholder text', async ({ page }) => {
       const input = getSearchInput(page);
       const placeholder = await input.getAttribute('placeholder');
       expect(placeholder).toBeTruthy();
     });
 
-    walletTest('has aria-label for accessibility', async ({ page }) => {
+    sharedWalletTest('has aria-label for accessibility', async ({ page }) => {
       const input = getSearchInput(page);
       const ariaLabel = await input.getAttribute('aria-label');
       expect(ariaLabel).toBeTruthy();
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('accepts text input', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('accepts text input', async ({ page }) => {
       const input = getSearchInput(page);
       await input.fill('XCP');
       await expect(input).toHaveValue('XCP');
     });
 
-    walletTest('allows typing search queries', async ({ page }) => {
+    sharedWalletTest('allows typing search queries', async ({ page }) => {
       const input = getSearchInput(page);
       await input.fill('test asset');
       // Search input converts to uppercase for asset names
       await expect(input).toHaveValue('TEST ASSET');
     });
 
-    walletTest('preserves value after blur', async ({ page }) => {
+    sharedWalletTest('preserves value after blur', async ({ page }) => {
       const input = getSearchInput(page);
       await input.fill('PEPECASH');
       await input.blur();
@@ -78,8 +78,8 @@ walletTest.describe('SearchInput Component', () => {
     });
   });
 
-  walletTest.describe('Clear Button', () => {
-    walletTest('shows clear button when input has value', async ({ page }) => {
+  sharedWalletTest.describe('Clear Button', () => {
+    sharedWalletTest('shows clear button when input has value', async ({ page }) => {
       const input = getSearchInput(page);
 
       // Enter text
@@ -90,7 +90,7 @@ walletTest.describe('SearchInput Component', () => {
       await expect(clearButton).toBeVisible({ timeout: 2000 });
     });
 
-    walletTest('clicking clear button clears input', async ({ page }) => {
+    sharedWalletTest('clicking clear button clears input', async ({ page }) => {
       const input = getSearchInput(page);
       await input.fill('test query');
 
@@ -101,7 +101,7 @@ walletTest.describe('SearchInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('clear button disappears after clearing', async ({ page }) => {
+    sharedWalletTest('clear button disappears after clearing', async ({ page }) => {
       const input = getSearchInput(page);
       await input.fill('test');
 
@@ -114,8 +114,8 @@ walletTest.describe('SearchInput Component', () => {
     });
   });
 
-  walletTest.describe('Loading State', () => {
-    walletTest('triggers search on input', async ({ page }) => {
+  sharedWalletTest.describe('Loading State', () => {
+    sharedWalletTest('triggers search on input', async ({ page }) => {
       const input = getSearchInput(page);
 
       // Type to trigger search
@@ -132,14 +132,14 @@ walletTest.describe('SearchInput Component', () => {
     });
   });
 
-  walletTest.describe('Accessibility', () => {
-    walletTest('input has name attribute', async ({ page }) => {
+  sharedWalletTest.describe('Accessibility', () => {
+    sharedWalletTest('input has name attribute', async ({ page }) => {
       const input = getSearchInput(page);
       const name = await input.getAttribute('name');
       expect(name).toBe('search');
     });
 
-    walletTest('input is focusable', async ({ page }) => {
+    sharedWalletTest('input is focusable', async ({ page }) => {
       const input = getSearchInput(page);
       await input.focus();
 
