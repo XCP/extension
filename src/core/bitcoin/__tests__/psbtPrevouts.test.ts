@@ -5,9 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { PrevoutMismatchError, verifyPsbtPrevouts } from '@/core/bitcoin/psbtPrevouts';
 
 const PUBLIC_KEY = secp256k1.getPublicKey(hexToBytes('01'.padStart(64, '0')), true);
+const OTHER_PUBLIC_KEY = secp256k1.getPublicKey(hexToBytes('02'.padStart(64, '0')), true);
 const SCRIPT = p2wpkh(PUBLIC_KEY).script;
+const OTHER_SCRIPT = p2wpkh(OTHER_PUBLIC_KEY).script;
 
-function fixture(witnessAmount = 25_000n) {
+function fixture(witnessAmount = 25_000n, witnessScript = SCRIPT) {
   const parent = new Transaction();
   parent.addInput({ txid: hexToBytes('ab'.repeat(32)), index: 0 });
   parent.addOutput({ script: SCRIPT, amount: 25_000n });
@@ -16,7 +18,7 @@ function fixture(witnessAmount = 25_000n) {
   spending.addInput({
     txid: hexToBytes(parent.id),
     index: 0,
-    witnessUtxo: { script: SCRIPT, amount: witnessAmount },
+    witnessUtxo: { script: witnessScript, amount: witnessAmount },
   });
   spending.addOutput({ script: SCRIPT, amount: 24_000n });
 
@@ -50,6 +52,13 @@ describe('verifyPsbtPrevouts', () => {
       fetchRawTransaction: async () => parentHex,
     })).rejects.toThrow(/does not match its real previous output/);
     // Typed, so the approval screen can say the site's data is wrong rather than "Signing failed".
+    await expect(verifyPsbtPrevouts(psbtHex, {
+      fetchRawTransaction: async () => parentHex,
+    })).rejects.toBeInstanceOf(PrevoutMismatchError);
+  });
+
+  it('rejects a forged witness script even when the amount matches', async () => {
+    const { parentHex, psbtHex } = fixture(25_000n, OTHER_SCRIPT);
     await expect(verifyPsbtPrevouts(psbtHex, {
       fetchRawTransaction: async () => parentHex,
     })).rejects.toBeInstanceOf(PrevoutMismatchError);

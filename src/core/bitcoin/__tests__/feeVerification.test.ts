@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkTransactionFee, type InputValueResolver } from '../feeVerification';
+import {
+  checkTransactionFee,
+  type InputValueResolver,
+  MAX_SANE_FEE_RATE,
+  USER_FEE_RATE_TOLERANCE,
+} from '../feeVerification';
 
 // A real composed order: 1 input, an OP_RETURN output (0 sats) and a change
 // output of 0x60bf = 24767 sats.
@@ -86,6 +91,30 @@ describe('checkTransactionFee', () => {
     }, resolverReturning(OUTPUT_TOTAL + 3000));
 
     expect(result.ok).toBe(true);
+  });
+
+  it('enforces the exact MAX_SANE_FEE_RATE and user-rate tolerance boundaries', async () => {
+    // RAW_TX is 147 bytes + 1 * 110 per-input allowance = 257 estimated vbytes.
+    const estimatedVsize = RAW_TX.length / 2 + 110;
+    const exactMaxFee = estimatedVsize * MAX_SANE_FEE_RATE;
+    expect((await checkTransactionFee(
+      { rawTransaction: RAW_TX, userFeeRate: null },
+      resolverReturning(OUTPUT_TOTAL + exactMaxFee),
+    )).ok).toBe(true);
+    expect((await checkTransactionFee(
+      { rawTransaction: RAW_TX, userFeeRate: null },
+      resolverReturning(OUTPUT_TOTAL + exactMaxFee + 1),
+    )).ok).toBe(false);
+
+    const exactUserBound = estimatedVsize * 10 * USER_FEE_RATE_TOLERANCE;
+    expect((await checkTransactionFee(
+      { rawTransaction: RAW_TX, userFeeRate: 10 },
+      resolverReturning(OUTPUT_TOTAL + exactUserBound),
+    )).ok).toBe(true);
+    expect((await checkTransactionFee(
+      { rawTransaction: RAW_TX, userFeeRate: 10 },
+      resolverReturning(OUTPUT_TOTAL + exactUserBound + 1),
+    )).ok).toBe(false);
   });
 });
 

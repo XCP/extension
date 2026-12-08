@@ -6892,18 +6892,6 @@
     "message": "To",
     "description": "pages/compose/issuance/transfer-ownership/review.tsx"
   },
-  "tx_verification_status_retry_the_request_or_ask": {
-    "message": "Retry the request or ask the site to rebuild it. Do not approve a replacement transaction you cannot verify.",
-    "description": "components/domain/tx/verification-status.tsx"
-  },
-  "tx_verification_status_verification_failed_signing_blocked": {
-    "message": "Verification Failed - Signing Blocked",
-    "description": "components/domain/tx/verification-status.tsx"
-  },
-  "tx_verification_status_verification_warning": {
-    "message": "Verification Warning",
-    "description": "components/domain/tx/verification-status.tsx"
-  },
   "update_description_form_cannot_update_description_of_btc": {
     "message": "Cannot update description of BTC",
     "description": "pages/compose/issuance/update-description/form.tsx"
