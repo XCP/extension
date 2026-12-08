@@ -250,7 +250,8 @@ vi.mock('@/platform/provider/signFlow', async (importOriginal) => ({
 }));
 vi.mock('@/services/updateService');
 vi.mock('@/platform/provider/rateLimiter');
-vi.mock('@/platform/fathom', () => ({
+vi.mock('@/platform/fathom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/fathom')>()),
   sanitizePath: vi.fn((path: string) => path),
   fathom: vi.fn(() => ({
     name: 'fathom',
@@ -2573,7 +2574,7 @@ describe('ProviderService', () => {
       const answer = await seen(providerService.handleRequest(origin, 'xcp_signMessage', ['Hello']));
       expect(answer).toEqual({ code: -32005, message: 'Signing request rate limit exceeded. Please wait 30 seconds.' });
       // A refusal from inside the sign flow still reaches handleRequest's failure accounting.
-      expect(analytics.track).toHaveBeenCalledWith('provider_error');
+      expect(analytics.track).toHaveBeenCalledWith('provider_error_rate_limited');
     });
 
     it('does not count a signing request nobody approved as a provider error', async () => {
@@ -2583,7 +2584,9 @@ describe('ProviderService', () => {
       await vi.waitFor(() => expect(signFlow.beginSignFlow).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(signFlow.SIGN_FLOW_TTL_MS + 1);
       expect((await answer).code).toBe(4001);
-      expect(analytics.track).not.toHaveBeenCalledWith('provider_error');
+      expect(
+        vi.mocked(analytics.track).mock.calls.some(([name]) => name.startsWith('provider_error')),
+      ).toBe(false);
     });
 
     it('surfaces the cap on signing requests waiting for approval as -32005', async () => {

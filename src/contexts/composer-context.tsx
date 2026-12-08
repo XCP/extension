@@ -625,7 +625,7 @@ export function ComposerProvider<T>({
         errorMessage = transactionErrorMessage(error) ?? error.message;
       }
 
-      void analytics.track(`compose_error_${classifyTransactionError(errorMessage)}`);
+      void analytics.track(`compose_error_${classifyTransactionError(error)}`);
 
       // Don't update state if aborted
       if (signal.aborted) return;
@@ -838,7 +838,7 @@ export function ComposerProvider<T>({
         errorMessage = transactionErrorMessage(error) ?? error.message;
       }
 
-      void analytics.track(`broadcast_error_${classifyTransactionError(errorMessage)}`);
+      void analytics.track(`broadcast_error_${classifyTransactionError(error)}`);
 
       // Don't update state if aborted
       if (signal.aborted) return;

@@ -25,7 +25,8 @@ vi.mock('@/platform/auth/sessionManager', () => ({
 vi.mock('@/services/eventEmitterService', () => ({
   eventEmitterService: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 }));
-vi.mock('@/platform/fathom', () => ({
+vi.mock('@/platform/fathom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/fathom')>()),
   sanitizePath: vi.fn((path: string) => path),
   analytics: { track: vi.fn().mockResolvedValue(undefined), page: vi.fn().mockResolvedValue(undefined) },
 }));

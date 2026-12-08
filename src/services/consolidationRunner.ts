@@ -95,7 +95,7 @@ export async function runConsolidation({
     } catch (batchError) {
       const message = batchError instanceof Error ? batchError.message : String(batchError);
       console.error(`Error processing batch ${batchNumber}:`, batchError);
-      void analytics.track(`consolidate_error_${classifyTransactionError(message)}`);
+      void analytics.track(`consolidate_error_${classifyTransactionError(batchError)}`);
       return {
         batchNumber,
         txid: "",
