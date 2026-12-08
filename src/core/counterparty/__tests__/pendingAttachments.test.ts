@@ -137,6 +137,17 @@ describe('classifyOutputExposure', () => {
   it('refuses bytes that are not a transaction', () => {
     expect(classifyOutputExposure('00')).toBeNull();
   });
+
+  it('parses exchange batched withdrawals with more than 1,000 outputs', () => {
+    const outputs = Array.from({ length: 1_050 }, () => WALLET);
+    const batch = build([coin(9)], outputs);
+    const exposure = classifyOutputExposure(batch.hex);
+    expect(exposure).not.toBeNull();
+    expect(exposure?.txid).toBe(batch.id);
+    expect(exposure?.outputCount).toBe(1_050);
+    expect(exposure?.implicitOutput).toBe(0);
+    expect(exposure?.everyOutput).toBe(false);
+  });
 });
 
 describe('resolveEmptyLedgerOutpoint', () => {
@@ -259,6 +270,38 @@ describe('resolveEmptyLedgerOutpoint', () => {
       const src = source({ parents: { [tx.id]: buried(tx) }, heights: new Error('down') });
       expect(await resolve(src, { txid: tx.id, vout: 0 })).toEqual({ kind: 'unknown' });
     });
+
+    it('resolves confirmed indexed outputs via lightweight chainStatus without downloading parent hex', async () => {
+      const batchOutputs = Array.from({ length: 1_050 }, () => WALLET);
+      const batch = build([coin(10)], batchOutputs);
+      const src: AttachmentEvidenceSource = {
+        ...source(),
+        chainStatus: vi.fn(async () => ({ confirmed: true, blockHeight: 899_900 })),
+      };
+      expect(await resolve(src, { txid: batch.id, vout: 0 })).toEqual({ kind: 'clean' });
+      expect(src.chainStatus).toHaveBeenCalledWith(batch.id);
+      expect(src.parent).not.toHaveBeenCalled();
+    });
+
+    it('resolves unconfirmed non-first outputs of >1,000-output exchange withdrawals as clean', async () => {
+      const batchOutputs = Array.from({ length: 1_050 }, () => WALLET);
+      const batch = build([coin(11)], batchOutputs);
+      const src = source({ parents: { [batch.id]: mempool(batch) } });
+      expect(await resolve(src, { txid: batch.id, vout: 743 })).toEqual({ kind: 'clean' });
+      expect(src.balances).not.toHaveBeenCalled();
+    });
+
+    it('falls through to parent exposure when confirmed block is ahead of ledger so attach change stays clean', async () => {
+      const src: AttachmentEvidenceSource = {
+        ...source({
+          parents: { [tx.id]: { rawTxHex: tx.hex, confirmed: true, blockHeight: 900_001 } },
+          heights: { backendHeight: 900_001, counterpartyHeight: 900_000 },
+        }),
+        chainStatus: vi.fn(async () => ({ confirmed: true, blockHeight: 900_001 })),
+      };
+      expect(await resolve(src, { txid: tx.id, vout: 2 })).toEqual({ kind: 'clean' });
+      expect(await resolve(src, { txid: tx.id, vout: 0 })).toEqual({ kind: 'pending', parentTxid: tx.id });
+    });
   });
 
   it('reports unknown for an outpoint whose transaction nobody knows', async () => {
@@ -354,5 +397,18 @@ describe('withPackageParents', () => {
     const src = withPackageParents(inner, new Map());
     expect(await src.parent(tx.id)).toEqual(buried(tx));
     expect(inner.calls.parent).toEqual([tx.id]);
+  });
+
+  it('never lets chainStatus or cachedBlockHeight fast-path an unbroadcast package parent', async () => {
+    const tx = attach(coin(1));
+    const inner: AttachmentEvidenceSource = {
+      ...source(),
+      chainStatus: vi.fn(async () => ({ confirmed: true, blockHeight: 800_000 })),
+      cachedBlockHeight: vi.fn(() => 800_000),
+    };
+    const src = withPackageParents(inner, new Map([[tx.id, tx.hex]]));
+    expect(await resolve(src, { txid: tx.id, vout: 0 })).toEqual({ kind: 'pending', parentTxid: tx.id });
+    expect(inner.chainStatus).not.toHaveBeenCalled();
+    expect(inner.cachedBlockHeight).not.toHaveBeenCalled();
   });
 });

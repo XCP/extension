@@ -13,13 +13,21 @@ import { lockedOutpoints } from '@/core/bitcoin/coinLockAccess';
 import { outpointOf } from '@/core/bitcoin/coinLocks';
 import { getPendingChangeUtxos, isUtxoRecentlySpent } from '@/core/bitcoin/spentUtxoCache';
 import { fetchUTXOs, formatInputsSet, type UTXO } from '@/core/bitcoin/utxo';
-import { fetchUtxosWithBalances } from '@/core/counterparty/api';
+import { fetchLedgerHeights, fetchUtxosWithBalances } from '@/core/counterparty/api';
 import { createPendingEvidenceContext, liveAttachmentEvidenceSource, resolveEmptyLedgerOutpoint } from '@/core/counterparty/pendingAttachments';
 
 /**
  * Maximum number of UTXOs to include in inputs_set (API limit).
  */
 const MAX_INPUTS_SET = 20;
+
+/**
+ * Confirmed outputs mined within this window could still be ahead of `counterparty_height` while
+ * Core parses the latest block. Checking `/v2/` only when a confirmed candidate is recent (or
+ * lacks a valid height) avoids an extra API request on ordinary older UTXOs while still steering
+ * compose away from unindexed tip outputs when older clean BTC is available.
+ */
+const RECENT_BLOCK_WINDOW_SECS = 30 * 60;
 
 /**
  * Options for selecting UTXOs.
@@ -104,6 +112,25 @@ export async function selectUtxosForTransaction(
   const locked = await lockedOutpoints(address, allUtxos);
   const checkedCandidates = candidateUtxos.filter(utxo =>
     (allowUnconfirmed || utxo.status.confirmed) && !isUtxoRecentlySpent(utxo.txid, utxo.vout));
+  // Check the Counterparty ledger tip only when a confirmed candidate was recently mined (or has
+  // no valid block height) so it could still be ahead of `counterparty_height`. Sign-time
+  // `assertFundingIsAssetFree` always enforces exact height parity regardless of age.
+  const nowSecs = Math.floor(Date.now() / 1000);
+  const mayBeAheadOfLedger = (utxo: UTXO): boolean =>
+    !Number.isSafeInteger(utxo.status.block_height)
+    || utxo.status.block_height <= 0
+    || (utxo.status.block_time > 0 && nowSecs - utxo.status.block_time < RECENT_BLOCK_WINDOW_SECS);
+  let counterpartyHeight: number | null = null;
+  if (checkedCandidates.some(utxo => utxo.status.confirmed && mayBeAheadOfLedger(utxo))) {
+    try {
+      const heights = await fetchLedgerHeights();
+      if (heights && Number.isSafeInteger(heights.counterpartyHeight)) {
+        counterpartyHeight = heights.counterpartyHeight;
+      }
+    } catch {
+      // Proceed with selection; sign-time assertFundingIsAssetFree still verifies chosen inputs.
+    }
+  }
   const utxosWithAssets = await fetchUtxosWithBalances(checkedCandidates
     .map(utxo => `${utxo.txid}:${utxo.vout}`));
 
@@ -144,9 +171,18 @@ export async function selectUtxosForTransaction(
       continue;
     }
 
-    // An empty indexed balance does not prove an unconfirmed output is plain BTC.
-    // Keep verified change usable, but never fund from a pending attach/move or unknown parent.
-    if (!utxo.status.confirmed) {
+    // An empty indexed balance only proves an output is plain BTC once its block has been
+    // parsed by Core. Keep verified change usable, but never fund from a pending attach/move,
+    // unindexed recent block, or unknown parent when clean confirmed BTC is available.
+    const confirmedAndIndexed = utxo.status.confirmed && (
+      counterpartyHeight === null
+      || (
+        Number.isSafeInteger(utxo.status.block_height)
+        && utxo.status.block_height > 0
+        && utxo.status.block_height <= counterpartyHeight
+      )
+    );
+    if (!confirmedAndIndexed) {
       const evidence = await resolveEmptyLedgerOutpoint(pendingContext, utxo.txid, utxo.vout);
       if (evidence.kind !== 'clean') {
         excludedWithAssets++;

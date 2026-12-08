@@ -27,9 +27,15 @@
  * something that carries (or may carry) attached balances, which is checked recursively.
  */
 
-import { apiClient, isApiError } from '@/core/api/client';
-import { parseRawTransactionLocally } from '@/core/bitcoin/localTransactionParse';
-import { fetchPreviousRawTransaction, fetchTransactionChainStatus } from '@/core/bitcoin/utxo';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { probeEsplora, TRUSTED_ESPLORA_BASES } from '@/core/bitcoin/esplora';
+import { computeTransactionId } from '@/core/bitcoin/localTransactionParse';
+import { parseConsensusTransaction } from '@/core/bitcoin/rawTransaction';
+import {
+  fetchPreviousRawTransaction,
+  fetchTransactionChainStatus,
+  getCachedConfirmedBlockHeight,
+} from '@/core/bitcoin/utxo';
 import {
   fetchBackendTransaction,
   fetchLedgerHeights,
@@ -42,14 +48,18 @@ import type { AttachData } from '@/core/counterparty/unpack/messages/attach';
 import { COUNTERPARTY_PREFIX_HEX } from '@/core/counterparty/unpack/messageTypes';
 import { extractOpReturnPayload, extractPayloadFromOutputs } from '@/core/counterparty/unpack/opReturn';
 
-/** A previous transaction and whether it is in a block. */
-export interface ParentTransaction {
-  rawTxHex: string;
+/** Confirmation state for a previous transaction, without requiring raw transaction bytes. */
+export interface TransactionChainStatus {
   confirmed: boolean;
   /** Height of the containing block, where the source reports it. */
   blockHeight?: number;
   /** Confirmations at the time of the lookup, where the source reports them instead. */
   confirmations?: number;
+}
+
+/** A previous transaction and whether it is in a block. */
+export interface ParentTransaction extends TransactionChainStatus {
+  rawTxHex: string;
 }
 
 /** The chain and ledger reads this check needs; injectable so tests never touch the network. */
@@ -58,10 +68,29 @@ export interface AttachmentEvidenceSource {
   balances(utxo: string, fresh: boolean): Promise<UtxoBalance[]>;
   /** Which of these outpoints hold any balance, asked in batches; optional, uncached. */
   withBalances?(utxos: string[]): Promise<Set<string>>;
+  /**
+   * Optional lightweight confirmation status without downloading raw transaction bytes.
+   * When confirmed in a block already parsed by the ledger, no parent download or parse is needed.
+   */
+  chainStatus?(txid: string): Promise<TransactionChainStatus | null>;
+  /**
+   * Optional zero-network lookup of a recently observed confirmed block height (e.g. from UTXO
+   * selection seconds earlier). Only trusted when buried at least 2 blocks beneath the ledger tip.
+   */
+  cachedBlockHeight?(txid: string): number | null;
   /** The transaction and its confirmation state, or null when no source knows it. */
   parent(txid: string): Promise<ParentTransaction | null>;
-  /** Current tip and ledger heights. Must be read after the parent it is compared against. */
+  /** Current tip and ledger heights. Must be read after any `confirmations`-based parent it is compared against. */
   ledgerHeights(): Promise<{ backendHeight: number; counterpartyHeight: number }>;
+}
+
+async function liveChainStatus(txid: string): Promise<TransactionChainStatus | null> {
+  const status = await fetchTransactionChainStatus(txid);
+  if (!status) return null;
+  if (!status.confirmed) return { confirmed: false };
+  // A confirmed status without a height cannot be compared against the ledger.
+  if (!Number.isSafeInteger(status.block_height)) return null;
+  return { confirmed: true, blockHeight: status.block_height };
 }
 
 async function liveParent(txid: string): Promise<ParentTransaction | null> {
@@ -91,6 +120,8 @@ async function liveParent(txid: string): Promise<ParentTransaction | null> {
 export const liveAttachmentEvidenceSource: AttachmentEvidenceSource = {
   balances: async (utxo, fresh) => (await fetchUtxoBalances(utxo, { fresh })).result ?? [],
   withBalances: utxos => fetchUtxosWithBalances(utxos),
+  chainStatus: liveChainStatus,
+  cachedBlockHeight: txid => getCachedConfirmedBlockHeight(txid),
   parent: liveParent,
   ledgerHeights: () => fetchLedgerHeights(),
 };
@@ -101,12 +132,10 @@ export const liveAttachmentEvidenceSource: AttachmentEvidenceSource = {
  * HTTP 200 for a txid it has never seen.) Any other answer, including an outage, is false.
  */
 export async function liveTransactionUnknown(txid: string): Promise<boolean> {
-  try {
-    await apiClient.get<string>(`https://mempool.space/api/tx/${txid}/hex`, { retries: 0 });
-    return false;
-  } catch (error) {
-    return isApiError(error) && error.status === 404;
-  }
+  const probe = await probeEsplora<string>(`/tx/${txid}/hex`, {
+    bases: TRUSTED_ESPLORA_BASES,
+  });
+  return probe.status === 'not_found';
 }
 
 /**
@@ -153,6 +182,14 @@ export function withPackageParents(
       }
     },
     ...(source.withBalances ? { withBalances: source.withBalances.bind(source) } : {}),
+    ...(source.chainStatus ? {
+      chainStatus: async (txid: string) =>
+        parents.has(txid.toLowerCase()) ? { confirmed: false } : source.chainStatus!(txid),
+    } : {}),
+    ...(source.cachedBlockHeight ? {
+      cachedBlockHeight: (txid: string) =>
+        parents.has(txid.toLowerCase()) ? null : source.cachedBlockHeight!(txid),
+    } : {}),
     parent: async (txid) => {
       const raw = parents.get(txid.toLowerCase());
       return raw ? { rawTxHex: raw, confirmed: false } : source.parent(txid);
@@ -177,27 +214,66 @@ export interface OutputExposure {
 /**
  * Read which outputs of `rawTxHex` could carry attached balances once it is parsed. Returns null
  * when the bytes do not parse, so the caller reports the outpoint as unknown.
+ *
+ * Uses `parseConsensusTransaction` rather than `parseTransactionForSigning`: historical and
+ * exchange-batched parent transactions routinely exceed the 1,000-input/output signing cap while
+ * still remaining bounded by `MAX_RAW_TRANSACTION_BYTES`.
  */
 export function classifyOutputExposure(rawTxHex: string): OutputExposure | null {
-  const parsed = parseRawTransactionLocally(rawTxHex);
-  if (!parsed || parsed.inputs.length === 0) return null;
+  let tx: ReturnType<typeof parseConsensusTransaction>;
+  try {
+    tx = parseConsensusTransaction(rawTxHex);
+  } catch {
+    return null;
+  }
+  if (tx.inputsLength === 0) return null;
 
-  const firstNonOpReturn = parsed.outputs.find(output => output.type !== 'op_return')?.index ?? null;
+  const inputs: Array<{ txid: string; vout: number }> = [];
+  for (let index = 0; index < tx.inputsLength; index += 1) {
+    const input = tx.getInput(index);
+    if (!input?.txid) return null;
+    inputs.push({ txid: bytesToHex(input.txid), vout: input.index ?? 0 });
+  }
+
+  let firstNonOpReturn: number | null = null;
+  const scripts: string[] = [];
+  const opReturnScripts: string[] = [];
+  for (let index = 0; index < tx.outputsLength; index += 1) {
+    const script = tx.getOutput(index)?.script;
+    if (!script) {
+      if (firstNonOpReturn === null) firstNonOpReturn = index;
+      scripts.push('');
+      continue;
+    }
+    const scriptHex = bytesToHex(script);
+    scripts.push(scriptHex);
+    if (script[0] === 0x6a) {
+      opReturnScripts.push(scriptHex);
+    } else if (firstNonOpReturn === null) {
+      firstNonOpReturn = index;
+    }
+  }
+
+  let txid: string;
+  try {
+    txid = computeTransactionId(tx);
+  } catch {
+    return null;
+  }
+
   const base = {
-    txid: parsed.txid,
-    outputCount: parsed.outputs.length,
-    inputs: parsed.inputs.map(input => ({ txid: input.txid, vout: input.vout })),
+    txid,
+    outputCount: tx.outputsLength,
+    inputs,
   };
   const everything = { ...base, everyOutput: true, attachOutputs: [], implicitOutput: firstNonOpReturn };
   const implicitOnly = { ...base, everyOutput: false, attachOutputs: [], implicitOutput: firstNonOpReturn };
 
-  const scripts = parsed.outputs.map(output => output.script ?? output.opReturnData ?? '');
-  const payload = extractPayloadFromOutputs(scripts, parsed.inputs[0]!.txid);
+  const payload = extractPayloadFromOutputs(scripts, inputs[0]!.txid);
   if (!payload) {
-    const opReturns = parsed.outputs.filter(output => output.type === 'op_return');
     // A bare CNTRPRTY marker announces a message carried in the input-0 witness envelope, which
     // this check does not read: it may be an attach to any output.
-    if (opReturns.some(output => extractOpReturnPayload(output.opReturnData ?? '') === COUNTERPARTY_PREFIX_HEX)) {
+    if (opReturnScripts.some(scriptHex => extractOpReturnPayload(scriptHex) === COUNTERPARTY_PREFIX_HEX)) {
       return everything;
     }
     // No message (or a foreign OP_RETURN Core cannot parse as one): only the implicit move.
@@ -243,15 +319,22 @@ export const MAX_PENDING_DEPTH = 3;
 /** Ancestor outpoints examined per request, past the ones being signed. */
 const MAX_PENDING_ANCESTOR_LOOKUPS = 30;
 
-/** Per-request memo and budget, so a shared parent is fetched once. */
+/** Per-request memo and budget, so a shared parent, status, or ledger height is fetched once. */
 export interface PendingEvidenceContext {
   source: AttachmentEvidenceSource;
   parents: Map<string, Promise<ParentTransaction | null>>;
+  chainStatuses: Map<string, Promise<TransactionChainStatus | null>>;
+  heights?: Promise<{ backendHeight: number; counterpartyHeight: number } | null>;
   ancestorBudget: number;
 }
 
 export function createPendingEvidenceContext(source: AttachmentEvidenceSource): PendingEvidenceContext {
-  return { source, parents: new Map(), ancestorBudget: MAX_PENDING_ANCESTOR_LOOKUPS };
+  return {
+    source,
+    parents: new Map(),
+    chainStatuses: new Map(),
+    ancestorBudget: MAX_PENDING_ANCESTOR_LOOKUPS,
+  };
 }
 
 function loadParent(context: PendingEvidenceContext, txid: string): Promise<ParentTransaction | null> {
@@ -264,24 +347,120 @@ function loadParent(context: PendingEvidenceContext, txid: string): Promise<Pare
   return pending;
 }
 
-/** Has the ledger parsed the block containing `parent`? Null when that cannot be established. */
+function loadChainStatus(
+  context: PendingEvidenceContext,
+  txid: string,
+): Promise<TransactionChainStatus | null> {
+  const key = txid.toLowerCase();
+  let pending = context.chainStatuses.get(key);
+  if (!pending) {
+    pending = context.source.chainStatus
+      ? context.source.chainStatus(key).catch(() => null)
+      : Promise.resolve(null);
+    context.chainStatuses.set(key, pending);
+  }
+  return pending;
+}
+
+/** Read and memoize ledger heights once per context for monotonic block-height comparisons. */
+export function readMemoizedLedgerHeights(
+  context: PendingEvidenceContext,
+): Promise<{ backendHeight: number; counterpartyHeight: number } | null> {
+  if (!context.heights) {
+    context.heights = Promise.resolve()
+      .then(() => context.source.ledgerHeights())
+      .then(heights => (
+        heights
+        && Number.isSafeInteger(heights.backendHeight)
+        && Number.isSafeInteger(heights.counterpartyHeight)
+          ? heights
+          : null
+      ))
+      .catch(() => null);
+  }
+  return context.heights;
+}
+
+/** Has the ledger parsed the block containing `status`? Null when that cannot be established. */
 async function ledgerHasParsed(
   context: PendingEvidenceContext,
-  parent: ParentTransaction,
+  status: TransactionChainStatus,
 ): Promise<boolean | null> {
-  let heights: { backendHeight: number; counterpartyHeight: number };
-  try {
+  if (status.blockHeight !== undefined) {
+    // counterpartyHeight is monotonic: if a cached height already passed blockHeight, no second
+    // /v2/ read is needed. If it predated a newly mined block, re-read once fresh.
+    const hadCached = context.heights !== undefined;
+    const heights = await readMemoizedLedgerHeights(context);
+    if (!heights) return null;
+    if (heights.counterpartyHeight >= status.blockHeight) return true;
+    if (!hadCached) return false;
+    const fresh = await Promise.resolve()
+      .then(() => context.source.ledgerHeights())
+      .then(h => (
+        h && Number.isSafeInteger(h.backendHeight) && Number.isSafeInteger(h.counterpartyHeight)
+          ? h
+          : null
+      ))
+      .catch(() => null);
+    if (!fresh) return null;
+    context.heights = Promise.resolve(fresh);
+    return fresh.counterpartyHeight >= status.blockHeight;
+  }
+  if (status.confirmations !== undefined && status.confirmations > 0) {
     // Read after the parent: the tip only grows, so backend - confirmations + 1 is then an upper
     // bound on the parent's height, which keeps the comparison conservative.
-    heights = await context.source.ledgerHeights();
-  } catch {
-    return null;
-  }
-  if (parent.blockHeight !== undefined) return heights.counterpartyHeight >= parent.blockHeight;
-  if (parent.confirmations !== undefined && parent.confirmations > 0) {
-    return heights.counterpartyHeight >= heights.backendHeight - parent.confirmations + 1;
+    let heights: { backendHeight: number; counterpartyHeight: number };
+    try {
+      heights = await context.source.ledgerHeights();
+    } catch {
+      return null;
+    }
+    if (!heights || !Number.isSafeInteger(heights.backendHeight) || !Number.isSafeInteger(heights.counterpartyHeight)) {
+      return null;
+    }
+    return heights.counterpartyHeight >= heights.backendHeight - status.confirmations + 1;
   }
   return null;
+}
+
+/**
+ * Check via cached UTXO height (>= 2 blocks buried) or lightweight `chainStatus` whether `txid`
+ * is confirmed in a block the Counterparty ledger has already parsed. Returns false when
+ * unconfirmed, ahead of the ledger, or when status/height cannot be established.
+ */
+export async function isConfirmedAndParsed(
+  context: PendingEvidenceContext,
+  txid: string,
+): Promise<boolean> {
+  const cachedHeight = context.source.cachedBlockHeight?.(txid);
+  if (cachedHeight !== null && cachedHeight !== undefined && Number.isSafeInteger(cachedHeight) && cachedHeight > 0) {
+    const heights = await readMemoizedLedgerHeights(context);
+    if (heights && heights.counterpartyHeight - cachedHeight >= 2) {
+      return true;
+    }
+  }
+  if (!context.source.chainStatus) return false;
+  const status = await loadChainStatus(context, txid);
+  if (!status?.confirmed) return false;
+  return (await ledgerHasParsed(context, status)) === true;
+}
+
+/**
+ * Confirm that an outpoint in an already-parsed block holds no attached balances with an
+ * uncached `/balances` read now that the ledger is known to include this transaction.
+ */
+async function resolveConfirmedParsedOutpoint(
+  context: PendingEvidenceContext,
+  txid: string,
+  vout: number,
+): Promise<PendingEvidence> {
+  try {
+    const balances = await context.source.balances(`${txid}:${vout}`, true);
+    const present = balances.filter(balance => balance.asset && balance.quantity_normalized);
+    return present.length > 0 ? { kind: 'assets', balances: present } : { kind: 'clean' };
+  } catch {
+    return { kind: 'unknown' };
+  }
 }
 
 /**
@@ -296,12 +475,21 @@ export async function resolveEmptyLedgerOutpoint(
   depth = 0,
 ): Promise<PendingEvidence> {
   if (depth > MAX_PENDING_DEPTH) return { kind: 'unknown' };
+  if (!Number.isSafeInteger(vout) || vout < 0) return { kind: 'unknown' };
+
+  // Fast path: cached UTXO height (>= 2 blocks buried) or lightweight chain status proves this
+  // parent is confirmed in a block the ledger has already parsed. No raw parent hex download or
+  // exposure parse is needed.
+  if (await isConfirmedAndParsed(context, txid)) {
+    return resolveConfirmedParsedOutpoint(context, txid, vout);
+  }
+
   const parent = await loadParent(context, txid);
   if (!parent) return { kind: 'unknown' };
   const exposure = classifyOutputExposure(parent.rawTxHex);
   // Bytes that do not hash to the outpoint's txid describe some other transaction.
   if (!exposure || exposure.txid.toLowerCase() !== txid.toLowerCase()) return { kind: 'unknown' };
-  if (!Number.isSafeInteger(vout) || vout < 0 || vout >= exposure.outputCount) return { kind: 'unknown' };
+  if (vout >= exposure.outputCount) return { kind: 'unknown' };
 
   const direct = exposure.everyOutput || exposure.attachOutputs.includes(vout);
   const implicit = exposure.implicitOutput === vout;
@@ -311,15 +499,7 @@ export async function resolveEmptyLedgerOutpoint(
     const parsed = await ledgerHasParsed(context, parent);
     if (parsed === null) return { kind: 'unknown' };
     if (!parsed) return { kind: 'pending', parentTxid: exposure.txid };
-    // The first lookup may predate the parse (or come from a cache); ask again now that the
-    // ledger is known to include this transaction.
-    try {
-      const balances = await context.source.balances(`${txid}:${vout}`, true);
-      const present = balances.filter(balance => balance.asset && balance.quantity_normalized);
-      return present.length > 0 ? { kind: 'assets', balances: present } : { kind: 'clean' };
-    } catch {
-      return { kind: 'unknown' };
-    }
+    return resolveConfirmedParsedOutpoint(context, txid, vout);
   }
 
   // Unconfirmed. An attach destination is pending whatever the inputs hold.

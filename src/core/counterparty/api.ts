@@ -600,7 +600,7 @@ function encodePath(segment: string): string {
 async function cpApiGet<T = unknown>(
   path: string,
   params?: Record<string, string | number | boolean | undefined>,
-  options?: { skipCache?: boolean }
+  options?: { skipCache?: boolean; priority?: boolean }
 ): Promise<T> {
   const base = await getApiBase();
   const url = `${base}${path}`;
@@ -633,7 +633,8 @@ async function cpApiGet<T = unknown>(
       // One retry, not the client's three. The retry holds a gate slot while it backs off, and a
       // read that failed twice is better reported than queued ahead of everything behind it.
       () => apiClient.get<T | { error: string }>(url, { params: filteredParams, retries: 1 }),
-      rateLimitRefusal
+      rateLimitRefusal,
+      options?.priority ? { priority: true } : undefined,
     );
 
     if (response.data && typeof response.data === 'object' && 'error' in response.data) {
@@ -684,7 +685,7 @@ async function cpApiGet<T = unknown>(
 function cpApiGetAll<T>(
   path: string,
   params: Record<string, string | number | boolean>,
-  options: { skipCache?: boolean; cursorOnly?: boolean } = {}
+  options: { skipCache?: boolean; cursorOnly?: boolean; priority?: boolean } = {}
 ): Promise<PaginatedResponse<T>> {
   return collectPages<T>(
     page => cpApiGet<PaginatedResponse<T>>(path, { ...params, ...page }, options),
@@ -864,7 +865,7 @@ export async function fetchUtxoBalances(
     return cpApiGetAll<UtxoBalance>(
       `/v2/utxos/${encodePath(utxo)}/balances`,
       { verbose: options.verbose ?? true },
-      options.fresh ? { skipCache: true } : {},
+      options.fresh ? { skipCache: true, priority: true } : {},
     );
   }
   return cpApiGet<PaginatedResponse<UtxoBalance>>(`/v2/utxos/${encodePath(utxo)}/balances`, {
@@ -888,7 +889,7 @@ export async function fetchBackendTransaction(
   const data = await cpApiGet<{ result?: { hex?: unknown; confirmations?: unknown } }>(
     `/v2/bitcoin/transactions/${encodePath(txid)}`,
     undefined,
-    { skipCache: true },
+    { skipCache: true, priority: true },
   );
   const hex = data?.result?.hex;
   if (typeof hex !== 'string' || hex.length === 0) {
@@ -906,7 +907,7 @@ export async function fetchBackendTransaction(
 
 /** The node's Bitcoin tip and the last block its Counterparty ledger has parsed, uncached. */
 export async function fetchLedgerHeights(): Promise<{ backendHeight: number; counterpartyHeight: number }> {
-  const data = await cpApiGet<{ result?: Partial<ServerInfo> }>('/v2/', undefined, { skipCache: true });
+  const data = await cpApiGet<{ result?: Partial<ServerInfo> }>('/v2/', undefined, { skipCache: true, priority: true });
   const backendHeight = data?.result?.backend_height;
   const counterpartyHeight = data?.result?.counterparty_height;
   if (
@@ -936,7 +937,7 @@ export async function fetchUtxosWithBalances(utxos: string[]): Promise<Set<strin
   // independent, and every batch must still answer for every one of its UTXOs below.
   const answers = await Promise.all(batches.map(batch =>
     cpApiGet<{ result: Record<string, boolean> }>('/v2/utxos/withbalances',
-      { utxos: batch.join(','), verbose: false }, { skipCache: true })));
+      { utxos: batch.join(','), verbose: false }, { skipCache: true, priority: true })));
   const withBalances = new Set<string>();
   batches.forEach((batch, index) => {
     const data = answers[index];

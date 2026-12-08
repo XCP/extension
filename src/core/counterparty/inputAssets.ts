@@ -13,6 +13,7 @@ import { MAX_ASSET_LOOKUP_INPUTS } from '@/core/counterparty/inputAssetLimits';
 import {
   type AttachmentEvidenceSource,
   createPendingEvidenceContext,
+  isConfirmedAndParsed,
   liveAttachmentEvidenceSource,
   resolveEmptyLedgerOutpoint,
 } from '@/core/counterparty/pendingAttachments';
@@ -84,12 +85,42 @@ export async function fetchInputsAttachedAssets(
   // only change already proved clean. Those inputs need no network membership
   // read either. A failed local lookup remains unknown, as before.
   const trusted = await Promise.allSettled(checked.map(input => resolveTrustedPrevout(input.txid, input.vout)));
-  const holding = await ledgerMembership(evidenceSource, checked
-    .filter((_, index) => {
-      const local = trusted[index]!;
-      return local.status === 'fulfilled' && !local.value;
-    })
-    .map(input => `${input.txid}:${input.vout}`));
+  const uncheckedByLocal = checked.filter((_, index) => {
+    const local = trusted[index]!;
+    return local.status === 'fulfilled' && !local.value;
+  });
+  const holding = await ledgerMembership(
+    evidenceSource,
+    uncheckedByLocal.map(input => `${input.txid}:${input.vout}`),
+  );
+
+  // For signed empty inputs whose parent is already confirmed in a block parsed by Core,
+  // re-verify all of them together in one fresh batched `withBalances` read strictly after the
+  // ledger-height check. Avoids per-input `/bitcoin/transactions` downloads and `/balances` bursts
+  // while keeping `/v2/utxos/withbalances` as the first Counterparty request.
+  const confirmedParsedUtxos = new Set<string>();
+  let confirmedParsedHolding: Set<string> | null = null;
+  if (holding && evidenceSource.withBalances && evidenceSource.chainStatus) {
+    const signedEmpty = uncheckedByLocal.filter(
+      input => signed.has(input.index) && !holding.has(`${input.txid}:${input.vout}`),
+    );
+    if (signedEmpty.length > 0) {
+      const parsedFlags = await Promise.all(
+        signedEmpty.map(input => isConfirmedAndParsed(pendingContext, input.txid)),
+      );
+      const batchUtxos: string[] = [];
+      signedEmpty.forEach((input, idx) => {
+        if (parsedFlags[idx]) {
+          const utxo = `${input.txid}:${input.vout}`;
+          confirmedParsedUtxos.add(utxo);
+          batchUtxos.push(utxo);
+        }
+      });
+      if (batchUtxos.length > 0) {
+        confirmedParsedHolding = await ledgerMembership(evidenceSource, batchUtxos);
+      }
+    }
+  }
 
   const results = await Promise.all(
     checked.map(async (input, index): Promise<InputAttachedAssets | null> => {
@@ -109,6 +140,11 @@ export async function fetchInputsAttachedAssets(
         if (assets.length > 0) return { inputIndex: input.index, utxo, assets };
         // Someone else's inputs are theirs to lose; only a signed input's emptiness is load-bearing.
         if (!signed.has(input.index)) return null;
+        if (confirmedParsedUtxos.has(utxo)) {
+          if (confirmedParsedHolding && !confirmedParsedHolding.has(utxo)) return null;
+          const freshAssets = toAttachedAssets(await evidenceSource.balances(utxo, true));
+          return freshAssets.length > 0 ? { inputIndex: input.index, utxo, assets: freshAssets } : null;
+        }
         const evidence = await resolveEmptyLedgerOutpoint(pendingContext, input.txid, input.vout);
         switch (evidence.kind) {
           case 'clean':

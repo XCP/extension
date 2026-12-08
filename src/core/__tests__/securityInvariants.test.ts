@@ -31,6 +31,7 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
   // Bitcoin explorers, UTXO, fee, and broadcast endpoints
   'mempool.space',
   'blockstream.info',
+  'btcscan.org',
   'blockchain.info',
   'api.blockcypher.com',
   // Market price / swap endpoints

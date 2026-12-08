@@ -55,7 +55,7 @@ export interface LocalParsedTransaction {
  * Computed here rather than taken from a response so the id shown next to the details belongs to
  * the same bytes those details came from.
  */
-function computeTxid(tx: Transaction): string {
+export function computeTransactionId(tx: Transaction): string {
   const stripped = tx.toBytes(true, false);
   const hash = sha256(sha256(stripped));
   return bytesToHex(Uint8Array.from(hash).reverse());
@@ -131,7 +131,7 @@ export function parseRawTransactionLocally(rawTxHex: string): LocalParsedTransac
   }
 
   return {
-    txid: computeTxid(tx),
+    txid: computeTransactionId(tx),
     version: tx.version,
     inputs,
     outputs,

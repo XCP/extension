@@ -378,4 +378,32 @@ describe('pending attachment funding', () => {
     expect(selected.utxos.map(u => u.vout)).toEqual([2]);
     expect(selected.totalValue).toBe(536);
   });
+
+  it('skips a larger confirmed UTXO ahead of counterpartyHeight and selects older clean confirmed BTC', async () => {
+    clearSpentUtxoCache();
+    setCoinLockStore({ read: async () => [], update: async () => {} });
+    const nowSecs = Math.floor(Date.now() / 1000);
+    const unindexed = {
+      txid: 'justmined', vout: 0, value: 500_000,
+      status: { confirmed: true, block_height: 900_001, block_hash: 'h1', block_time: nowSecs - 120 },
+    };
+    const indexedClean = {
+      txid: 'olderclean', vout: 0, value: 50_000,
+      status: { confirmed: true, block_height: 899_900, block_hash: 'h0', block_time: nowSecs - 7200 },
+    };
+    mockedFetchUTXOs.mockResolvedValue([unindexed, indexedClean]);
+    vi.mocked(counterpartyApi.fetchLedgerHeights).mockResolvedValue({
+      backendHeight: 900_001,
+      counterpartyHeight: 900_000,
+    });
+    mockedFetchUtxosWithBalances.mockResolvedValue(new Set());
+    vi.mocked(resolveEmptyLedgerOutpoint).mockImplementation(async (_ctx, txid) =>
+      txid === 'justmined' ? { kind: 'pending', parentTxid: 'justmined' } : { kind: 'clean' });
+
+    const selected = await selectUtxosForTransaction(mockAddress, { allowUnconfirmed: true });
+    expect(selected.utxos.map(u => u.txid)).toEqual(['olderclean']);
+    expect(selected.excludedWithAssets).toBe(1);
+    expect(resolveEmptyLedgerOutpoint).toHaveBeenCalledTimes(1);
+    expect(resolveEmptyLedgerOutpoint).toHaveBeenCalledWith(expect.anything(), 'justmined', 0);
+  });
 });

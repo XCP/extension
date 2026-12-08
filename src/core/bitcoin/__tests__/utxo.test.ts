@@ -4,8 +4,10 @@ import {
   clearBitcoinCaches, 
   fetchBitcoinTransaction,
   fetchPreviousRawTransaction,
+  fetchTransactionChainStatus,
   fetchUTXOs,
   formatInputsSet,
+  getCachedConfirmedBlockHeight,
   getUtxoByTxid,
   type UTXO
 } from '@/core/bitcoin/utxo';
@@ -92,8 +94,9 @@ describe('UTXO Utilities', () => {
       expect(result[0]!.status.block_height).toBe(850000);
       expect(mockApiClient.get).toHaveBeenCalledWith(
         `https://mempool.space/api/address/${mockAddress}/utxo`,
-        { retries: 0, signal: undefined }
+        { retries: 0, reportStatus: false, timeout: 5000 }
       );
+      expect(getCachedConfirmedBlockHeight(mockTxid)).toBe(850000);
     });
 
     it('should fetch UTXOs with AbortSignal', async () => {
@@ -105,8 +108,24 @@ describe('UTXO Utilities', () => {
       expect(result).toHaveLength(1);
       expect(mockApiClient.get).toHaveBeenCalledWith(
         `https://mempool.space/api/address/${mockAddress}/utxo`,
-        { retries: 0, signal: abortController.signal }
+        { retries: 0, reportStatus: false, signal: abortController.signal, timeout: 5000 }
       );
+    });
+
+    it('falls back through blockstream.info and btcscan.org when earlier UTXO mirrors fail', async () => {
+      mockApiClient.get
+        .mockRejectedValueOnce(new Error('mempool down'))
+        .mockRejectedValueOnce(new Error('blockstream down'))
+        .mockResolvedValueOnce(mockApiResponse([mockApiUtxo]));
+
+      const result = await fetchUTXOs(mockAddress);
+
+      expect(result).toHaveLength(1);
+      expect(mockApiClient.get.mock.calls.map(([url]) => url)).toEqual([
+        `https://mempool.space/api/address/${mockAddress}/utxo`,
+        `https://blockstream.info/api/address/${mockAddress}/utxo`,
+        `https://btcscan.org/api/address/${mockAddress}/utxo`,
+      ]);
     });
 
     it('should return empty array when no UTXOs found', async () => {
@@ -334,9 +353,21 @@ describe('UTXO Utilities', () => {
     const mockRawHex = '01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff08044c86041b020602ffffffff0100f2052a010000004341041b0e8c2567c12536aa13357b79a073dc4444acb83c4ec7a0e2f99dd7457516c5817242da796924ca4e99947d087fedf9ce467cb9f7c6287078f801df276fdf84424ac00000000';
 
     /** Answer by host, since the Counterparty leg is paced and so is not called synchronously. */
-    function route(answers: { mempool?: () => unknown; counterparty?: () => unknown }) {
+    function route(answers: {
+      mempool?: () => unknown;
+      blockstream?: () => unknown;
+      btcscan?: () => unknown;
+      counterparty?: () => unknown;
+    }) {
       mockApiClient.get.mockImplementation(async (url: string) => {
-        const answer = new URL(url).hostname === 'mempool.space' ? answers.mempool : answers.counterparty;
+        const host = new URL(url).hostname;
+        const answer = host === 'mempool.space'
+          ? answers.mempool
+          : host === 'blockstream.info'
+            ? (answers.blockstream ?? fails)
+            : host === 'btcscan.org'
+              ? (answers.btcscan ?? fails)
+              : answers.counterparty;
         if (!answer) throw new Error(`unexpected request: ${url}`);
         return mockApiResponse(await answer()) as any;
       });
@@ -353,8 +384,21 @@ describe('UTXO Utilities', () => {
       expect(mockApiClient.get).toHaveBeenCalledTimes(1);
       expect(mockApiClient.get).toHaveBeenCalledWith(
         `https://mempool.space/api/tx/${mockTxid}/hex`,
-        { retries: 0 }
+        { retries: 0, reportStatus: false, timeout: 5000 }
       );
+    });
+
+    it('falls back to blockstream.info and btcscan.org before hitting the Counterparty API', async () => {
+      route({ mempool: fails, blockstream: fails, btcscan: () => mockRawHex });
+
+      const result = await fetchPreviousRawTransaction(mockTxid);
+
+      expect(result).toBe(mockRawHex);
+      expect(mockApiClient.get.mock.calls.map(([url]) => url)).toEqual([
+        `https://mempool.space/api/tx/${mockTxid}/hex`,
+        `https://blockstream.info/api/tx/${mockTxid}/hex`,
+        `https://btcscan.org/api/tx/${mockTxid}/hex`,
+      ]);
     });
 
     it('falls back to the Counterparty API when mempool.space fails', async () => {
@@ -401,7 +445,9 @@ describe('UTXO Utilities', () => {
         counterpartyApiBase: 'https://custom.api.com'
       } as any);
       mockApiClient.get.mockImplementation(async (url: string) => {
-        if (url.startsWith('https://mempool.space/')) throw new Error('down');
+        if (url.startsWith('https://mempool.space/') || url.startsWith('https://blockstream.info/') || url.startsWith('https://btcscan.org/')) {
+          throw new Error('down');
+        }
         return mockApiResponse({ result: { hex: mockRawHex } }) as any;
       });
 
@@ -435,6 +481,32 @@ describe('UTXO Utilities', () => {
       const result = await fetchPreviousRawTransaction(mockTxid);
 
       expect(result).toBe(mockRawHex);
+    });
+  });
+
+  describe('fetchTransactionChainStatus', () => {
+    it('falls back to blockstream.info when mempool.space fails and never asks btcscan.org', async () => {
+      mockApiClient.get
+        .mockRejectedValueOnce(new Error('mempool 429'))
+        .mockResolvedValueOnce(mockApiResponse({ confirmed: true, block_height: 900_000 }));
+
+      const status = await fetchTransactionChainStatus(mockTxid);
+
+      expect(status).toEqual({ confirmed: true, block_height: 900_000 });
+      expect(mockApiClient.get.mock.calls.map(([url]) => url)).toEqual([
+        `https://mempool.space/api/tx/${mockTxid}/status`,
+        `https://blockstream.info/api/tx/${mockTxid}/status`,
+      ]);
+    });
+
+    it('returns null when both trusted explorers fail without calling untrusted mirrors', async () => {
+      mockApiClient.get.mockRejectedValue(new Error('down'));
+
+      await expect(fetchTransactionChainStatus(mockTxid)).resolves.toBeNull();
+      expect(mockApiClient.get.mock.calls.map(([url]) => url)).toEqual([
+        `https://mempool.space/api/tx/${mockTxid}/status`,
+        `https://blockstream.info/api/tx/${mockTxid}/status`,
+      ]);
     });
   });
 
@@ -503,12 +575,15 @@ describe('UTXO Utilities', () => {
      */
     const queues = { counterparty: [] as Array<() => unknown>, mempool: [] as Array<() => unknown> };
     const counterpartyAnswers = (answer: () => unknown) => { queues.counterparty.push(answer); };
-    const mempoolAnswers = (answer: () => unknown) => { queues.mempool.push(answer); };
+    const mempoolAnswers = (...answers: Array<() => unknown>) => { queues.mempool.push(...answers); };
     beforeEach(() => {
       queues.counterparty.length = 0;
       queues.mempool.length = 0;
       mockApiClient.get.mockImplementation(async (url: string) => {
-        const queue = new URL(url).hostname === 'mempool.space' ? queues.mempool : queues.counterparty;
+        const host = new URL(url).hostname;
+        const queue = (host === 'mempool.space' || host === 'blockstream.info')
+          ? queues.mempool
+          : queues.counterparty;
         const answer = queue.shift();
         if (!answer) throw new Error(`unexpected request: ${url}`);
         return mockApiResponse(await answer()) as any;
@@ -530,17 +605,27 @@ describe('UTXO Utilities', () => {
       expect(result!.blocktime).toBe(1700000000);
     });
 
-    it('returns transaction without status when mempool fails', async () => {
+    it('returns transaction without status when all status mirrors fail', async () => {
       // Counterparty API call
       counterpartyAnswers(ok({ result: { ...mockBtcTx } }));
-      // Mempool status call fails
-      mempoolAnswers(fail('mempool down'));
+      // Both mempool.space and blockstream.info status calls fail
+      mempoolAnswers(fail('mempool down'), fail('blockstream down'));
 
       const result = await fetchBitcoinTransaction(mockTxid);
       expect(result).not.toBeNull();
       expect(result!.txid).toBe(mockTxid);
-      // Status not set since mempool failed (catch returns null)
+      // Status not set since all explorers failed
       expect(result!.status).toBeUndefined();
+    });
+
+    it('populates status from blockstream.info when mempool.space fails', async () => {
+      counterpartyAnswers(ok({ result: { ...mockBtcTx } }));
+      mempoolAnswers(fail('mempool down'), ok(mockStatus));
+
+      const result = await fetchBitcoinTransaction(mockTxid);
+      expect(result).not.toBeNull();
+      expect(result!.status).toEqual(mockStatus);
+      expect(result!.blocktime).toBe(1700000000);
     });
 
     it('returns null when counterparty API fails', async () => {

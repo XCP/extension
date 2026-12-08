@@ -19,8 +19,8 @@
  * outside this pair never reaches this module and keeps requiring the ledger.
  */
 
-import { apiClient, isApiError } from '@/core/api/client';
 import { sameAddress } from '@/core/bitcoin/address';
+import { probeEsplora, TRUSTED_ESPLORA_BASES } from '@/core/bitcoin/esplora';
 import { clearApiCacheMatching, fetchServerInfo, fetchUtxoBalances } from '@/core/counterparty/api';
 import type { InputAttachedAssets } from '@/core/counterparty/inputAssets';
 import type { InputLike, OutputLike } from '@/core/counterparty/marketplace/intentTypes';
@@ -167,20 +167,20 @@ export interface LinkedAttachChainSource {
 
 export const liveLinkedAttachChainSource: LinkedAttachChainSource = {
   async txStatus(txid) {
-    try {
-      const response = await apiClient.get<{ confirmed?: unknown; block_height?: unknown }>(
-        `https://mempool.space/api/tx/${txid}/status`,
-        { retries: 0 },
-      );
-      const data = response.data;
-      if (typeof data?.confirmed !== 'boolean') return null;
-      return {
-        confirmed: data.confirmed,
-        ...(Number.isSafeInteger(data.block_height) ? { blockHeight: Number(data.block_height) } : {}),
-      };
-    } catch (error) {
-      return isApiError(error) && error.status === 404 ? 'missing' : null;
-    }
+    const probe = await probeEsplora<{ confirmed: boolean; block_height?: unknown }>(
+      `/tx/${txid}/status`,
+      {
+        bases: TRUSTED_ESPLORA_BASES,
+        validate: (data): data is { confirmed: boolean; block_height?: unknown } =>
+          isRecord(data) && typeof data.confirmed === 'boolean',
+      },
+    );
+    if (probe.status === 'not_found') return 'missing';
+    if (probe.status !== 'ok') return null;
+    return {
+      confirmed: probe.data.confirmed,
+      ...(Number.isSafeInteger(probe.data.block_height) ? { blockHeight: Number(probe.data.block_height) } : {}),
+    };
   },
   async ledgerHeight() {
     const height = (await fetchServerInfo()).counterparty_height;

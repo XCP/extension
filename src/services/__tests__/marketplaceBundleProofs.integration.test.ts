@@ -10,6 +10,7 @@ import { p2pkh, p2tr, p2wpkh, Script, Transaction } from '@scure/btc-signer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
+import { resetEsploraHealth } from '@/core/bitcoin/esplora';
 import { finalizePSBT, parsePSBT, signPSBT } from '@/core/bitcoin/psbt';
 import { decodePsbtForApproval } from '@/core/bitcoin/psbtApprovalDecoder';
 import type { DecodedPsbtBundleItem, PsbtBundleApprovalInput } from '@/core/bitcoin/psbtBundleApprovalDecoder';
@@ -88,7 +89,7 @@ vi.mock('@/core/api/client', async importOriginal => {
       ...actual.apiClient,
       get: async (url: string, config?: unknown) => {
         const notFound = () => Object.assign(new Error('Transaction not found'), { code: 'HTTP_ERROR', status: 404 });
-        const raw = /mempool\.space\/api\/tx\/([0-9a-f]{64})\/hex$/.exec(url);
+        const raw = /(?:mempool\.space|blockstream\.info|btcscan\.org)\/api\/tx\/([0-9a-f]{64})\/hex$/.exec(url);
         if (raw) {
           const bytes = state.parents.get(raw[1]!);
           const known = state.txStatus.get(raw[1]!);
@@ -96,9 +97,10 @@ vi.mock('@/core/api/client', async importOriginal => {
           return { data: bytes, status: 200 };
         }
         if (url.includes('/v2/bitcoin/transactions/')) throw notFound();
-        const match =/mempool\.space\/api\/tx\/([0-9a-f]{64})\/status$/.exec(url);
+        const match = /(?:mempool\.space|blockstream\.info|btcscan\.org)\/api\/tx\/([0-9a-f]{64})\/status$/.exec(url);
         if (!match) return actual.apiClient.get(url, config as never);
-        const status = state.txStatus.get(match[1]!) ?? { confirmed: true, block_height: 800_000 };
+        const status = state.txStatus.get(match[1]!)
+          ?? (state.parents.has(match[1]!) ? { confirmed: true, block_height: 800_000 } : 'missing');
         if (status === 'fail') throw Object.assign(new Error('explorer down'), { code: 'NETWORK_ERROR' });
         // mempool.space answers a txid it has never seen with HTTP 200 {"confirmed":false}, not a
         // 404 (checked on mainnet): an unbroadcast attach looks exactly like an unconfirmed one.
@@ -167,6 +169,7 @@ async function approve(result: Awaited<ReturnType<typeof review>>, risksAcknowle
 }
 
 beforeEach(() => {
+  resetEsploraHealth();
   state.ledgerReads = 0;
   state.ledgerDelayMs = 0;
   state.activeLedgerReads = 0;
