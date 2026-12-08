@@ -90,6 +90,9 @@ export function createSessionApiCache(): ApiCacheBacking {
 
   return {
     async get<T>(key: string): Promise<ApiCacheEntry<T> | null> {
+      // Wait for any in-flight set/clear/clearMatching mutation in this context so a manual
+      // refresh (`clearApiCacheMatching` followed immediately by a refetch) cannot read stale data.
+      await writeChain;
       const map = await readMap();
       const entry = map[key];
       if (!isValidEntry(entry)) return null;

@@ -103,8 +103,22 @@ function getCacheTtlMs(path: string, params?: Record<string, string | number | b
   return CACHE_TTL_MS;
 }
 
-function setInCache<T>(key: string, data: T, ttlMs: number = CACHE_TTL_MS): void {
-  setCachedApiValue(key, data, ttlMs);
+/**
+ * Whether an endpoint's responses should persist across popup/sidepanel opens in session storage.
+ * High-frequency, low-churn reads (single-asset metadata, confirmed transactions, per-address
+ * balances including the UTXO-tab probe) persist; live market/fairminter/mempool feeds stay
+ * in-memory only so reopening the popup always reflects fresh market state.
+ */
+function shouldPersistInSession(path: string): boolean {
+  return (
+    /^\/v2\/assets\/[^/]+$/.test(path)
+    || /^\/v2\/transactions\/[0-9a-f]{64}$/i.test(path)
+    || /^\/v2\/addresses\/[^/]+\/balances$/.test(path)
+  );
+}
+
+function setInCache<T>(key: string, data: T, ttlMs: number = CACHE_TTL_MS, persist = true): void {
+  setCachedApiValue(key, data, ttlMs, { persist });
 }
 
 /**
@@ -601,8 +615,9 @@ async function cpApiGet<T = unknown>(
   // Check cache first (unless explicitly skipped)
   const cacheKey = getCacheKey(url, filteredParams);
   const ttlMs = getCacheTtlMs(path, filteredParams);
+  const persist = shouldPersistInSession(path);
   if (!options?.skipCache) {
-    const cached = await getCachedApiValue<T>(cacheKey);
+    const cached = await getCachedApiValue<T>(cacheKey, { persist });
     if (cached !== null) {
       return cached;
     }
@@ -656,7 +671,7 @@ async function cpApiGet<T = unknown>(
     const data = await started;
     // Invalidation revokes ownership of this key. An older response may still
     // reach its original caller, but cannot repopulate or overwrite the cache.
-    if (inFlight.get(cacheKey) === started) setInCache(cacheKey, data, ttlMs);
+    if (inFlight.get(cacheKey) === started) setInCache(cacheKey, data, ttlMs, persist);
     return data;
   } finally {
     // Only clear our own entry: a later caller may already have started the

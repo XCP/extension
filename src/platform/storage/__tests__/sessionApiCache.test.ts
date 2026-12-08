@@ -85,6 +85,18 @@ describe('sessionApiCache', () => {
     expect(await getCachedApiValue('https://api.counterparty.io/v2/addresses/bc1qxyz/balances')).toEqual([2]);
   });
 
+  it('waits for pending clearMatching before answering an immediate get (refresh race)', async () => {
+    const backing = createSessionApiCache();
+    setApiCacheBacking(backing);
+
+    setCachedApiValue('https://api.counterparty.io/v2/addresses/bc1qrefresh/balances', ['stale'], 60_000);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Clear and read back immediately without waiting for storage.set to settle
+    clearApiCacheMatching('bc1qrefresh');
+    expect(await getCachedApiValue('https://api.counterparty.io/v2/addresses/bc1qrefresh/balances')).toBeNull();
+  });
+
   it('fails open when chrome.storage.session throws', async () => {
     vi.stubGlobal('chrome', {
       storage: {

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Activity, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { displayAccountName } from '@/components/domain/account-name';
 import { AddressTypeShortcut } from '@/components/domain/address/address-type-shortcut';
@@ -294,25 +294,19 @@ export default function HomePage(): ReactElement {
           {content}
         </div>
         {visitedTabs.has("Balances") && (
-          <Activity mode={activeTab === "Balances" ? "visible" : "hidden"}>
-            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
-              <BalanceList refreshNonce={refreshNonces.Balances} onRefreshed={stopRefreshing} />
-            </div>
-          </Activity>
+          <div className={activeTab === "Balances" ? "flex-grow overflow-y-auto no-scrollbar px-4 pb-4" : "hidden"}>
+            <BalanceList refreshNonce={refreshNonces.Balances} onRefreshed={stopRefreshing} />
+          </div>
         )}
         {visitedTabs.has("Assets") && (
-          <Activity mode={activeTab === "Assets" ? "visible" : "hidden"}>
-            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
-              <AssetList refreshNonce={refreshNonces.Assets} onRefreshed={stopRefreshing} />
-            </div>
-          </Activity>
+          <div className={activeTab === "Assets" ? "flex-grow overflow-y-auto no-scrollbar px-4 pb-4" : "hidden"}>
+            <AssetList refreshNonce={refreshNonces.Assets} onRefreshed={stopRefreshing} />
+          </div>
         )}
         {hasUtxos && visitedTabs.has("UTXOs") && (
-          <Activity mode={activeTab === "UTXOs" ? "visible" : "hidden"}>
-            <div className="flex-grow overflow-y-auto no-scrollbar px-4 pb-4">
-              <UtxoList refreshNonce={refreshNonces.UTXOs} onRefreshed={stopRefreshing} />
-            </div>
-          </Activity>
+          <div className={activeTab === "UTXOs" ? "flex-grow overflow-y-auto no-scrollbar px-4 pb-4" : "hidden"}>
+            <UtxoList refreshNonce={refreshNonces.UTXOs} onRefreshed={stopRefreshing} />
+          </div>
         )}
       </div>
     </section>
