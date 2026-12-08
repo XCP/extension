@@ -69,10 +69,7 @@ sharedWalletTest.describe('Sign Message', () => {
     }
 
     await expect(signMessage.signedIndicator(page)).toBeVisible({ timeout: 15000 });
-
-    const signatureValue = await signMessage.signatureOutput(page).inputValue();
-    expect(signatureValue).toBeTruthy();
-    expect(signatureValue.length).toBeGreaterThan(50);
+    await expect(signMessage.signatureOutput(page)).toHaveValue(/.{51,}/, { timeout: 10000 });
   });
 
   sharedWalletTest('copies signature to clipboard', async ({ page, context }) => {
