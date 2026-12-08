@@ -27,7 +27,19 @@
  * - Aligns with cryptocurrency ecosystem privacy values
  */
 
+import { AmountValidationError } from '@/core/amount-contract/amounts';
+import { isApiError } from '@/core/api/client';
+import { hardwareErrorMetadata } from '@/core/hardware/errorMetadata';
+import { providerReviewCode } from '@/core/providerReviewErrors';
+import {
+  APPROVAL_WINDOW_FAILED_MESSAGE,
+  JSON_RPC_ERROR_CODES,
+  PROVIDER_ERROR_CODES,
+  ProviderError,
+} from '@/core/rpcErrors';
 import { getActiveSettings } from '@/core/settings';
+import { ComposeVerificationError } from '@/core/validation/compose-verification-error';
+import { TransactionInputError } from '@/core/validation/transaction-input-error';
 
 // Fathom configuration constants
 export const FATHOM_SITE_ID = 'PEMZGNDB';
@@ -193,28 +205,138 @@ export const sanitizePath = (path: string): string => {
 };
 
 /**
- * Bucket a compose/broadcast error message into a coarse category so error
+ * Bucket a compose/broadcast/consolidate error into a coarse category so error
  * events are diagnosable in aggregate. Categories only — never the message
  * itself, which can contain addresses or amounts.
+ *
+ * Accepts either a raw error object (preferred, so structured error types and
+ * raw API text are classified independently of UI locale) or a plain message.
  */
-export function classifyTransactionError(message: string): string {
+function classifyTransactionErrorMessage(message: string): string {
   const msg = message.toLowerCase();
-  if (/missingorspent|txn-mempool-conflict|double.?spend|already.*(mempool|block|spent)/.test(msg)) return 'inputs_spent';
+  if (/missingorspent|txn-mempool-conflict|double.?spend|already.*(mempool|block|spent)|inputs.*spent/.test(msg)) return 'inputs_spent';
+  if (/replay detected/.test(msg)) return 'replay';
   if (/too-long-mempool-chain|mempool.*(full|limit)/.test(msg)) return 'mempool';
-  if (/min.?relay|feerate|fee.*(low|below|insufficient)|insufficient.*fee|dust/.test(msg)) return 'fee';
-  if (/script-verify|signature|no inputs signed|sighash/.test(msg)) return 'signature';
-  if (/pays outputs your request|unexplained output|recovery key|recipient.*missing/.test(msg)) return 'verify_outputs';
+  if (/pays outputs your request|unexplained output|recovery key|recipient.*missing|does not spend the asset utxo/.test(msg)) return 'verify_outputs';
   if (/fee verification failed|abnormally high|exceeds.*selected.*rate|inputs.*unavailable/.test(msg)) return 'verify_fee';
-  if (/taproot.*(reveal|envelope)|bad.*reveal|inscription.*envelope/.test(msg)) return 'verify_reveal';
-  if (/transaction verification failed|composed message does not match|failed to unpack|mpma.*table/.test(msg)) return 'verify_payload';
+  if (/taproot.*(reveal|envelope)|bad.*reveal|inscription.*envelope|reveal.*no longer matches/.test(msg)) return 'verify_reveal';
+  if (/transaction verification failed|composed message does not match|failed to unpack|mpma.*table|unable to verify transaction funding/.test(msg)) return 'verify_payload';
+  if (/min.?relay|feerate|fee.*(low|below|insufficient)|insufficient.*fee|absurdly-high-fee|max-tx-fee|dust/.test(msg)) return 'fee';
+  if (/script-verify|signature|no inputs signed|sighash/.test(msg)) return 'signature';
   if (/still being indexed|recovery fee configuration is unavailable/.test(msg)) return 'indexing';
+  if (/not asset-free|carries attached asset|also holds zeld|every output.*holds zeld|carrying a counterparty attachment/.test(msg)) return 'asset_utxo';
   if (/public key not found|cannot sign utxo|previous transaction data does not match|hardware wallet.*not support/.test(msg)) return 'sign_key';
-  if (/wallet.*locked|keychain.*locked|active address changed/.test(msg)) return 'wallet_locked';
-  if (/insufficient|balance|funds|not enough/.test(msg)) return 'insufficient_funds';
-  if (/invalid|malformed|bad address|checksum|\bexpected\b/.test(msg)) return 'invalid_params';
-  if (/network|fetch|timeout|timed out|unavailable|50\d|429|rate.?limit/.test(msg)) return 'network';
-  if (/failed to broadcast|all broadcast.*failed|bad-txns-|non-final|non-bip68/.test(msg)) return 'broadcast_rejected';
+  if (/user (rejected|denied|cancelled|canceled)|cancelled by user|canceled by user|action cancelled/.test(msg)) return 'user_rejected';
+  if (/trezor|ledger|hardware wallet|device disconnected|device busy|suite access/.test(msg)) return 'hardware';
+  if (/wallet.*locked|keychain.*locked|active address changed|wallet.*not ready/.test(msg)) return 'wallet_locked';
+  if (/insufficient|not enough|no utxos|no unspent|no spendable|coins you locked|\b(no|zero|low)\s+(balance|funds)\b|\b(balance|funds)\s+(too low|insufficient|exceeded)\b/.test(msg)) return 'insufficient_funds';
+  if (/not open|already closed|already filled|already cancelled|already canceled|already locked|already exists|does not exist|not found|not the issuer|not owned|(order|match|dispenser|fairminter|mint|offer|lock).*expired|has expired|minting has ended|hard cap|max mint|locked asset|cannot (cancel|close|dispense|mint|destroy|lock|reset)/.test(msg)) return 'protocol_state';
+  if (/invalid|malformed|bad address|checksum|\bexpected\b|must be|cannot be|could not be decoded|out of range|divisible|subasset|quantity.*(zero|negative|too|exceed)|select the asset utxo/.test(msg)) return 'invalid_params';
+  if (/network|fetch|timeout|timed out|unavailable|could not verify the inputs|unable to fetch|econn|offline|unreachable|50\d|429|rate.?limit/.test(msg)) return 'network';
+  if (/failed to broadcast|all broadcast.*failed|bad-txns-|non-final|non-bip68|tx-size|oversize/.test(msg)) return 'broadcast_rejected';
   return 'other';
+}
+
+export function classifyTransactionError(error: unknown): string {
+  if (typeof error === 'string') {
+    return classifyTransactionErrorMessage(error);
+  }
+
+  if (error instanceof ComposeVerificationError && error.diagnostic) {
+    return error.diagnostic.code.startsWith('fee_') ? 'verify_fee' : 'verify_outputs';
+  }
+  if (error instanceof AmountValidationError) {
+    return 'invalid_params';
+  }
+  if (error instanceof TransactionInputError) {
+    return error.code === 'fee_invalid' ? 'fee' : 'invalid_params';
+  }
+
+  const hardware = hardwareErrorMetadata(error);
+  if (hardware) {
+    if (hardware.code === 'USER_CANCELLED') return 'user_rejected';
+    if (hardware.code === 'TAPROOT_SIGNING_NOT_SUPPORTED') return 'sign_key';
+    return 'hardware';
+  }
+
+  if (isApiError(error)) {
+    const apiData = error.response?.data;
+    if (apiData && typeof apiData === 'object' && 'error' in apiData && typeof (apiData as { error?: unknown }).error === 'string') {
+      const apiCategory = classifyTransactionErrorMessage((apiData as { error: string }).error);
+      if (apiCategory !== 'other') return apiCategory;
+    }
+    if (error.code === 'TIMEOUT' || error.code === 'NETWORK_ERROR') return 'network';
+    if (error.status !== undefined) {
+      if (error.status === 408 || error.status === 429 || error.status >= 500) return 'network';
+      if (error.status === 400 || error.status === 422) return 'invalid_params';
+    }
+  }
+
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return classifyTransactionErrorMessage(message);
+}
+
+/**
+ * Bucket a dApp provider failure into a coarse, privacy-safe category so
+ * `provider_error_*` events are diagnosable without recording origins,
+ * methods, or raw error text.
+ */
+export function classifyProviderErrorCategory(error: unknown): string {
+  const reviewCode = providerReviewCode(error);
+  if (reviewCode) {
+    switch (reviewCode) {
+      case 'wallet_locked':
+        return 'wallet_locked';
+      case 'connection_revoked':
+      case 'paired_revoked':
+        return 'revoked';
+      case 'identity_changed':
+        return 'identity_changed';
+      case 'expired_during_review':
+      case 'expired_completion':
+      case 'expired_delivery':
+        return 'expired';
+      case 'verification_failed':
+      case 'transaction_data_mismatch':
+      case 'review_changed':
+        return 'verification_failed';
+      default:
+        return 'invalid_params';
+    }
+  }
+
+  if (error instanceof ProviderError) {
+    if (error.code === PROVIDER_ERROR_CODES.USER_REJECTED && error.message === APPROVAL_WINDOW_FAILED_MESSAGE) {
+      return 'popup_failed';
+    }
+    switch (error.code) {
+      case PROVIDER_ERROR_CODES.UNAUTHORIZED: {
+        const msg = error.message.toLowerCase();
+        if (/locked|not set up/.test(msg)) return 'wallet_locked';
+        if (/revoked|no longer connected/.test(msg)) return 'revoked';
+        return 'not_connected';
+      }
+      case PROVIDER_ERROR_CODES.UNSUPPORTED_METHOD:
+      case JSON_RPC_ERROR_CODES.METHOD_NOT_FOUND:
+        return 'unsupported_method';
+      case JSON_RPC_ERROR_CODES.INVALID_PARAMS:
+      case JSON_RPC_ERROR_CODES.INVALID_REQUEST:
+      case JSON_RPC_ERROR_CODES.PARSE_ERROR:
+        return 'invalid_params';
+      case JSON_RPC_ERROR_CODES.LIMIT_EXCEEDED:
+        return 'rate_limited';
+      case PROVIDER_ERROR_CODES.DISCONNECTED:
+      case PROVIDER_ERROR_CODES.CHAIN_DISCONNECTED:
+        return 'disconnected';
+    }
+  }
+
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  if (/no active wallet|wallet session changed/.test(msg)) return 'wallet_locked';
+  if (/connection identity changed|signed for a different address/.test(msg)) return 'identity_changed';
+  if (/signing result is unavailable or expired/.test(msg)) return 'expired';
+
+  return classifyTransactionError(error);
 }
 
 /**

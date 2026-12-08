@@ -41,7 +41,7 @@ import {
 } from '@/core/providerCapabilities';
 import { APPROVAL_WINDOW_FAILED_MESSAGE, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { getSessionGeneration } from '@/platform/auth/sessionManager';
-import { analytics } from '@/platform/fathom';
+import { analytics, classifyProviderErrorCategory } from '@/platform/fathom';
 import { continuationUnlockPath, openExtensionPopup, reusePopupWindow } from '@/platform/popup';
 import { beginSignFlow } from '@/platform/provider/signFlow';
 import { defineProxyServer } from '@/platform/proxy/server';
@@ -966,7 +966,7 @@ export function createProviderService(): ProviderService {
         error: (error as Error).message
       });
 
-      await analytics.track('provider_error');
+      await analytics.track(`provider_error_${classifyProviderErrorCategory(error)}`);
 
       throw error;
     }

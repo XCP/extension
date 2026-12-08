@@ -42,7 +42,8 @@ vi.mock('@/services/updateService', () => ({
 vi.mock('@/platform/walletManager', () => ({
   walletManager: { getSettings: vi.fn(), getActiveWallet: vi.fn(), updateSettings: vi.fn() },
 }));
-vi.mock('@/platform/fathom', () => ({
+vi.mock('@/platform/fathom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/fathom')>()),
   sanitizePath: (path: string) => path,
   fathom: vi.fn(),
   analytics: { track: vi.fn().mockResolvedValue(undefined), page: vi.fn().mockResolvedValue(undefined) },

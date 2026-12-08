@@ -1,5 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { analytics, classifyTransactionError, currentSanitizedPath, getBtcBucket, sanitizePath } from '../fathom';
+import { AmountValidationError } from '@/core/amount-contract/amounts';
+import type { ApiError } from '@/core/api/client';
+import { HardwareWalletError } from '@/core/hardware/types';
+import { ProviderReviewError, withProviderReviewCode } from '@/core/providerReviewErrors';
+import {
+  APPROVAL_WINDOW_FAILED_MESSAGE,
+  JSON_RPC_ERROR_CODES,
+  PROVIDER_ERROR_CODES,
+  ProviderError,
+} from '@/core/rpcErrors';
+import { ComposeVerificationError } from '@/core/validation/compose-verification-error';
+import { TransactionInputError } from '@/core/validation/transaction-input-error';
+import {
+  analytics,
+  classifyProviderErrorCategory,
+  classifyTransactionError,
+  currentSanitizedPath,
+  getBtcBucket,
+  sanitizePath,
+} from '../fathom';
 
 describe('fathom sanitizePath', () => {
   // ═══════════════════════════════════════════════════════════════════════════
@@ -392,8 +411,78 @@ describe('classifyTransactionError', () => {
     expect(classifyTransactionError('bad-txns-vout-negative')).toBe('broadcast_rejected');
   });
 
+  it('classifies funding guard, replay, protocol state, and hardware errors', () => {
+    expect(classifyTransactionError('Transaction replay detected: duplicate')).toBe('replay');
+    expect(classifyTransactionError('Transaction funding is not asset-free: input carries attached asset (PEPECASH).')).toBe('asset_utxo');
+    expect(classifyTransactionError('Transaction funding cannot yet be proven asset-free while a parent transaction is unconfirmed or still being indexed.')).toBe('indexing');
+    expect(classifyTransactionError('Transaction funding cannot yet be proven asset-free because the Counterparty API or block explorer could not verify the inputs.')).toBe('network');
+    expect(classifyTransactionError('This output also holds ZELD, which would go to the destination with the assets.')).toBe('asset_utxo');
+    expect(classifyTransactionError('Dispenser is not open')).toBe('protocol_state');
+    expect(classifyTransactionError('Asset already exists')).toBe('protocol_state');
+    expect(classifyTransactionError('Order has expired')).toBe('protocol_state');
+    expect(classifyTransactionError('No spendable ZELD to move.')).toBe('insufficient_funds');
+    expect(classifyTransactionError('The source address could not be decoded.')).toBe('invalid_params');
+    expect(classifyTransactionError('Action cancelled by user')).toBe('user_rejected');
+    expect(classifyTransactionError('Trezor device disconnected')).toBe('hardware');
+  });
+
+  it('classifies structured error instances independently of localized UI copy', () => {
+    expect(classifyTransactionError(new ComposeVerificationError('検証エラー', { code: 'fee_exceeds_selected_rate', data: { feeSats: 20000, selectedRate: 10 } }))).toBe('verify_fee');
+    expect(classifyTransactionError(new ComposeVerificationError('検証エラー', { code: 'output_unexplained', data: { outputs: [] } }))).toBe('verify_outputs');
+    expect(classifyTransactionError(new AmountValidationError('amount_precision'))).toBe('invalid_params');
+    expect(classifyTransactionError(new TransactionInputError('fee_invalid', '無効な手数料'))).toBe('fee');
+    expect(classifyTransactionError(new TransactionInputError('memo_hex_invalid', '無効なメモ'))).toBe('invalid_params');
+    expect(classifyTransactionError(new HardwareWalletError('キャンセル', 'USER_CANCELLED', 'trezor'))).toBe('user_rejected');
+    expect(classifyTransactionError(new HardwareWalletError('未対応', 'TAPROOT_SIGNING_NOT_SUPPORTED', 'trezor'))).toBe('sign_key');
+    expect(classifyTransactionError(new HardwareWalletError('切断', 'DEVICE_DISCONNECTED', 'trezor'))).toBe('hardware');
+
+    const apiInsufficient = Object.assign(new Error('HTTP 400'), {
+      code: 'HTTP_ERROR',
+      status: 400,
+      response: { status: 400, data: { error: 'Insufficient BTC at address' } },
+    }) as ApiError;
+    expect(classifyTransactionError(apiInsufficient)).toBe('insufficient_funds');
+
+    const apiTimeout = Object.assign(new Error('timeout'), { code: 'TIMEOUT' }) as ApiError;
+    expect(classifyTransactionError(apiTimeout)).toBe('network');
+
+    const apiBadRequest = Object.assign(new Error('bad request'), {
+      code: 'HTTP_ERROR',
+      status: 400,
+      response: { status: 400, data: { error: 'unrecognized validation problem' } },
+    }) as ApiError;
+    expect(classifyTransactionError(apiBadRequest)).toBe('invalid_params');
+  });
+
   it('falls back to other', () => {
     expect(classifyTransactionError('something unexpected happened')).toBe('other');
+  });
+});
+
+describe('classifyProviderErrorCategory', () => {
+  it('classifies ProviderError codes into actionable buckets', () => {
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.USER_REJECTED, APPROVAL_WINDOW_FAILED_MESSAGE))).toBe('popup_failed');
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.UNAUTHORIZED, 'Unauthorized - not connected to wallet'))).toBe('not_connected');
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.UNAUTHORIZED, 'Wallet is locked or not set up. Unlock XCP Wallet and try again.'))).toBe('wallet_locked');
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.UNAUTHORIZED, 'This site is no longer connected. Reconnect it before signing.'))).toBe('revoked');
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.UNSUPPORTED_METHOD, 'Unsupported method: xcp_foo'))).toBe('unsupported_method');
+    expect(classifyProviderErrorCategory(new ProviderError(JSON_RPC_ERROR_CODES.INVALID_PARAMS, 'PSBT hex is required'))).toBe('invalid_params');
+    expect(classifyProviderErrorCategory(new ProviderError(JSON_RPC_ERROR_CODES.LIMIT_EXCEEDED, 'Rate limit exceeded'))).toBe('rate_limited');
+    expect(classifyProviderErrorCategory(new ProviderError(PROVIDER_ERROR_CODES.DISCONNECTED, 'Disconnected'))).toBe('disconnected');
+  });
+
+  it('classifies ProviderReviewError and delivery/internal failures', () => {
+    expect(classifyProviderErrorCategory(new ProviderReviewError('wallet_locked'))).toBe('wallet_locked');
+    expect(classifyProviderErrorCategory(withProviderReviewCode(new ProviderError(PROVIDER_ERROR_CODES.UNAUTHORIZED, 'revoked'), 'connection_revoked'))).toBe('revoked');
+    expect(classifyProviderErrorCategory(new ProviderReviewError('identity_changed'))).toBe('identity_changed');
+    expect(classifyProviderErrorCategory(new ProviderReviewError('expired_delivery'))).toBe('expired');
+    expect(classifyProviderErrorCategory(new Error('No active wallet or address'))).toBe('wallet_locked');
+    expect(classifyProviderErrorCategory(new Error('The connection identity changed before its proof was generated'))).toBe('identity_changed');
+    expect(classifyProviderErrorCategory(new Error('Signing result is unavailable or expired'))).toBe('expired');
+    expect(classifyProviderErrorCategory(new Error('Unable to fetch wallet balances — please try again'))).toBe('network');
+    expect(classifyProviderErrorCategory(new Error('Transaction replay detected: duplicate'))).toBe('replay');
+    expect(classifyProviderErrorCategory(new Error('bad-txns-inputs-missingorspent'))).toBe('inputs_spent');
+    expect(classifyProviderErrorCategory(new Error('something completely unexpected'))).toBe('other');
   });
 });
 
