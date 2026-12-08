@@ -9,6 +9,14 @@ import { serializeRawInteger } from "@/core/amount-contract/amounts";
  */
 
 import { apiClient } from '@/core/api/client';
+import {
+  clearSharedApiCache,
+  clearSharedApiCacheMatching,
+  DEFAULT_API_CACHE_TTL_MS,
+  getCachedApiValue,
+  METADATA_CACHE_TTL_MS,
+  setCachedApiValue,
+} from '@/core/counterparty/apiCache';
 import { collectPages } from '@/core/counterparty/pagination';
 import { type RateLimitRefusal, RequestGate, type RequestGateRunOptions } from '@/core/counterparty/requestGate';
 import { CounterpartyApiError } from '@/core/errors';
@@ -20,18 +28,9 @@ import { getActiveSettings } from '@/core/settings';
 // =============================================================================
 
 const DEFAULT_LIMIT = 10;
-const CACHE_TTL_MS = 60_000; // 60 seconds
-
-// =============================================================================
-// CACHE
-// =============================================================================
-
-interface CacheEntry<T> {
-  data: T;
-  timestamp: number;
-}
-
-const cache = new Map<string, CacheEntry<unknown>>();
+const CACHE_TTL_MS = DEFAULT_API_CACHE_TTL_MS;
+/** Medium TTL for low-churn existence probes like the Home UTXO-tab check. */
+const UTXO_PROBE_CACHE_TTL_MS = 5 * 60_000; // 5 minutes
 
 // =============================================================================
 // PACE
@@ -85,37 +84,27 @@ function getCacheKey(url: string, params?: Record<string, string | number | bool
 }
 
 /**
- * Get cached data if still valid.
+ * Choose a cache TTL suited to how quickly the endpoint's response can change.
+ * Manual refreshes and broadcasts still clear matching entries immediately.
  */
-function getFromCache<T>(key: string): T | null {
-  const entry = cache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
-    cache.delete(key);
-    return null;
+function getCacheTtlMs(path: string, params?: Record<string, string | number | boolean>): number {
+  // Single-asset metadata (/v2/assets/<asset>) rarely changes (divisibility and longname are immutable).
+  if (/^\/v2\/assets\/[^/]+$/.test(path)) {
+    return METADATA_CACHE_TTL_MS;
   }
-  return entry.data as T;
+  // Confirmed transaction lookup by hash (/v2/transactions/<64-hex>).
+  if (/^\/v2\/transactions\/[0-9a-f]{64}$/i.test(path)) {
+    return METADATA_CACHE_TTL_MS;
+  }
+  // Home UTXO-tab existence probe (`type=utxo&limit=1`) runs on every popup open and address switch.
+  if (/^\/v2\/addresses\/[^/]+\/balances$/.test(path) && params?.type === 'utxo' && params?.limit === 1) {
+    return UTXO_PROBE_CACHE_TTL_MS;
+  }
+  return CACHE_TTL_MS;
 }
 
-/**
- * Largest number of entries kept. Expired entries are only dropped when their key is read again,
- * so without a bound anything fetched once and never revisited stays for the life of the context.
- */
-const MAX_CACHE_ENTRIES = 500;
-
-/**
- * Store data in cache.
- */
-function setInCache<T>(key: string, data: T): void {
-  // Re-setting an existing key must not count as growth, so delete first: Map preserves insertion
-  // order, and deleting then setting also moves the entry to the newest position.
-  cache.delete(key);
-  if (cache.size >= MAX_CACHE_ENTRIES) {
-    // Map iterates in insertion order, so the first key is the oldest.
-    const oldest = cache.keys().next();
-    if (!oldest.done) cache.delete(oldest.value);
-  }
-  cache.set(key, { data, timestamp: Date.now() });
+function setInCache<T>(key: string, data: T, ttlMs: number = CACHE_TTL_MS): void {
+  setCachedApiValue(key, data, ttlMs);
 }
 
 /**
@@ -150,7 +139,7 @@ const inFlight = new Map<string, Promise<unknown>>();
  * to ensure fresh data on next read.
  */
 export function clearApiCache(): void {
-  cache.clear();
+  clearSharedApiCache();
   // A read already on its way was sent before the mutation, so its answer will
   // not contain it. Dropping the entry does not cancel that request — its own
   // caller still gets it — but it stops anyone who asks next from joining an
@@ -162,11 +151,7 @@ export function clearApiCache(): void {
  * Clear cache entries matching a pattern (e.g., for a specific address).
  */
 export function clearApiCacheMatching(pattern: string): void {
-  for (const key of cache.keys()) {
-    if (key.includes(pattern)) {
-      cache.delete(key);
-    }
-  }
+  clearSharedApiCacheMatching(pattern);
   // Same reasoning as clearApiCache, narrowed to the keys being invalidated.
   for (const key of inFlight.keys()) {
     if (key.includes(pattern)) {
@@ -615,8 +600,9 @@ async function cpApiGet<T = unknown>(
 
   // Check cache first (unless explicitly skipped)
   const cacheKey = getCacheKey(url, filteredParams);
+  const ttlMs = getCacheTtlMs(path, filteredParams);
   if (!options?.skipCache) {
-    const cached = getFromCache<T>(cacheKey);
+    const cached = await getCachedApiValue<T>(cacheKey);
     if (cached !== null) {
       return cached;
     }
@@ -670,7 +656,7 @@ async function cpApiGet<T = unknown>(
     const data = await started;
     // Invalidation revokes ownership of this key. An older response may still
     // reach its original caller, but cannot repopulate or overwrite the cache.
-    if (inFlight.get(cacheKey) === started) setInCache(cacheKey, data);
+    if (inFlight.get(cacheKey) === started) setInCache(cacheKey, data, ttlMs);
     return data;
   } finally {
     // Only clear our own entry: a later caller may already have started the

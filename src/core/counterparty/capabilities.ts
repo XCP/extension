@@ -1,4 +1,10 @@
 import { apiClient } from '@/core/api/client';
+import { runCounterpartyRequest } from '@/core/counterparty/api';
+import {
+  clearSharedApiCacheMatching,
+  getCachedApiValue,
+  setCachedApiValue,
+} from '@/core/counterparty/apiCache';
 import { CounterpartyApiError } from '@/core/errors';
 import { getActiveSettings } from '@/core/settings';
 import { t } from '@/i18n';
@@ -21,7 +27,8 @@ interface FeatureRequirement {
   versionMessage?: (minVersion: string, currentVersion: string) => string;
 }
 
-const CAPABILITY_CACHE_TTL_MS = 60_000;
+const CAPABILITY_CACHE_TTL_MS = 5 * 60_000;
+const CAPABILITY_CACHE_PREFIX = 'server-info:';
 
 /**
  * The oldest Counterparty API a custom node may run (`validation/api.ts`, checked when the node is
@@ -82,6 +89,7 @@ const FEATURE_REQUIREMENTS: Record<CounterpartyFeature, FeatureRequirement> = {
 };
 
 let cachedServerInfo: { apiBase: string; serverInfo: ServerInfo; timestamp: number } | null = null;
+const inFlightServerInfo = new Map<string, Promise<ServerInfo>>();
 
 function getApiBase(): string {
   return getActiveSettings().counterpartyApiBase;
@@ -105,8 +113,9 @@ export function isVersionAtLeast(version: string, minimum: string): boolean {
 }
 
 /**
- * The node's `/v2/` status: readiness, version, network and ledger height. Cached per API base for
- * a minute, so the activation checks that read it cost one request between them.
+ * The node's `/v2/` status: readiness, version, network and ledger height. Paced through
+ * `RequestGate`, deduplicated while in flight, and cached per API base for 5 minutes (and across
+ * popup opens via the session cache backing).
  */
 export async function fetchCounterpartyServerInfo(): Promise<ServerInfo> {
   const apiBase = getApiBase();
@@ -119,18 +128,43 @@ export async function fetchCounterpartyServerInfo(): Promise<ServerInfo> {
     return cachedServerInfo.serverInfo;
   }
 
-  const response = await apiClient.get<{ result?: ServerInfo }>(`${apiBase}/v2/`);
-  if (!response.data.result) {
-    throw new CounterpartyApiError('Invalid API response: missing result', '/v2/');
+  const cacheKey = `${CAPABILITY_CACHE_PREFIX}${apiBase}`;
+  const persisted = await getCachedApiValue<ServerInfo>(cacheKey);
+  if (persisted) {
+    cachedServerInfo = { apiBase, serverInfo: persisted, timestamp: Date.now() };
+    return persisted;
   }
 
-  cachedServerInfo = {
-    apiBase,
-    serverInfo: response.data.result,
-    timestamp: Date.now(),
-  };
+  const existing = inFlightServerInfo.get(apiBase);
+  if (existing) return existing;
 
-  return response.data.result;
+  const pending = (async (): Promise<ServerInfo> => {
+    const request = () => apiClient.get<{ result?: ServerInfo }>(`${apiBase}/v2/`);
+    const response = typeof runCounterpartyRequest === 'function'
+      ? await runCounterpartyRequest(request)
+      : await request();
+    if (!response.data.result) {
+      throw new CounterpartyApiError('Invalid API response: missing result', '/v2/');
+    }
+
+    cachedServerInfo = {
+      apiBase,
+      serverInfo: response.data.result,
+      timestamp: Date.now(),
+    };
+    setCachedApiValue(cacheKey, response.data.result, CAPABILITY_CACHE_TTL_MS);
+
+    return response.data.result;
+  })();
+
+  inFlightServerInfo.set(apiBase, pending);
+  try {
+    return await pending;
+  } finally {
+    if (inFlightServerInfo.get(apiBase) === pending) {
+      inFlightServerInfo.delete(apiBase);
+    }
+  }
 }
 
 export async function getCounterpartyFeatureStatus(feature: CounterpartyFeature): Promise<{
@@ -185,4 +219,6 @@ export async function requireCounterpartyFeature(feature: CounterpartyFeature): 
 
 export function clearCounterpartyCapabilityCache(): void {
   cachedServerInfo = null;
+  inFlightServerInfo.clear();
+  clearSharedApiCacheMatching(CAPABILITY_CACHE_PREFIX);
 }

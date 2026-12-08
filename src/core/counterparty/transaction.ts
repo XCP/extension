@@ -8,6 +8,11 @@
 import { API_TIMEOUTS, apiClient } from '@/core/api/client';
 import { noTrustedPrevout, type TrustedPrevoutResolver } from '@/core/bitcoin/trustedPrevout';
 import { fetchAssetDetails, runCounterpartyRequest } from '@/core/counterparty/api';
+import {
+  getCachedApiValue,
+  METADATA_CACHE_TTL_MS,
+  setCachedApiValue,
+} from '@/core/counterparty/apiCache';
 import { type DescribableMessage, describeMessage } from '@/core/counterparty/describe';
 import { COUNTERPARTY_PREFIX_HEX } from '@/core/counterparty/unpack/messageTypes';
 import { formatAmount } from '@/core/format';
@@ -197,8 +202,14 @@ export async function fetchInputPrevouts(
   return values;
 }
 
+const inFlightUnpacks = new Map<string, Promise<UnpackedCounterpartyData | null>>();
+
 /**
- * Call Counterparty API to unpack a data hex payload
+ * Call Counterparty API to unpack a data hex payload.
+ *
+ * Unpack results are deterministic for a given `(apiBase, dataHex, verbose)` tuple, so successful
+ * decodes are deduplicated in flight and cached (including across popup/background via the session
+ * cache backing) to avoid re-hitting `/v2/transactions/unpack` on approval re-renders or retries.
  */
 export async function unpackCounterpartyData(
   dataHex: string,
@@ -206,6 +217,15 @@ export async function unpackCounterpartyData(
 ): Promise<UnpackedCounterpartyData | null> {
   const settings = getActiveSettings();
   const apiBase = settings.counterpartyApiBase || 'https://api.counterparty.io';
+  const cacheKey = `${apiBase}/v2/transactions/unpack?verbose=${verbose}&datahex=${dataHex.toLowerCase()}`;
+
+  const cached = await getCachedApiValue<UnpackedCounterpartyData>(cacheKey);
+  if (cached !== null) {
+    return cached;
+  }
+
+  const existing = inFlightUnpacks.get(cacheKey);
+  if (existing) return existing;
 
   const url = `${apiBase}/v2/transactions/unpack`;
   const params = new URLSearchParams({
@@ -213,28 +233,40 @@ export async function unpackCounterpartyData(
     verbose: verbose.toString(),
   });
 
+  const pending = (async (): Promise<UnpackedCounterpartyData | null> => {
+    try {
+      const response = await runCounterpartyRequest(() => apiClient.get<{ result: UnpackedCounterpartyData }>(`${url}?${params}`, {
+        timeout: API_TIMEOUTS.DEFAULT,
+        retries: 1,
+      }), { priority: true });
+
+      if (response.status !== 200 || !response.data?.result) {
+        return null;
+      }
+
+      const result = response.data.result;
+
+      // Check for unpack errors
+      if (result.message_data?.error) {
+        console.warn('Counterparty unpack error:', result.message_data.error);
+        return null;
+      }
+
+      setCachedApiValue(cacheKey, result, METADATA_CACHE_TTL_MS);
+      return result;
+    } catch (err) {
+      console.warn('Failed to unpack Counterparty data:', err);
+      return null;
+    }
+  })();
+
+  inFlightUnpacks.set(cacheKey, pending);
   try {
-    const response = await runCounterpartyRequest(() => apiClient.get<{ result: UnpackedCounterpartyData }>(`${url}?${params}`, {
-      timeout: API_TIMEOUTS.DEFAULT,
-      retries: 1,
-    }), { priority: true });
-
-    if (response.status !== 200 || !response.data?.result) {
-      return null;
+    return await pending;
+  } finally {
+    if (inFlightUnpacks.get(cacheKey) === pending) {
+      inFlightUnpacks.delete(cacheKey);
     }
-
-    const result = response.data.result;
-
-    // Check for unpack errors
-    if (result.message_data?.error) {
-      console.warn('Counterparty unpack error:', result.message_data.error);
-      return null;
-    }
-
-    return result;
-  } catch (err) {
-    console.warn('Failed to unpack Counterparty data:', err);
-    return null;
   }
 }
 
