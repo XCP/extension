@@ -203,10 +203,35 @@ export function classifyTransactionError(message: string): string {
   if (/too-long-mempool-chain|mempool.*(full|limit)/.test(msg)) return 'mempool';
   if (/min.?relay|feerate|fee.*(low|below|insufficient)|insufficient.*fee|dust/.test(msg)) return 'fee';
   if (/script-verify|signature|no inputs signed|sighash/.test(msg)) return 'signature';
+  if (/pays outputs your request|unexplained output|recovery key|recipient.*missing/.test(msg)) return 'verify_outputs';
+  if (/fee verification failed|abnormally high|exceeds.*selected.*rate|inputs.*unavailable/.test(msg)) return 'verify_fee';
+  if (/taproot.*(reveal|envelope)|bad.*reveal|inscription.*envelope/.test(msg)) return 'verify_reveal';
+  if (/transaction verification failed|composed message does not match|failed to unpack|mpma.*table/.test(msg)) return 'verify_payload';
+  if (/still being indexed|recovery fee configuration is unavailable/.test(msg)) return 'indexing';
+  if (/public key not found|cannot sign utxo|previous transaction data does not match|hardware wallet.*not support/.test(msg)) return 'sign_key';
+  if (/wallet.*locked|keychain.*locked|active address changed/.test(msg)) return 'wallet_locked';
   if (/insufficient|balance|funds|not enough/.test(msg)) return 'insufficient_funds';
   if (/invalid|malformed|bad address|checksum|\bexpected\b/.test(msg)) return 'invalid_params';
   if (/network|fetch|timeout|timed out|unavailable|50\d|429|rate.?limit/.test(msg)) return 'network';
+  if (/failed to broadcast|all broadcast.*failed|bad-txns-|non-final|non-bip68/.test(msg)) return 'broadcast_rejected';
   return 'other';
+}
+
+/**
+ * Derive a sanitized virtual pathname for the current UI page so custom events
+ * (especially compose/broadcast/consolidate errors) can be grouped by route in Fathom.
+ * Falls back to '/' in background service workers or when no hash route is active.
+ */
+export function currentSanitizedPath(): string {
+  if (typeof window === 'undefined' || !window.location?.hash) {
+    return '/';
+  }
+  const rawHash = window.location.hash.replace(/^#/, '');
+  const pathOnly = rawHash.split('?')[0] ?? '';
+  if (!pathOnly || !pathOnly.startsWith('/')) {
+    return '/';
+  }
+  return sanitizePath(pathOnly);
 }
 
 /**
@@ -325,15 +350,22 @@ export const analytics = {
       return;
     }
 
-    await sendToFathom({
+    const params: Record<string, string | number> = {
       name: eventName,
-      payload: value !== undefined ? JSON.stringify({ value }) : JSON.stringify({}),
-      p: '/',
+      p: currentSanitizedPath(),
       h: `https://${VIRTUAL_DOMAIN}`,
       r: '',
       sid: FATHOM_SITE_ID,
       qs: JSON.stringify({}),
-    });
+    };
+
+    // Fathom's tracker reads event values from top-level `_value` (non-negative integer),
+    // not from a JSON `payload` param.
+    if (value !== undefined && Number.isFinite(value) && value >= 0) {
+      params._value = Math.round(value);
+    }
+
+    await sendToFathom(params);
   },
 
   /**
