@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { classifyTransactionError, getBtcBucket, sanitizePath } from '../fathom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { analytics, classifyTransactionError, currentSanitizedPath, getBtcBucket, sanitizePath } from '../fathom';
 
 describe('fathom sanitizePath', () => {
   // ═══════════════════════════════════════════════════════════════════════════
@@ -376,7 +376,65 @@ describe('classifyTransactionError', () => {
     expect(classifyTransactionError('HTTP 503 Service Unavailable')).toBe('network');
   });
 
+  it('classifies local verification errors separately from generic other', () => {
+    expect(classifyTransactionError('Transaction verification failed: the composed message does not match your request')).toBe('verify_payload');
+    expect(classifyTransactionError('The transaction pays outputs your request did not ask for')).toBe('verify_outputs');
+    expect(classifyTransactionError('Transaction fee verification failed')).toBe('verify_fee');
+    expect(classifyTransactionError('Taproot reveal did not verify')).toBe('verify_reveal');
+  });
+
+  it('classifies consolidation, lock, and broadcast rejection errors', () => {
+    expect(classifyTransactionError('Recovery transaction data is still being indexed. Please try again later.')).toBe('indexing');
+    expect(classifyTransactionError('Cannot sign UTXO abc:0: Our public key not found in bare multisig')).toBe('sign_key');
+    expect(classifyTransactionError('Previous transaction data does not match its txid')).toBe('sign_key');
+    expect(classifyTransactionError('Wallet is locked')).toBe('wallet_locked');
+    expect(classifyTransactionError('Failed to broadcast transaction via all endpoints')).toBe('broadcast_rejected');
+    expect(classifyTransactionError('bad-txns-vout-negative')).toBe('broadcast_rejected');
+  });
+
   it('falls back to other', () => {
     expect(classifyTransactionError('something unexpected happened')).toBe('other');
+  });
+});
+
+describe('currentSanitizedPath and analytics.track wire params', () => {
+  afterEach(() => {
+    window.location.hash = '';
+    vi.restoreAllMocks();
+  });
+
+  it('sanitizes active hash routes and strips query strings', () => {
+    window.location.hash = '#/compose/send/RARE.PEPE?foo=bar';
+    expect(currentSanitizedPath()).toBe('/compose/send');
+
+    window.location.hash = '#/actions/consolidate';
+    expect(currentSanitizedPath()).toBe('/actions/consolidate');
+
+    window.location.hash = '';
+    expect(currentSanitizedPath()).toBe('/');
+  });
+
+  it('sends top-level _value and sanitized pathname on track()', async () => {
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    const { DEFAULT_SETTINGS, setSettingsProvider } = await import('@/core/settings');
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, analyticsAllowed: true }));
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true });
+    const originalId = fakeBrowser.runtime.id;
+    Object.defineProperty(fakeBrowser.runtime, 'id', { value: 'a'.repeat(32), configurable: true });
+    window.location.hash = '#/compose/order/XCP';
+
+    try {
+      await analytics.track('broadcast', getBtcBucket(0.05));
+
+      expect(sendBeacon).toHaveBeenCalledTimes(1);
+      const sentUrl = new URL(sendBeacon.mock.calls[0]![0] as string);
+      expect(sentUrl.searchParams.get('name')).toBe('broadcast');
+      expect(sentUrl.searchParams.get('_value')).toBe('1000');
+      expect(sentUrl.searchParams.get('payload')).toBeNull();
+      expect(sentUrl.searchParams.get('p')).toBe('/compose/order');
+    } finally {
+      Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });
+    }
   });
 });
