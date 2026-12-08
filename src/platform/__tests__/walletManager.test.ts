@@ -824,6 +824,78 @@ describe('WalletManager', () => {
       );
     });
 
+    it('verifies all PSBT prevouts on software signing unless an unsigned null-outpoint placeholder is explicitly allowed', async () => {
+      const wallet = createTestWallet({
+        type: 'mnemonic',
+        addressFormat: AddressFormat.P2WPKH,
+        addresses: [
+          { name: 'Address 1', address: 'bc1qactive', path: "m/84'/0'/0'/0/0", pubKey: '02aa' },
+        ],
+      });
+      walletManager['wallets'] = [wallet];
+      walletManager['activeWalletId'] = wallet.id;
+      vi.spyOn(walletManager, 'getSettings').mockReturnValue({ lastActiveAddress: 'bc1qactive' } as any);
+      vi.spyOn(walletManager, 'getPrivateKey').mockResolvedValue({
+        hex: '11'.repeat(32),
+        wif: 'test-wif',
+        compressed: true,
+      });
+      vi.mocked(extractPsbtDetails).mockReturnValue({
+        inputs: [], outputs: [],
+      } as unknown as ReturnType<typeof extractPsbtDetails>);
+      mocks.sessionManager.getUnlockedSecret.mockResolvedValue('test mnemonic');
+      const { parsePSBT } = await import('@/core/bitcoin/psbt');
+
+      // 1. Multi-party PSBT without placeholder option: verifies ALL inputs (no inputIndices filter).
+      vi.mocked(parsePSBT).mockReturnValueOnce({
+        inputsLength: 2,
+        getInput: (index: number) => ({
+          txid: new Uint8Array(32).fill(index === 0 ? 0xaa : 0xbb),
+          index: 0,
+        }),
+      } as any);
+      vi.mocked(verifyPsbtPrevouts).mockClear();
+      await walletManager.signPsbt('multiparty-psbt', { bc1qactive: [1] });
+      expect(verifyPsbtPrevouts).toHaveBeenCalledWith(
+        'multiparty-psbt',
+        expect.not.objectContaining({ inputIndices: expect.anything() }),
+      );
+
+      // 2. Listing PSBT with approved null-outpoint placeholder on unsigned input 0: skips only input 0.
+      vi.mocked(parsePSBT).mockReturnValueOnce({
+        inputsLength: 2,
+        getInput: (index: number) => ({
+          txid: index === 0 ? new Uint8Array(32) : new Uint8Array(32).fill(0xbb),
+          index: 0,
+        }),
+      } as any);
+      vi.mocked(verifyPsbtPrevouts).mockClear();
+      await walletManager.signPsbt('listing-psbt', { bc1qactive: [1] }, undefined, undefined, {
+        placeholderInputIndices: [0],
+      });
+      expect(verifyPsbtPrevouts).toHaveBeenCalledWith(
+        'listing-psbt',
+        expect.objectContaining({ inputIndices: [1] }),
+      );
+
+      // 3. Forged placeholder option on a non-null input 0: refuses to skip and verifies ALL inputs.
+      vi.mocked(parsePSBT).mockReturnValueOnce({
+        inputsLength: 2,
+        getInput: (index: number) => ({
+          txid: new Uint8Array(32).fill(index === 0 ? 0xaa : 0xbb),
+          index: 0,
+        }),
+      } as any);
+      vi.mocked(verifyPsbtPrevouts).mockClear();
+      await walletManager.signPsbt('forged-placeholder-psbt', { bc1qactive: [1] }, undefined, undefined, {
+        placeholderInputIndices: [0],
+      });
+      expect(verifyPsbtPrevouts).toHaveBeenCalledWith(
+        'forged-placeholder-psbt',
+        expect.not.objectContaining({ inputIndices: expect.anything() }),
+      );
+    });
+
     it('returns a verified Trezor PSBT for an explicit all-input Native SegWit request', async () => {
       const wallet = createTestWallet({
         type: 'hardware',

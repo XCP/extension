@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import {
+  ApprovalAttentionScreen,
+  withPolicyAcknowledgement,
+} from "@/components/domain/approval/approval-attention";
+import {
   ApprovalExpired,
   ApprovalFooter,
   ApprovalLayout,
@@ -8,10 +12,10 @@ import {
 } from "@/components/domain/approval/approval-chrome";
 import { providerReviewErrorMessage } from '@/components/domain/approval/provider-review-error';
 import { ErrorAlert } from "@/components/ui/error-alert";
-import { WarningStack } from "@/components/ui/warning-stack";
+import { type WarningItem, WarningStack } from "@/components/ui/warning-stack";
 import { useHeader } from "@/contexts/header-context";
 import { useWallet } from "@/contexts/wallet-context";
-import { getMessageSigningRisks } from "@/core/bitcoin/messageRisk";
+import { formatMessageWithVisibleCharacters, getMessageSigningRisks } from "@/core/bitcoin/messageRisk";
 import { usePopupLifecycle } from "@/hooks/usePopupLifecycle";
 import { useSignMessageRequest } from "@/hooks/useSignMessageRequest";
 import { t } from '@/i18n';
@@ -21,6 +25,7 @@ export default function ApproveMessagePage() {
   const {
     request,
     review,
+    approvalPolicy,
     requestId,
     isLoading,
     error: loadError,
@@ -29,6 +34,12 @@ export default function ApproveMessagePage() {
   } = useSignMessageRequest();
   usePopupLifecycle(requestId, "sign-message");
   const signingRisks = getMessageSigningRisks(request?.message ?? "");
+  const hasHiddenOrControlChars = signingRisks.some(
+    (risk) => risk.key === "deceptive-characters" || risk.key === "control-characters",
+  );
+  const visibleMessage = hasHiddenOrControlChars && request
+    ? formatMessageWithVisibleCharacters(request.message)
+    : null;
   const cancellation = request?.cancelOffersIntent;
   const title = cancellation
     ? cancellation.offerIds.length === 1 ? t('message_cancel_one_offer') : t('message_cancel_offers', [String(cancellation.offerIds.length)])
@@ -36,6 +47,8 @@ export default function ApproveMessagePage() {
 
   const [isSigning, setIsSigning] = useState(false);
   const [signingError, setError] = useState<unknown>(null);
+  const [attentionRequestId, setAttentionRequestId] = useState<string | null>(null);
+  const showAttention = request !== null && attentionRequestId === request.id;
   const error = signingError ? providerReviewErrorMessage(signingError) : '';
 
   // Configure header
@@ -45,17 +58,48 @@ export default function ApproveMessagePage() {
     });
   }, [setHeaderProps]);
 
-  const handleSign = async () => {
+  const firstVisibleRiskIndex = signingRisks.findIndex(
+    (risk) => risk.key === "deceptive-characters" || risk.key === "control-characters",
+  );
+  const attentionItems: WarningItem[] = withPolicyAcknowledgement(
+    signingRisks.map((risk, index) => ({
+      key: risk.key,
+      severity: "warning" as const,
+      title: risk.title,
+      description: risk.description,
+      ...(visibleMessage && index === firstVisibleRiskIndex
+        ? {
+            children: (
+              <pre className="rounded bg-gray-50 p-2 font-mono text-xs leading-4 text-gray-900 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                {visibleMessage}
+              </pre>
+            ),
+          }
+        : {}),
+    })),
+    approvalPolicy?.requiresAcknowledgement,
+  );
+  const requiresAttention = attentionItems.length > 0;
+
+  const handleSign = async (acknowledged: boolean) => {
     if (!request) return;
     setIsSigning(true);
     setError("");
     try {
-      await handleApprove(false);
+      await handleApprove(acknowledged);
       window.close();
     } catch (failure) {
       setError(failure instanceof Error ? failure : {});
       setIsSigning(false);
     }
+  };
+
+  const handleApprovalAction = () => {
+    if (requiresAttention && request) {
+      setAttentionRequestId(request.id);
+      return;
+    }
+    void handleSign(false);
   };
 
   const handleReject = async () => {
@@ -81,12 +125,32 @@ export default function ApproveMessagePage() {
       footer={
         <ApprovalFooter
           onCancel={() => void handleReject()}
-          onSign={() => void handleSign()}
+          onSign={handleApprovalAction}
           busy={isSigning}
           blocked={false}
           isHardware={activeWallet.type === "hardware"}
-          signLabel={cancellation ? t('message_cancel_sign') : t('message_approve_sign_message')}
+          signLabel={
+            requiresAttention
+              ? t('approval_review')
+              : cancellation
+                ? t('message_cancel_sign')
+                : t('message_approve_sign_message')
+          }
         />
+      }
+      attention={
+        showAttention ? (
+          <ApprovalAttentionScreen
+            title={t('common_review_before_signing')}
+            description={t('provider_review_acknowledge_risks')}
+            items={attentionItems}
+            confirmLabel={t('common_confirm_and_sign')}
+            busy={isSigning}
+            isHardware={activeWallet.type === "hardware"}
+            onBack={() => setAttentionRequestId(null)}
+            onConfirm={() => void handleSign(true)}
+          />
+        ) : undefined
       }
     >
       {error && <ErrorAlert message={error} />}
@@ -127,7 +191,7 @@ export default function ApproveMessagePage() {
         <p className="text-lg leading-6 font-semibold text-gray-900 mb-3">{t('message_approve_message_to_sign')}</p>
         <div className="bg-gray-50 rounded-lg p-3">
           <p className="text-sm leading-5 text-gray-900 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {request.message}
+            {visibleMessage ?? request.message}
           </p>
         </div>
       </div>

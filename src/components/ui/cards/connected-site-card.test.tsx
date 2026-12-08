@@ -23,11 +23,12 @@ describe('ConnectedSiteCard', () => {
     expect(screen.getByText('https://app.xcp.io')).toBeInTheDocument();
   });
 
-  it('displays default globe icon', () => {
+  it('displays default globe icon without making external favicon requests', () => {
     const { container } = render(<ConnectedSiteCard {...defaultProps} />);
     
     const globeIcon = container.querySelector('svg');
     expect(globeIcon).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
   it('displays custom icon when provided', () => {

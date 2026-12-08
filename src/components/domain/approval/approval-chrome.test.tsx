@@ -50,10 +50,10 @@ describe('ApprovalSiteBar', () => {
     expect(screen.getByText(origin)).toHaveAttribute('title', origin);
   });
 
-  it('falls back to a globe icon when the favicon fails to load', () => {
+  it('renders the local globe icon without making external favicon requests', () => {
     render(<ApprovalSiteBar origin="https://x.example.com" />);
-    fireEvent.error(screen.getByRole('img'));
     expect(screen.getByTestId('globe')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 });
 

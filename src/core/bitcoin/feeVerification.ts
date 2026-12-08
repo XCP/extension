@@ -74,9 +74,12 @@ export function exceedsSaneFeeRate(
   const relativeThreshold = fastestFeeRate != null
     && Number.isFinite(fastestFeeRate)
     && fastestFeeRate > 0
-    ? Math.max(
-        HIGH_FEE_RATE_WARNING_FLOOR,
-        fastestFeeRate * NETWORK_FEE_RATE_WARNING_MULTIPLIER,
+    ? Math.min(
+        MAX_SANE_FEE_RATE,
+        Math.max(
+          HIGH_FEE_RATE_WARNING_FLOOR,
+          fastestFeeRate * NETWORK_FEE_RATE_WARNING_MULTIPLIER,
+        ),
       )
     : HIGH_FEE_RATE_WARNING;
   return fee / vsize > relativeThreshold;

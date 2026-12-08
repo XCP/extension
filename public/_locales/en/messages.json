@@ -2747,10 +2747,6 @@
     "message": "Connect both",
     "description": "pages/requests/connect/approve.tsx"
   },
-  "connect_approve_favicon": {
-    "message": "$1 favicon",
-    "description": "components/domain/approval/approval-chrome.tsx, components/ui/cards/connected-site-card.tsx, pages/requests/connect/approve.tsx. $1 = hostname"
-  },
   "connect_approve_legacy_address": {
     "message": "Legacy address",
     "description": "pages/requests/connect/approve.tsx"

@@ -199,10 +199,17 @@ export interface SignPsbtOptions {
   /**
    * Unsigned bytes of earlier transactions in the same approved bundle, keyed by txid, that a later
    * item spends before they are broadcast. Only the signing service supplies them, and only for a
-   * bundle whose review proved the spend (acceptance-cpfp, fund-and-authorize). Prevout checks read
-   * such a parent from these bytes (they must still hash to the input's txid) instead of the network.
+   * bundle whose review proved the spend (acceptance-cpfp, fund-and-authorize) or an approved
+   * unbroadcast policy-offer parent (`accept_policy_offer`). Prevout checks read such a parent from
+   * these bytes (they must still hash to the input's txid) instead of the network.
    */
   packageTransactions?: Record<string, string>;
+  /**
+   * Input indices proven to be synthetic null-outpoint placeholders (e.g. input 0 of a
+   * `create_listing` authorization) that do not exist on chain. Every other input — including
+   * external inputs this wallet does not sign — is verified against its real parent transaction.
+   */
+  placeholderInputIndices?: number[];
 }
 
 // ============================================================================

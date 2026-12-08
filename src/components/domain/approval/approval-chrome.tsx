@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { displayAccountName } from '@/components/domain/account-name';
 import { FiClock, FiGlobe } from '@/components/icons';
 import { Button } from '@/components/ui/button';
@@ -128,29 +128,18 @@ export function ApprovalWalletHeader({ walletName, address }: { walletName: stri
   );
 }
 
-/** Requesting-site bar: favicon (with fallback), hostname, and full origin. */
+/** Requesting-site bar: local globe icon (no external favicon requests), hostname, and full origin. */
 export function ApprovalSiteBar({ origin }: { origin: string }) {
-  const [faviconError, setFaviconError] = useState(false);
   let domain = origin;
   try {
     domain = new URL(origin).hostname;
   } catch {
     // keep the raw origin as the display domain
   }
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
   return (
     <div className="bg-white rounded-lg shadow-sm px-4 py-3 flex items-center gap-3">
       <div className="flex-shrink-0 inline-flex items-center justify-center size-8 bg-blue-100 rounded-full">
-        {faviconError ? (
-          <FiGlobe className="size-4 text-blue-600" aria-hidden="true" />
-        ) : (
-          <img
-            src={faviconUrl}
-            alt={t('connect_approve_favicon', [String(domain)])}
-            className="size-4 rounded-sm"
-            onError={() => setFaviconError(true)}
-          />
-        )}
+        <FiGlobe className="size-4 text-blue-600" aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-gray-900 break-all" title={domain}>{domain}</p>

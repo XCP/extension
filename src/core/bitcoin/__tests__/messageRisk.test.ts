@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getMessageSigningRisks } from '../messageRisk';
+import {
+  formatMessageWithVisibleCharacters,
+  getMessageSigningRisks,
+  hasMessageSigningRisks,
+} from '../messageRisk';
 
 const keys = (message: string) => getMessageSigningRisks(message).map((risk) => risk.key);
 
@@ -44,5 +48,28 @@ describe('getMessageSigningRisks', () => {
       'deceptive-characters',
       'control-characters',
     ]);
+  });
+
+  it('flags directional marks (LRM, RLM, ALM)', () => {
+    expect(keys('left\u200eright')).toContain('deceptive-characters');
+    expect(keys('right\u200fleft')).toContain('deceptive-characters');
+    expect(keys('arabic\u061cmark')).toContain('deceptive-characters');
+  });
+});
+
+describe('hasMessageSigningRisks', () => {
+  it('returns false for ordinary text and true for hidden/control/empty messages', () => {
+    expect(hasMessageSigningRisks('Hello world\nline 2\tok')).toBe(false);
+    expect(hasMessageSigningRisks('')).toBe(true);
+    expect(hasMessageSigningRisks('pay \u202ebob\u202c')).toBe(true);
+    expect(hasMessageSigningRisks('bell\u0007')).toBe(true);
+  });
+});
+
+describe('formatMessageWithVisibleCharacters', () => {
+  it('escapes deceptive and control characters as explicit Unicode code points', () => {
+    expect(formatMessageWithVisibleCharacters('pay \u202ebob\u202c')).toBe('pay [U+202E]bob[U+202C]');
+    expect(formatMessageWithVisibleCharacters('bell\u0007\nnext\tline')).toBe('bell[U+0007]\nnext\tline');
+    expect(formatMessageWithVisibleCharacters('plain ASCII & 日本語')).toBe('plain ASCII & 日本語');
   });
 });
