@@ -1,5 +1,5 @@
 import { Description, Field, Input, Label } from "@headlessui/react";
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { FiRefreshCw } from "@/components/icons";
 import { useWallet } from "@/contexts/wallet-context";
 import { fetchAssetDetails } from "@/core/counterparty/api";
@@ -39,34 +39,41 @@ interface AssetNameInputProps {
   autoFocus?: boolean;
   /** Show button to generate random numeric asset name (only for non-subassets) */
   showRandomNumeric?: boolean;
+  ref?: Ref<HTMLInputElement>;
 }
 
 
-export const AssetNameInput = forwardRef<HTMLInputElement, AssetNameInputProps>(
-  (
-    {
-      value,
-      onChange,
-      onValidationChange,
-      placeholder,
-      required = true,
-      disabled = false,
-      showHelpText = false,
-      className = "",
-      name = "asset",
-      label = t('common_asset_name'),
-      helpText,
-      isSubasset = false,
-      parentAsset = "",
-      autoFocus = false,
-      showRandomNumeric = false,
-    },
-    ref
-  ) => {
+export function AssetNameInput({
+  value,
+  onChange,
+  onValidationChange,
+  placeholder,
+  required = true,
+  disabled = false,
+  showHelpText = false,
+  className = "",
+  name = "asset",
+  label = t('common_asset_name'),
+  helpText,
+  isSubasset = false,
+  parentAsset = "",
+  autoFocus = false,
+  showRandomNumeric = false,
+  ref,
+}: AssetNameInputProps) {
     const { activeAddress } = useWallet();
     const [isChecking, setIsChecking] = useState(false);
     const [availabilityError, setAvailabilityError] = useState<string | undefined>();
     const [isValid, setIsValid] = useState(false);
+    const [trackedEmpty, setTrackedEmpty] = useState(!value);
+    if (!value && !trackedEmpty) {
+      setTrackedEmpty(true);
+      setAvailabilityError(undefined);
+      setIsChecking(false);
+      setIsValid(false);
+    } else if (value && trackedEmpty) {
+      setTrackedEmpty(false);
+    }
     const debounceTimeout = useRef<NodeJS.Timeout | undefined>(undefined);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -85,9 +92,6 @@ export const AssetNameInput = forwardRef<HTMLInputElement, AssetNameInputProps>(
       }
 
       if (!value) {
-        setAvailabilityError(undefined);
-        setIsChecking(false);
-        setIsValid(false);
         return;
       }
 
@@ -359,7 +363,4 @@ export const AssetNameInput = forwardRef<HTMLInputElement, AssetNameInputProps>(
         )}
       </Field>
     );
-  }
-);
-
-AssetNameInput.displayName = "AssetNameInput";
+}

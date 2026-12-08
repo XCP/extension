@@ -38,9 +38,10 @@ export const DispenserForm = memo(function DispenserForm({
   // Context hooks
   const { activeAddress, activeWallet, showHelpText, state, feeRate } = useComposer();
 
-  const [selectedAsset, setSelectedAsset] = useState<string>(
-    asset || initialFormData?.asset || ""
+  const [chosenAsset, setChosenAsset] = useState<string>(
+    initialFormData?.asset || ""
   );
+  const selectedAsset = asset || chosenAsset;
   
   // Data fetching hooks
   const { error: assetError, data: assetDetails } = useAssetDetails(selectedAsset);
@@ -48,8 +49,8 @@ export const DispenserForm = memo(function DispenserForm({
   // Form status
   const { pending } = useFormStatus();
   
-  // Error state management
-  const [error, setError] = useState<{ message: string } | null>(null);
+  // Local submit-validation error
+  const [submitError, setSubmitError] = useState<{ message: string } | null>(null);
 
   // Form state
   const [escrowQuantity, setEscrowQuantity] = useState<string>(
@@ -61,53 +62,19 @@ export const DispenserForm = memo(function DispenserForm({
   const [giveQuantity, setGiveQuantity] = useState<string>(
     initialFormData?.give_quantity?.toString() || "1"
   );
-  
-  // Asset state
-  const [availableBalance, setAvailableBalance] = useState<string>("0");
 
   // Trading pair data from hook
   const { data: tradingPairData } = useTradingPair(selectedAsset, 'BTC');
 
   // Computed values
   const isDivisible = assetDetails?.assetInfo?.divisible ?? false;
-
-  // Effects - composer error first
-  useEffect(() => {
-    if (state.error) {
-      setError({ message: state.error });
-    }
-  }, [state.error]);
-
-  // Asset error effect
-  useEffect(() => {
-    if (assetError) {
-      setError({ message: assetError.message || t('dispenser_form_failed_to_load_asset_details') });
-    }
-  }, [assetError]);
-  
-  // Check if trying to create dispenser for BTC
-  useEffect(() => {
-    if (selectedAsset === "BTC") {
-      setError({ message: t('dispenser_form_cannot_create_a_dispenser_for') });
-    } else if (error?.message === "Cannot create a dispenser for BTC") {
-      setError(null);
-    }
-  }, [selectedAsset, error?.message]);
-
-  useEffect(() => {
-    if (asset) {
-      setSelectedAsset(asset);
-    }
-  }, [asset]);
-
   // The escrow comes out of the same balance, so what can be escrowed is what is spendable. Falls
   // back to the confirmed figure, which is what this offered before pending was tracked.
-  useEffect(() => {
-    const offerable = assetDetails?.spendableBalance ?? assetDetails?.availableBalance;
-    if (offerable) {
-      setAvailableBalance(offerable);
-    }
-  }, [assetDetails?.spendableBalance, assetDetails?.availableBalance]);
+  const availableBalance = assetDetails?.spendableBalance ?? assetDetails?.availableBalance ?? "0";
+  const assetErrorMessage = assetError
+    ? (assetError.message || t('dispenser_form_failed_to_load_asset_details'))
+    : null;
+  const hasError = Boolean(submitError || state.error || assetErrorMessage || selectedAsset === "BTC");
 
   // Reset form fields when initialFormData changes to null
   const prevInitialFormDataRef = useRef(initialFormData);
@@ -131,12 +98,12 @@ export const DispenserForm = memo(function DispenserForm({
   const handleFormAction = useCallback((formData: FormData) => {
     // Validate before submission
     if (!selectedAsset) {
-      setError({ message: t('dispenser_form_select_an_asset_to_dispense') });
+      setSubmitError({ message: t('dispenser_form_select_an_asset_to_dispense') });
       return;
     }
 
     if (selectedAsset === "BTC") {
-      setError({ message: t('dispenser_form_cannot_create_a_dispenser_for') });
+      setSubmitError({ message: t('dispenser_form_cannot_create_a_dispenser_for') });
       return;
     }
     
@@ -144,9 +111,10 @@ export const DispenserForm = memo(function DispenserForm({
     const cleanGive = toBigNumber(giveQuantity || "0");
 
     if (!cleanEscrow.isNaN() && !cleanGive.isNaN() && cleanEscrow.isLessThan(cleanGive)) {
-      setError({ message: t('dispenser_form_escrow_quantity_must_be_greater') });
+      setSubmitError({ message: t('dispenser_form_escrow_quantity_must_be_greater') });
       return;
     }
+    setSubmitError(null);
     
     // Create a new FormData object to avoid modifying the original
     const processedFormData = new FormData();
@@ -178,7 +146,7 @@ export const DispenserForm = memo(function DispenserForm({
   return (
     <ComposerForm
       formAction={handleFormAction}
-      submitDisabled={!isFormValid || !!error}
+      submitDisabled={!isFormValid || hasError}
       header={
         selectedAsset && activeAddress && assetDetails ? (
           <BalanceHeader
@@ -216,7 +184,10 @@ export const DispenserForm = memo(function DispenserForm({
           {!asset && (
             <AssetSelectInput
               selectedAsset={selectedAsset}
-              onChange={setSelectedAsset}
+              onChange={(next) => {
+                setChosenAsset(next);
+                setSubmitError(null);
+              }}
               label={t('common_asset')}
               description={t('dispenser_form_select_the_asset_to_dispense')}
               showHelpText={showHelpText}
@@ -227,7 +198,10 @@ export const DispenserForm = memo(function DispenserForm({
             asset={selectedAsset}
             availableBalance={availableBalance}
             value={escrowQuantity}
-            onChange={setEscrowQuantity}
+            onChange={(next) => {
+              setEscrowQuantity(next);
+              setSubmitError(null);
+            }}
             feeRate={feeRate}
             setError={() => {}} // No-op since Composer handles errors
             showHelpText={showHelpText}
@@ -265,6 +239,7 @@ export const DispenserForm = memo(function DispenserForm({
             onChange={(e) => {
               const val = e.target.value;
               setGiveQuantity(val);
+              setSubmitError(null);
             }}
             required
             placeholder={isDivisible ? "0.00000000" : "0"}

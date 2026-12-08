@@ -22,7 +22,7 @@ function CreateMnemonicPage() {
   const [isRecoveryPhraseVisible, setIsRecoveryPhraseVisible] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [passwordReady, setPasswordReady] = useState(false);
-  const [errorDismissed, setErrorDismissed] = useState(false);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
 
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,10 +66,6 @@ function CreateMnemonicPage() {
   const canSubmit = isRecoveryPhraseVisible && isConfirmed && passwordReady && !isPending;
 
   useEffect(() => {
-    if (state.error) setErrorDismissed(false);
-  }, [state.error]);
-
-  useEffect(() => {
     setHeaderProps({
       title: t('common_create_wallet'),
       onBack: () => void navigate(PATHS.BACK),
@@ -111,8 +107,8 @@ function CreateMnemonicPage() {
       aria-labelledby="create-wallet-title"
     >
       <div className="w-full max-w-md mx-auto bg-white rounded-lg shadow-md p-6">
-        {state.error && !errorDismissed && (
-          <ErrorAlert message={state.error} onClose={() => setErrorDismissed(true)} />
+        {state.error && dismissedError !== state.error && (
+          <ErrorAlert message={state.error} onClose={() => setDismissedError(state.error)} />
         )}
         <h2 id="create-wallet-title" className="text-2xl font-bold mb-2">
           {t('setup_create_mnemonic_your_recovery_phrase')}

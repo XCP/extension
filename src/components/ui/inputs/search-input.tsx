@@ -1,5 +1,5 @@
 import { Description, Field, Input, Label } from "@headlessui/react";
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { FaSearch, FiX } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { normalizeAssetQuery } from "@/core/format";
@@ -21,34 +21,33 @@ interface SearchInputProps {
   debounceMs?: number;
   required?: boolean;
   className?: string;
+  ref?: Ref<HTMLInputElement>;
 }
 
-export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>((
-  {
-    value,
-    onChange,
-    onSearch,
-    placeholder = t('inputs_search_input_search'),
-    label,
-    name = "search",
-    disabled = false,
-    isLoading = false,
-    showClearButton = true,
-    showHelpText = false,
-    description = t('inputs_search_input_start_typing_to_search'),
-    debounceMs = 300,
-    required = false,
-    className = "",
-  },
-  ref
-) => {
+export function SearchInput({
+  value,
+  onChange,
+  onSearch,
+  placeholder = t('inputs_search_input_search'),
+  label,
+  name = "search",
+  disabled = false,
+  isLoading = false,
+  showClearButton = true,
+  showHelpText = false,
+  description = t('inputs_search_input_start_typing_to_search'),
+  debounceMs = 300,
+  required = false,
+  className = "",
+  ref,
+}: SearchInputProps) {
   const [localValue, setLocalValue] = useState(value);
-  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
-
-  // Sync local value with prop value
-  useEffect(() => {
+  const [prevValue, setPrevValue] = useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
     setLocalValue(value);
-  }, [value]);
+  }
+  const debounceTimer = useRef<NodeJS.Timeout | null>(null);
 
   // Debounced search effect
   useEffect(() => {
@@ -137,6 +136,4 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>((
       )}
     </Field>
   );
-});
-
-SearchInput.displayName = "SearchInput";
+}
