@@ -406,13 +406,26 @@ export function ComposerProvider<T>({
         }
 
         if (expected) {
-          // Any difference is fatal, with no severity gradation: there is no benign reason for a
-          // composer to alter a message. counterparty-core treats its own output the same way
-          // (`check_transaction_sanity` raises on `tx_data != data`).
           if (bytesToHex(expected.bytes).toLowerCase() !== counterpartyData.toLowerCase()) {
-            throw new Error(
-              t('composer_context_transaction_verification_failed_the_composed')
-            );
+            // Taproot envelopes commit to exact bytes via the derived commit address, so any
+            // byte mismatch there stays fatal. For ordinary payloads, treat byte equality as a
+            // positive fast-path proof (matching `repackVerify.ts` on provider approvals): fall
+            // back to full semantic field verification before refusing, so benign Core wire or
+            // CBOR canonicalization drift warns instead of bricking honest transactions while
+            // any semantic discrepancy or unverified message type still fails closed.
+            const semantic = !taprootCommitAddress
+              ? verifyTransaction(counterpartyData, composeType, requestedData)
+              : null;
+            if (!semantic || !semantic.valid || semantic.fieldVerification !== 'full') {
+              throw new Error(
+                t('composer_context_transaction_verification_failed_the_composed')
+              );
+            }
+            void analytics.track('compose_verification_repack_drift');
+            verificationWarnings = [
+              t('composer_context_encoding_drift_warning'),
+              ...semantic.warnings,
+            ];
           }
         } else {
           // Field comparison covers only fields it was taught about, so it grades severity:

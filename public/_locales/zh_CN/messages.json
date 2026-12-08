@@ -682,6 +682,10 @@
   "coins_update_failed": {
     "message": "无法更新此币。请重试。"
   },
+  "composer_context_encoding_drift_warning": {
+    "message": "服务器使用了与预期不同的编码格式，但所有解码字段、输出和手续费均与您的请求一致。请在签名前仔细核对。",
+    "description": "contexts/composer-context.tsx"
+  },
   "file_validation_invalid_file": {
     "message": "无法读取此文件。"
   },
@@ -6961,7 +6965,7 @@
   "screens_success_screen_broadcast_incomplete": {
     "message": "广播未完成"
   },
-"utxo_spent_indexing": {
+  "utxo_spent_indexing": {
     "message": "已花费 — 正在更新余额",
     "description": "An asset output is spent but the asset balance index still shows the previous location."
   },

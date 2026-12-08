@@ -11,6 +11,7 @@ import { arc4, hexToBytes } from '@/core/counterparty/unpack/binary';
 import { asBaseUnits, asDisplayUnits } from '@/core/numeric';
 import { t } from '@/i18n';
 import { mockBrowserLocale, renderHook } from '@/i18n/__tests__/helpers/locale';
+import { analytics } from '@/platform/fathom';
 import { ComposerProvider } from '../composer-context';
 import { useComposer } from '../composer-context-object';
 
@@ -893,5 +894,17 @@ describe('an attach from the form, composed onto the output after the change', (
     const result = await compose(composeApi('XCP|150000000|'));
     expect(result.current.state.error).toBeNull();
     expect((result.current.state.apiResponse?.result.params as Record<string, unknown> | undefined)?.destination_vout).toBeNull();
+  });
+
+  it('warns instead of blocking when wire encoding differs but full semantic verification passes', async () => {
+    // Same semantic attach (asset=XCP, quantity=150000000, destination_vout=2), encoded with a
+    // non-canonical leading zero on the vout (`02` instead of `2`): bytes differ from
+    // `packComposeMessage`, yet every unpacked field, output, and fee matches the request.
+    const trackSpy = vi.spyOn(analytics, 'track').mockResolvedValue(undefined);
+    const result = await compose(composeApi('XCP|150000000|02', { destination_vout: '2' }));
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.step).toBe('review');
+    expect(result.current.state.verificationWarnings).toContain(t('composer_context_encoding_drift_warning'));
+    expect(trackSpy).toHaveBeenCalledWith('compose_verification_repack_drift');
   });
 });

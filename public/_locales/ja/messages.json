@@ -682,6 +682,10 @@
   "coins_update_failed": {
     "message": "このコインを更新できませんでした。もう一度お試しください。"
   },
+  "composer_context_encoding_drift_warning": {
+    "message": "サーバーは想定と異なるエンコード形式を使用しましたが、デコードされた全フィールド・出力・手数料はリクエストと一致しています。署名前に慎重にご確認ください。",
+    "description": "contexts/composer-context.tsx"
+  },
   "file_validation_invalid_file": {
     "message": "ファイルを読み込めませんでした。"
   },
@@ -6961,7 +6965,7 @@
   "screens_success_screen_broadcast_incomplete": {
     "message": "送信が完了していません"
   },
-"utxo_spent_indexing": {
+  "utxo_spent_indexing": {
     "message": "使用済み — 残高更新中",
     "description": "An asset output is spent but the asset balance index still shows the previous location."
   },
