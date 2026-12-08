@@ -257,7 +257,6 @@ const ALL_WARNING_PATTERNS: RegExp[] = [
     'approval_approval_warnings_attached_assets_move_to_your',
     'approval_approval_warnings_attached_assets_are_detached_to',
     'approval_approval_warnings_spends_utxos_holding_counterparty_assets',
-    'tx_verification_status_verification_failed_signing_blocked',
     'approval_money_movement_view_some_amounts_couldn_t_be',
   ].map(key => literalPattern(message(key))),
 ];

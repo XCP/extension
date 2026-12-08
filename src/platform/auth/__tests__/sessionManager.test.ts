@@ -7,6 +7,7 @@ import {
   getLastActiveTime,
   getUnlockedSecret,
   initializeSession,
+  isSessionExpired,
   MAX_SESSION_DURATION_MS,
   setLastActiveTime,
   storeUnlockedSecret,
@@ -347,6 +348,30 @@ describe('sessionManager', () => {
       
       // Should return null due to expired session
       expect(await getUnlockedSecret(walletId)).toBeNull();
+    });
+
+    it('treats the exact deadline millisecond as expired and one millisecond earlier as valid', async () => {
+      const now = 1_700_000_000_000;
+      const timeout = 5 * 60 * 1000;
+      vi.spyOn(Date, 'now').mockReturnValue(now);
+
+      global.chrome.storage.session.get = vi.fn().mockResolvedValue({
+        sessionMetadata: {
+          unlockedAt: now - timeout,
+          timeout,
+          lastActiveTime: now - timeout,
+        },
+      });
+      expect(await isSessionExpired()).toBe(true);
+
+      global.chrome.storage.session.get = vi.fn().mockResolvedValue({
+        sessionMetadata: {
+          unlockedAt: now - timeout + 1,
+          timeout,
+          lastActiveTime: now - timeout + 1,
+        },
+      });
+      expect(await isSessionExpired()).toBe(false);
     });
 
     it('should not expire session within timeout period', async () => {

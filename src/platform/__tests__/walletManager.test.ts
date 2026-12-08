@@ -37,13 +37,14 @@ vi.mock('@/core/bitcoin/transactionBroadcaster');
 vi.mock('@/core/bitcoin/psbt', async original => ({
   ...(await original<typeof import('@/core/bitcoin/psbt')>()),
   signPSBT: vi.fn().mockReturnValue('signed-psbt'),
+  signVerifiedPSBT: vi.fn().mockReturnValue('signed-psbt'),
   parsePSBT: vi.fn(() => ({ inputsLength: 2, getInput: (index: number) => ({ txid: new Uint8Array(32), index }) })),
   extractPsbtDetails: vi.fn(),
   completePsbtWithInputValues: vi.fn((psbt: string) => psbt),
   resolvePsbtSighashType: (explicit?: number, embedded?: number) => explicit ?? embedded ?? 0x01,
 }));
 vi.mock('@/core/bitcoin/psbtPrevouts', () => ({
-  verifyPsbtPrevouts: vi.fn(async (psbt: string) => ({ hex: psbt, prevouts: [] })),
+  verifyPsbtPrevouts: vi.fn(async (psbt: string) => ({ hex: psbt as VerifiedPsbtHex, prevouts: [] })),
 }));
 vi.mock('@/core/counterwallet/mnemonic');
 vi.mock('@/core/wallet/rarePepeWallet', async (importOriginal) => ({
@@ -67,7 +68,7 @@ import {
 import { isCounterwalletFormat } from '@/core/bitcoin/addressFormat';
 import { signMessage } from '@/core/bitcoin/messageSigner';
 import { getAddressFromPrivateKey } from '@/core/bitcoin/privateKey';
-import { extractPsbtDetails, signPSBT } from '@/core/bitcoin/psbt';
+import { extractPsbtDetails, signVerifiedPSBT, type VerifiedPsbtHex } from '@/core/bitcoin/psbt';
 import { verifyPsbtPrevouts } from '@/core/bitcoin/psbtPrevouts';
 import { base64ToBuffer } from '@/core/encryption/buffer';
 import { decryptJsonWithKey, decryptWithKey, deriveKey, deriveKeyForKdf, encryptJsonWithKey, isLegacyKdf } from '@/core/encryption/encryption';
@@ -813,7 +814,7 @@ describe('WalletManager', () => {
 
       expect(result).toBe('signed-psbt');
       expect(privateKeySpy).toHaveBeenCalledWith(wallet.id, "m/84'/0'/0'/0/1");
-      expect(signPSBT).toHaveBeenCalledWith(
+      expect(signVerifiedPSBT).toHaveBeenCalledWith(
         'test-psbt',
         '11'.repeat(32),
         [],
@@ -911,7 +912,7 @@ describe('WalletManager', () => {
       vi.mocked(extractPsbtDetails).mockReturnValue({
         inputs: [{ index: 0, txid: '11'.repeat(32), vout: 0, sighashType: 0x01 }],
       } as ReturnType<typeof extractPsbtDetails>);
-      vi.mocked(verifyPsbtPrevouts).mockResolvedValueOnce({ hex: 'provider_psbt', prevouts: [verifiedInput(0)] });
+      vi.mocked(verifyPsbtPrevouts).mockResolvedValueOnce({ hex: 'provider_psbt' as VerifiedPsbtHex, prevouts: [verifiedInput(0)] });
       const signHardwarePsbt = vi.fn().mockResolvedValue({
         signedTxHex: 'signed_raw',
         signedPsbtHex: 'signed_hardware_psbt',
@@ -936,7 +937,7 @@ describe('WalletManager', () => {
     });
 
     it('accepts a pre-signed buyer input while signing exact-offer acceptance', async () => {
-      vi.mocked(verifyPsbtPrevouts).mockResolvedValueOnce({ hex: 'provider_psbt',
+      vi.mocked(verifyPsbtPrevouts).mockResolvedValueOnce({ hex: 'provider_psbt' as VerifiedPsbtHex,
         prevouts: [verifiedInput(0, 'bc1qbuyer'), verifiedInput(1)] });
       const wallet = createTestWallet({
         type: 'hardware',

@@ -7,7 +7,7 @@ import { type ConsolidationResult, consolidateBareMultisigBatch } from '@/core/b
 import type { ConsolidationData } from '@/core/bitcoin/consolidationApi';
 import { shownEnvelopeLeaf } from '@/core/bitcoin/envelopeLeafGuard';
 import { signMessage } from '@/core/bitcoin/messageSigner';
-import { signPSBT as btcSignPSBT, completePsbtWithInputValues, extractPsbtDetails, finalizePSBT, parsePSBT, resolvePsbtSighashType, validateSignInputs } from '@/core/bitcoin/psbt';
+import { completePsbtWithInputValues, extractPsbtDetails, finalizePSBT, parsePSBT, resolvePsbtSighashType, signVerifiedPSBT, type VerifiedPsbtHex, validateSignInputs } from '@/core/bitcoin/psbt';
 import { verifyPsbtPrevouts } from '@/core/bitcoin/psbtPrevouts';
 import { signTaprootReveal, type TaprootRevealToSign } from '@/core/bitcoin/taprootRevealSigner';
 import { assertTransactionMatchesReviewed, parseTransactionForIntegrity } from '@/core/bitcoin/transactionIntegrity';
@@ -669,16 +669,16 @@ export class WalletSigner {
     // Prevout verification awaits the network. A lock or identity change during it must stop
     // this request here, as it does on the hardware path, before any key is selected.
     assertStillAuthorized();
-    psbtHex = verified.hex;
+    const verifiedPsbtHex: VerifiedPsbtHex = verified.hex;
     // The one tapleaf whose message the approval shows, read from these bytes exactly as the
     // approval read it. The signer refuses every other script path naming its key.
-    const shownLeaf = shownEnvelopeLeaf(extractPsbtDetails(psbtHex));
+    const shownLeaf = shownEnvelopeLeaf(extractPsbtDetails(verifiedPsbtHex));
     const signingOptions = shownLeaf ? { shownEnvelopeLeaf: shownLeaf } : {};
 
     // If signInputs is provided, sign only the specified inputs
     // Otherwise, sign all inputs we can (using the active address)
     if (signInputs && Object.keys(signInputs).length > 0) {
-      let signedPsbtHex = psbtHex;
+      let signedPsbtHex: VerifiedPsbtHex = verifiedPsbtHex;
 
       const paired = wallet.type === 'mnemonic' && getPairedAddressFormats(wallet.addressFormat)
         ? await this.state.getPairedAddresses()
@@ -708,7 +708,7 @@ export class WalletSigner {
               compressed: true,
             };
         assertStillAuthorized();
-        signedPsbtHex = btcSignPSBT(
+        signedPsbtHex = signVerifiedPSBT(
           signedPsbtHex,
           key.hex,
           inputIndices,
@@ -731,8 +731,8 @@ export class WalletSigner {
 
       const privateKeyResult = await this.state.getPrivateKey(wallet.id, activeAddress.path);
       assertStillAuthorized();
-      return btcSignPSBT(
-        psbtHex,
+      return signVerifiedPSBT(
+        verifiedPsbtHex,
         privateKeyResult.hex,
         [], // Empty array means try all inputs
         wallet.addressFormat,

@@ -18,6 +18,13 @@ import { toSafeInteger } from '@/core/numeric';
 export const MAX_PSBT_BYTES = 2_000_000;
 export const MAX_PSBT_INPUTS = 1_000;
 export const MAX_PSBT_OUTPUTS = 1_000;
+
+/**
+ * Branded PSBT hex whose prevouts have been independently verified against their real parent
+ * transactions by `verifyPsbtPrevouts`. Production signing entrypoints require this brand so
+ * unverified site/API PSBT bytes cannot reach `signVerifiedPSBT` at compile time.
+ */
+export type VerifiedPsbtHex = string & { readonly __brand: 'VerifiedPsbtHex' };
 const MAX_PSBT_BASE64_LENGTH = Math.ceil(MAX_PSBT_BYTES / 3) * 4 + 4;
 const MAX_TAPLEAVES_PER_INPUT = 128;
 const MAX_PSBT_SCRIPT_BYTES = 10_000;
@@ -862,6 +869,32 @@ export function signPSBT(
     // See the memory-clearing note in sessionManager.ts for JS memory limitation context
     privateKeyBytes.fill(0);
   }
+}
+
+/**
+ * Type-safe signing boundary for production callers: accepts only a `VerifiedPsbtHex` produced by
+ * `verifyPsbtPrevouts`, making it a compile-time error to sign unverified PSBT bytes.
+ * Partial signatures preserve the verified prevouts, so the returned hex retains the brand for
+ * multi-address signing loops.
+ */
+export function signVerifiedPSBT(
+  psbt: VerifiedPsbtHex,
+  privateKeyHex: string,
+  inputIndices: number[],
+  addressFormat: AddressFormat,
+  sighashTypes?: number[],
+  compressed = true,
+  options: PsbtSigningOptions = {},
+): VerifiedPsbtHex {
+  return signPSBT(
+    psbt,
+    privateKeyHex,
+    inputIndices,
+    addressFormat,
+    sighashTypes,
+    compressed,
+    options,
+  ) as VerifiedPsbtHex;
 }
 
 /**

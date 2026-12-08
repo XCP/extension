@@ -1,7 +1,7 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { RawTx } from '@scure/btc-signer';
 import { decodeAddressFromScript } from '@/core/bitcoin/address';
-import { normalizePsbtToHex, parsePSBT } from '@/core/bitcoin/psbt';
+import { normalizePsbtToHex, parsePSBT, type VerifiedPsbtHex } from '@/core/bitcoin/psbt';
 import { decodeRawTransaction, parseConsensusTransaction } from '@/core/bitcoin/rawTransaction';
 import {
   noTrustedPrevout,
@@ -21,7 +21,7 @@ export interface VerifiedPsbtPrevout {
 }
 
 export interface VerifiedPsbt {
-  hex: string;
+  hex: VerifiedPsbtHex;
   prevouts: VerifiedPsbtPrevout[];
 }
 
@@ -151,5 +151,5 @@ export async function verifyPsbtPrevouts(
     }),
   );
 
-  return { hex: normalizePsbtToHex(psbt), prevouts };
+  return { hex: normalizePsbtToHex(psbt) as VerifiedPsbtHex, prevouts };
 }
