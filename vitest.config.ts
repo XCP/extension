@@ -26,9 +26,9 @@ export default defineConfig({
 
     // Memory management for large test suites
     pool: 'forks', // Process isolation prevents memory buildup between tests
-    // GitHub ubuntu-latest runners have 4 vCPUs / 16 GB RAM; 2 workers keeps memory well under
-    // the 4 GB heap ceiling while cutting unit-test wall clock and runner minutes in half.
-    maxWorkers: process.env.CI ? 2 : 4,
+    // GitHub ubuntu-latest runners have 4 vCPUs / 16 GB RAM; 3 workers keeps memory well under
+    // the 4 GB heap ceiling while cutting unit-test wall clock and runner minutes.
+    maxWorkers: process.env.CI ? 3 : 4,
     fileParallelism: true,
     // Isolate test files to prevent shared state memory buildup
     isolate: true,

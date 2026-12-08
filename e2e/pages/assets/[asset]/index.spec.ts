@@ -10,9 +10,9 @@
  * - Success state: "Asset Details" heading with Supply, Divisible, Locked, Issuer fields
  */
 
-import { expect, walletTest } from '@e2e/fixtures';
+import { expect, sharedWalletTest } from '@e2e/fixtures';
 
-walletTest.describe('View Asset Page (/assets/:asset)', () => {
+sharedWalletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Helper to navigate to asset page and wait for content to load
   async function navigateToAsset(page: any, asset: string) {
     await page.goto(page.url().replace(/\/index.*/, `/assets/${asset}`));
@@ -23,7 +23,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(assetDetails).toBeVisible({ timeout: 15000 });
   }
 
-  walletTest('page loads and shows content for XCP asset', async ({ page }) => {
+  sharedWalletTest('page loads and shows content for XCP asset', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Should show "Asset Details" section on success
@@ -31,7 +31,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(assetDetailsHeading).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('displays Supply field in Asset Details', async ({ page }) => {
+  sharedWalletTest('displays Supply field in Asset Details', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Wait for Asset Details section
@@ -42,7 +42,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(supplyLabel).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('displays Divisible field in Asset Details', async ({ page }) => {
+  sharedWalletTest('displays Divisible field in Asset Details', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Wait for Asset Details section
@@ -53,7 +53,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(divisibleLabel).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('displays Locked field in Asset Details', async ({ page }) => {
+  sharedWalletTest('displays Locked field in Asset Details', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Wait for Asset Details section
@@ -64,7 +64,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(lockedLabel).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('displays Issuer field in Asset Details', async ({ page }) => {
+  sharedWalletTest('displays Issuer field in Asset Details', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Wait for Asset Details section
@@ -75,7 +75,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(issuerLabel).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('handles invalid asset with error state', async ({ page }) => {
+  sharedWalletTest('handles invalid asset with error state', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/assets/INVALID_ASSET_12345'));
     await page.waitForLoadState('networkidle');
 
@@ -84,7 +84,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(errorMessage).toBeVisible({ timeout: 10000 });
   });
 
-  walletTest('shows Dividend History section', async ({ page }) => {
+  sharedWalletTest('shows Dividend History section', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     // Wait for page to load
@@ -99,7 +99,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Asset Details Fields Tests
   // ============================================================================
 
-  walletTest('displays Your Balance field in Asset Details', async ({ page }) => {
+  sharedWalletTest('displays Your Balance field in Asset Details', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -109,7 +109,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(balanceLabel).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('Supply shows numeric value', async ({ page }) => {
+  sharedWalletTest('Supply shows numeric value', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -124,7 +124,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     expect(value).toBeTruthy();
   });
 
-  walletTest('Divisible shows Yes or No', async ({ page }) => {
+  sharedWalletTest('Divisible shows Yes or No', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -135,7 +135,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     expect(['Yes', 'No', '—'].some(v => value?.includes(v))).toBe(true);
   });
 
-  walletTest('Locked shows Yes or No', async ({ page }) => {
+  sharedWalletTest('Locked shows Yes or No', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -146,7 +146,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     expect(['Yes', 'No'].some(v => value?.includes(v))).toBe(true);
   });
 
-  walletTest('Issuer shows valid Bitcoin address or Unknown', async ({ page }) => {
+  sharedWalletTest('Issuer shows valid Bitcoin address or Unknown', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -174,7 +174,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Actions Tests
   // ============================================================================
 
-  walletTest('does not offer ownership actions for protocol asset XCP', async ({ page }) => {
+  sharedWalletTest('does not offer ownership actions for protocol asset XCP', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -190,7 +190,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Dividend History Tests
   // ============================================================================
 
-  walletTest('Dividend History is collapsible', async ({ page }) => {
+  sharedWalletTest('Dividend History is collapsible', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -204,7 +204,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     expect(['true', 'false']).toContain(ariaExpanded);
   });
 
-  walletTest('clicking Dividend History expands the section', async ({ page }) => {
+  sharedWalletTest('clicking Dividend History expands the section', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -221,7 +221,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(dividendContent).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('Dividend History shows loading or content after expansion', async ({ page }) => {
+  sharedWalletTest('Dividend History shows loading or content after expansion', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -239,7 +239,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Navigation Tests
   // ============================================================================
 
-  walletTest('back button navigates to index with Assets tab', async ({ page }) => {
+  sharedWalletTest('back button navigates to index with Assets tab', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -252,7 +252,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(page).toHaveURL(/index.*tab=Assets/, { timeout: 5000 });
   });
 
-  walletTest('header shows "Asset" title', async ({ page }) => {
+  sharedWalletTest('header shows "Asset" title', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -266,7 +266,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
   // Page Structure Tests
   // ============================================================================
 
-  walletTest('page renders inside the main landmark', async ({ page }) => {
+  sharedWalletTest('page renders inside the main landmark', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
@@ -276,7 +276,7 @@ walletTest.describe('View Asset Page (/assets/:asset)', () => {
     await expect(mainContent).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('Asset Details section is in a card', async ({ page }) => {
+  sharedWalletTest('Asset Details section is in a card', async ({ page }) => {
     await navigateToAsset(page, 'XCP');
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });

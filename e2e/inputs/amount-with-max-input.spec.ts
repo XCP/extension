@@ -12,7 +12,7 @@
  */
 
 import englishMessages from '../../public/_locales/en/messages.json' with { type: 'json' };
-import { expect, navigateTo, walletTest } from '../fixtures';
+import { expect, navigateTo, sharedWalletTest } from '../fixtures';
 import { compose, index } from '../selectors';
 import { TEST_ADDRESSES, TEST_AMOUNTS } from '../test-data';
 
@@ -20,8 +20,8 @@ import { TEST_ADDRESSES, TEST_AMOUNTS } from '../test-data';
 const getAmountInput = (page: any) => compose.send.quantityInput(page);
 const getSendForm = (page: any) => page.locator('form').filter({ has: getAmountInput(page) });
 
-walletTest.describe('AmountWithMaxInput Component', () => {
-  walletTest.beforeEach(async ({ page }) => {
+sharedWalletTest.describe('AmountWithMaxInput Component', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     // Ensure we're on the wallet/index page first
     if (!page.url().includes('/index')) {
       await navigateTo(page, 'wallet');
@@ -44,31 +44,31 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     await input.blur();
   }
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders with Amount label', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders with Amount label', async ({ page }) => {
       const label = page.locator('label:has-text("Amount")');
       await expect(label).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('renders with required indicator', async ({ page }) => {
+    sharedWalletTest('renders with required indicator', async ({ page }) => {
       // Required fields show asterisk (*) in the label
       const label = page.locator('label').filter({ hasText: 'Amount' });
       const labelText = await label.textContent();
       expect(labelText).toContain('*');
     });
 
-    walletTest('renders input field', async ({ page }) => {
+    sharedWalletTest('renders input field', async ({ page }) => {
       const input = getAmountInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
       await expect(input).toBeEnabled({ timeout: 5000 });
     });
 
-    walletTest('renders Max button', async ({ page }) => {
+    sharedWalletTest('renders Max button', async ({ page }) => {
       const maxButton = page.locator('button:has-text("Max")');
       await expect(maxButton).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has placeholder showing format', async ({ page }) => {
+    sharedWalletTest('has placeholder showing format', async ({ page }) => {
       const input = getAmountInput(page);
       await expect(input).toBeVisible({ timeout: 5000 });
       const placeholder = await input.getAttribute('placeholder');
@@ -76,8 +76,8 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     });
   });
 
-  walletTest.describe('Valid Amount Input', () => {
-    walletTest('accepts valid decimal amount', async ({ page }) => {
+  sharedWalletTest.describe('Valid Amount Input', () => {
+    sharedWalletTest('accepts valid decimal amount', async ({ page }) => {
       const input = getAmountInput(page);
       await input.fill(TEST_AMOUNTS.small);
       await input.blur();
@@ -87,7 +87,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('accepts integer amount', async ({ page }) => {
+    sharedWalletTest('accepts integer amount', async ({ page }) => {
       const input = getAmountInput(page);
       await input.fill('1');
       await input.blur();
@@ -95,7 +95,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue('1');
     });
 
-    walletTest('accepts small decimal amounts', async ({ page }) => {
+    sharedWalletTest('accepts small decimal amounts', async ({ page }) => {
       const input = getAmountInput(page);
       await input.fill('0.00001');
       await input.blur();
@@ -103,7 +103,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue('0.00001');
     });
 
-    walletTest('accepts 8 decimal places (satoshi precision)', async ({ page }) => {
+    sharedWalletTest('accepts 8 decimal places (satoshi precision)', async ({ page }) => {
       const input = getAmountInput(page);
       await input.fill('0.00000001');
       await input.blur();
@@ -112,8 +112,8 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     });
   });
 
-  walletTest.describe('Invalid Amount Input', () => {
-    walletTest('handles zero amount', async ({ page }) => {
+  sharedWalletTest.describe('Invalid Amount Input', () => {
+    sharedWalletTest('handles zero amount', async ({ page }) => {
       const input = getAmountInput(page);
       await input.fill(TEST_AMOUNTS.zero);
       await input.blur();
@@ -122,7 +122,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue(TEST_AMOUNTS.zero);
     });
 
-    walletTest('preserves invalid negative and non-numeric drafts without composing', async ({ page }) => {
+    sharedWalletTest('preserves invalid negative and non-numeric drafts without composing', async ({ page }) => {
       const input = getAmountInput(page);
       for (const draft of [TEST_AMOUNTS.negative, TEST_AMOUNTS.invalid, '0,5']) {
         await input.fill('');
@@ -135,21 +135,21 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     });
   });
 
-  walletTest.describe('Max Button', () => {
-    walletTest('Max button is visible and clickable', async ({ page }) => {
+  sharedWalletTest.describe('Max Button', () => {
+    sharedWalletTest('Max button is visible and clickable', async ({ page }) => {
       const maxButton = page.locator('button:has-text("Max")');
       await expect(maxButton).toBeVisible();
       await expect(maxButton).toBeEnabled();
     });
 
-    walletTest('Max button has accessible label', async ({ page }) => {
+    sharedWalletTest('Max button has accessible label', async ({ page }) => {
       const maxButton = page.locator('button:has-text("Max")');
       const ariaLabel = await maxButton.getAttribute('aria-label');
       expect(ariaLabel).toBeTruthy();
       expect(ariaLabel?.toLowerCase()).toContain('max');
     });
 
-    walletTest('clicking Max shows a form error alongside a global API alert', async ({ page }) => {
+    sharedWalletTest('clicking Max shows a form error alongside a global API alert', async ({ page }) => {
       // The candidate-output safety check is rate limited, so Max must fail closed.
       await page.route('https://mempool.space/api/v1/fees/precise', route => route.fulfill({
         json: { fastestFee: 1, halfHourFee: 1, hourFee: 1 },
@@ -187,7 +187,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('Max button shows loading state during calculation', async ({ page }) => {
+    sharedWalletTest('Max button shows loading state during calculation', async ({ page }) => {
       await fillDestination(page);
 
       const maxButton = page.locator('button:has-text("Max")');
@@ -202,8 +202,8 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     });
   });
 
-  walletTest.describe('Error States', () => {
-    walletTest('shows error for insufficient balance', async ({ page }) => {
+  sharedWalletTest.describe('Error States', () => {
+    sharedWalletTest('shows error for insufficient balance', async ({ page }) => {
       // Exercise the compose error UI without depending on live UTXO or compose services.
       await page.route('https://mempool.space/api/address/*/utxo', route => route.fulfill({ json: [] }));
       await page.route('https://blockstream.info/api/address/*/utxo', route => route.fulfill({ json: [] }));
@@ -233,8 +233,8 @@ walletTest.describe('AmountWithMaxInput Component', () => {
 
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('allows clearing input', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('allows clearing input', async ({ page }) => {
       const input = getAmountInput(page);
 
       await input.fill('0.5');
@@ -244,7 +244,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue('');
     });
 
-    walletTest('allows editing input', async ({ page }) => {
+    sharedWalletTest('allows editing input', async ({ page }) => {
       const input = getAmountInput(page);
 
       await input.fill('0.1');
@@ -254,7 +254,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).toHaveValue('0.2');
     });
 
-    walletTest('preserves input after blur', async ({ page }) => {
+    sharedWalletTest('preserves input after blur', async ({ page }) => {
       const input = getAmountInput(page);
 
       await input.fill('0.12345678');
@@ -268,8 +268,8 @@ walletTest.describe('AmountWithMaxInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('valid amount does not prevent form submission', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('valid amount does not prevent form submission', async ({ page }) => {
       await fillDestination(page);
 
       const input = getAmountInput(page);
@@ -279,7 +279,7 @@ walletTest.describe('AmountWithMaxInput Component', () => {
       await expect(input).not.toHaveClass(/border-red-500/);
     });
 
-    walletTest('amount is included in form submission', async ({ page }) => {
+    sharedWalletTest('amount is included in form submission', async ({ page }) => {
       await fillDestination(page);
 
       const input = getAmountInput(page);

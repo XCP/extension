@@ -102,7 +102,7 @@ jobs:
     name: Unit Tests (Suite)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [check-pinned-dependencies, lint-and-type-check]
+    needs: [check-pinned-dependencies]
     if: needs.check-pinned-dependencies.outputs.code == 'true'
 
     steps:
@@ -142,14 +142,14 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.65.2-noble
     timeout-minutes: 60  # Hard backstop so a stalled setup can't burn the 6h job cap
-    needs: [check-pinned-dependencies, lint-and-type-check]
+    needs: [check-pinned-dependencies]
     # Drafts are still being written; the suite runs once they are marked ready.
     if: github.event.pull_request.draft != true && needs.check-pinned-dependencies.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # Four shards with two Playwright workers each (8 parallel browsers) balance wall clock
-        # and container overhead; gallery specs tagged @gallery run in Weekly Tests instead.
+        # Four shards with three Playwright workers each (12 parallel browsers on 4-vCPU runners)
+        # balance wall clock and container overhead; gallery specs tagged @gallery run in Weekly Tests instead.
         shard: [1, 2, 3, 4]
 
     steps:
@@ -175,19 +175,19 @@ jobs:
       - name: Start Xvfb
         run: |
           Xvfb -ac :99 -screen 0 1280x1024x16 &
-          sleep 2
+          for _ in $(seq 1 30); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
 
       # The wrapper collects all current specs before assigning them, so new files without
       # recorded timings still run. The shard total here must match the matrix above.
       - name: Run E2E tests (Shard ${{ matrix.shard }}/4)
         timeout-minutes: 45
-        run: node scripts/e2e.mjs run ${{ matrix.shard }}/4 --workers=2 --retries=1 --grep-invert @gallery
+        run: node scripts/e2e.mjs run ${{ matrix.shard }}/4 --workers=3 --retries=1 --grep-invert @gallery
         env:
           CI: true
           DISPLAY: ':99'
 
       - name: Upload test results
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-test-results-shard-${{ matrix.shard }}

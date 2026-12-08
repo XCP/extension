@@ -128,9 +128,6 @@ async function createWallet(page: Page, password = TEST_PASSWORD): Promise<void>
   await createButton.click();
   await page.waitForURL(/keychain\/setup\/create-mnemonic/);
 
-  // Wait for page to fully load before clicking reveal card
-  await page.waitForLoadState('networkidle');
-
   // Click the reveal phrase card - wait for it to be visible and clickable
   const revealCard = createWalletSelectors.revealPhraseCard(page);
   await revealCard.waitFor({ state: 'visible', timeout: 5000 });

@@ -13,13 +13,13 @@
  */
 
 import { enableValidationBypass } from '../compose-test-helpers';
-import { expect, walletTest } from '../fixtures';
+import { expect, sharedWalletTest } from '../fixtures';
 
-walletTest.describe('AssetSelectInput Component', () => {
+sharedWalletTest.describe('AssetSelectInput Component', () => {
   // AssetSelectInput is used on asset-specific pages
   // Navigate to dividend compose page which has AssetSelectInput
 
-  walletTest.beforeEach(async ({ page }) => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
     await enableValidationBypass(page);
 
     // Navigate to dividend page with asset parameter (required for this page)
@@ -35,20 +35,20 @@ walletTest.describe('AssetSelectInput Component', () => {
   const getComboboxInput = (page: any) => page.locator('[role="combobox"] input, input[class*="uppercase"]').first();
   const getComboboxButton = (page: any) => page.locator('[role="combobox"] button, button[class*="Combobox"]').first();
 
-  walletTest.describe('Rendering', () => {
-    walletTest('renders asset selection input on dividend page', async ({ page }) => {
+  sharedWalletTest.describe('Rendering', () => {
+    sharedWalletTest('renders asset selection input on dividend page', async ({ page }) => {
       const comboboxInput = getComboboxInput(page);
       await expect(comboboxInput).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('has Dividend Asset label', async ({ page }) => {
+    sharedWalletTest('has Dividend Asset label', async ({ page }) => {
       const assetLabel = page.locator('label:has-text("Dividend Asset")');
       await expect(assetLabel).toBeVisible({ timeout: 3000 });
     });
   });
 
-  walletTest.describe('Asset Search', () => {
-    walletTest('search input allows typing', async ({ page }) => {
+  sharedWalletTest.describe('Asset Search', () => {
+    sharedWalletTest('search input allows typing', async ({ page }) => {
       const comboboxInput = getComboboxInput(page);
       await comboboxInput.fill('XCP');
 
@@ -57,11 +57,11 @@ walletTest.describe('AssetSelectInput Component', () => {
       expect(value.toUpperCase()).toContain('XCP');
     });
 
-    walletTest('dropdown shows options on click', async ({ page }) => {
+    sharedWalletTest('dropdown shows options on click', async ({ page }) => {
       const comboboxButton = getComboboxButton(page);
       const buttonCount = await comboboxButton.count();
 
-      walletTest.skip(buttonCount === 0, 'Combobox button not visible');
+      sharedWalletTest.skip(buttonCount === 0, 'Combobox button not visible');
 
       await expect(comboboxButton).toBeVisible({ timeout: 3000 });
       await comboboxButton.click();
@@ -72,8 +72,8 @@ walletTest.describe('AssetSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Selection Behavior', () => {
-    walletTest('typing triggers search and shows results', async ({ page }) => {
+  sharedWalletTest.describe('Selection Behavior', () => {
+    sharedWalletTest('typing triggers search and shows results', async ({ page }) => {
       const comboboxInput = getComboboxInput(page);
 
       // Clear the input first, then type search query
@@ -93,11 +93,11 @@ walletTest.describe('AssetSelectInput Component', () => {
       expect(listboxVisible || value.length > 0).toBe(true);
     });
 
-    walletTest('can select from dropdown', async ({ page }) => {
+    sharedWalletTest('can select from dropdown', async ({ page }) => {
       const comboboxButton = getComboboxButton(page);
       const buttonCount = await comboboxButton.count();
 
-      walletTest.skip(buttonCount === 0, 'Combobox button not visible');
+      sharedWalletTest.skip(buttonCount === 0, 'Combobox button not visible');
 
       await expect(comboboxButton).toBeVisible({ timeout: 3000 });
       await comboboxButton.click();
@@ -105,7 +105,7 @@ walletTest.describe('AssetSelectInput Component', () => {
       const options = page.locator('[role="option"]');
       const optionCount = await options.count();
 
-      walletTest.skip(optionCount === 0, 'No dropdown options available');
+      sharedWalletTest.skip(optionCount === 0, 'No dropdown options available');
 
       await expect(options.first()).toBeVisible({ timeout: 3000 });
 
@@ -118,12 +118,12 @@ walletTest.describe('AssetSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Pinned Assets', () => {
-    walletTest('shows pinned assets on initial dropdown', async ({ page }) => {
+  sharedWalletTest.describe('Pinned Assets', () => {
+    sharedWalletTest('shows pinned assets on initial dropdown', async ({ page }) => {
       const comboboxButton = getComboboxButton(page);
       const buttonCount = await comboboxButton.count();
 
-      walletTest.skip(buttonCount === 0, 'Combobox button not visible');
+      sharedWalletTest.skip(buttonCount === 0, 'Combobox button not visible');
 
       await expect(comboboxButton).toBeVisible({ timeout: 3000 });
       await comboboxButton.click();
@@ -134,8 +134,8 @@ walletTest.describe('AssetSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Input Behavior', () => {
-    walletTest('converts input to uppercase', async ({ page }) => {
+  sharedWalletTest.describe('Input Behavior', () => {
+    sharedWalletTest('converts input to uppercase', async ({ page }) => {
       const comboboxInput = getComboboxInput(page);
       await comboboxInput.fill('xcp');
 
@@ -145,7 +145,7 @@ walletTest.describe('AssetSelectInput Component', () => {
       expect(value).toBeTruthy();
     });
 
-    walletTest('typing in combobox updates search query', async ({ page }) => {
+    sharedWalletTest('typing in combobox updates search query', async ({ page }) => {
       const comboboxInput = getComboboxInput(page);
 
       // HeadlessUI Combobox is a SELECTION component, not a free-text input
@@ -168,8 +168,8 @@ walletTest.describe('AssetSelectInput Component', () => {
     });
   });
 
-  walletTest.describe('Form Integration', () => {
-    walletTest('selected asset is included in form', async ({ page }) => {
+  sharedWalletTest.describe('Form Integration', () => {
+    sharedWalletTest('selected asset is included in form', async ({ page }) => {
       // The combobox should have form integration
       const comboboxInput = getComboboxInput(page);
       await expect(comboboxInput).toBeVisible();

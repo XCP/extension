@@ -10,12 +10,12 @@
  * - History
  */
 
-import { expect, navigateTo, walletTest } from '../fixtures';
+import { expect, navigateTo, sharedWalletTest } from '../fixtures';
 import { header, index, viewAddress } from '../selectors';
 
-walletTest.describe('Index Page', () => {
-  walletTest.describe('Navigation', () => {
-    walletTest('receive button navigates to view-address page', async ({ page }) => {
+sharedWalletTest.describe('Index Page', () => {
+  sharedWalletTest.describe('Navigation', () => {
+    sharedWalletTest('receive button navigates to view-address page', async ({ page }) => {
       const receiveButton = index.receiveButton(page);
       const buttonCount = await receiveButton.count();
 
@@ -33,7 +33,7 @@ walletTest.describe('Index Page', () => {
       await expect(qrOrAddress).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('send button navigates to compose/send page', async ({ page }) => {
+    sharedWalletTest('send button navigates to compose/send page', async ({ page }) => {
       const sendButton = index.sendButton(page);
       const buttonCount = await sendButton.count();
 
@@ -47,7 +47,7 @@ walletTest.describe('Index Page', () => {
       await expect(page).toHaveURL(/compose\/send/);
     });
 
-    walletTest('history button navigates to address-history page', async ({ page }) => {
+    sharedWalletTest('history button navigates to address-history page', async ({ page }) => {
       const historyButton = index.historyButton(page);
       const buttonCount = await historyButton.count();
 
@@ -61,7 +61,7 @@ walletTest.describe('Index Page', () => {
       await expect(page).toHaveURL(/addresses\/history/);
     });
 
-    walletTest('footer navigation works correctly', async ({ page }) => {
+    sharedWalletTest('footer navigation works correctly', async ({ page }) => {
       const sections = ['market', 'actions', 'settings'] as const;
 
       for (const section of sections) {
@@ -73,7 +73,7 @@ walletTest.describe('Index Page', () => {
       }
     });
 
-    walletTest('keeps the app shell and footer inside the popup viewport', async ({ page }) => {
+    sharedWalletTest('keeps the app shell and footer inside the popup viewport', async ({ page }) => {
       await expect(page.locator('#root')).toBeVisible();
       await expect(page.locator('footer[aria-label="Primary"]')).toBeVisible();
 
@@ -98,7 +98,7 @@ walletTest.describe('Index Page', () => {
       expect(Math.abs(metrics.footerBottom - metrics.viewportHeight)).toBeLessThanOrEqual(1);
     });
 
-    walletTest('wallet selector in header is visible and clickable', async ({ page }) => {
+    sharedWalletTest('wallet selector in header is visible and clickable', async ({ page }) => {
       const walletSelector = header.walletSelector(page);
       const selectorCount = await walletSelector.count();
 
@@ -124,8 +124,8 @@ walletTest.describe('Index Page', () => {
     });
   });
 
-  walletTest.describe('Current address', () => {
-    walletTest('shows just the address name above the address, with the type in the header shortcut', async ({ page }) => {
+  sharedWalletTest.describe('Current address', () => {
+    sharedWalletTest('shows just the address name above the address, with the type in the header shortcut', async ({ page }) => {
       const card = index.currentAddress(page);
       await expect(card).toBeVisible();
       // The first line is the name alone; the address type is not appended to it.
@@ -137,8 +137,8 @@ walletTest.describe('Index Page', () => {
     });
   });
 
-  walletTest.describe('Tabs', () => {
-    walletTest('assets tab shows asset content when clicked', async ({ page }) => {
+  sharedWalletTest.describe('Tabs', () => {
+    sharedWalletTest('assets tab shows asset content when clicked', async ({ page }) => {
       const assetsTab = index.assetsTab(page);
       const tabCount = await assetsTab.count();
 
@@ -154,7 +154,7 @@ walletTest.describe('Index Page', () => {
       await expect(assetsContent).toBeVisible({ timeout: 10000 });
     });
 
-    walletTest('balances tab shows BTC balance when clicked', async ({ page }) => {
+    sharedWalletTest('balances tab shows BTC balance when clicked', async ({ page }) => {
       const balancesTab = index.balancesTab(page);
       const tabCount = await balancesTab.count();
 
@@ -170,7 +170,7 @@ walletTest.describe('Index Page', () => {
       await expect(btcBalance).toBeVisible({ timeout: 5000 });
     });
 
-    walletTest('search functionality filters results', async ({ page }) => {
+    sharedWalletTest('search functionality filters results', async ({ page }) => {
       const searchInput = index.searchInput(page);
       const searchCount = await searchInput.count();
 
@@ -195,8 +195,8 @@ walletTest.describe('Index Page', () => {
     });
   });
 
-  walletTest.describe('Balance List', () => {
-    walletTest('balance list finishes loading', async ({ page }) => {
+  sharedWalletTest.describe('Balance List', () => {
+    sharedWalletTest('balance list finishes loading', async ({ page }) => {
       await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
       // Wait for loading to complete - balance section should show actual content or empty state
@@ -205,7 +205,7 @@ walletTest.describe('Index Page', () => {
       await expect(balanceContent).toBeVisible({ timeout: 10000 });
     });
 
-    walletTest('displays balance items or empty state', async ({ page }) => {
+    sharedWalletTest('displays balance items or empty state', async ({ page }) => {
       await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
 
       // After loading completes, should show either:
@@ -219,8 +219,8 @@ walletTest.describe('Index Page', () => {
     });
   });
 
-  walletTest.describe('History', () => {
-    walletTest('history page shows transactions or empty state', async ({ page }) => {
+  sharedWalletTest.describe('History', () => {
+    sharedWalletTest('history page shows transactions or empty state', async ({ page }) => {
       const historyButton = page.getByText('History');
       const buttonCount = await historyButton.count();
 
