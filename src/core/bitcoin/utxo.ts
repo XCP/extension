@@ -1,5 +1,11 @@
 import { CacheTTL, cachedFetch, KeyedTTLCache } from '@/core/api/cache';
-import { apiClient, isCancel } from '@/core/api/client';
+import { apiClient } from '@/core/api/client';
+import {
+  EXTENDED_ESPLORA_BASES,
+  fetchEsplora,
+  resetEsploraHealth,
+  TRUSTED_ESPLORA_BASES,
+} from '@/core/bitcoin/esplora';
 import { runCounterpartyRequest } from '@/core/counterparty/api';
 import { getActiveSettings } from '@/core/settings';
 
@@ -15,6 +21,47 @@ const inflightTxRequests = new Map<string, Promise<BitcoinTransactionWithStatus 
 const rawTxCache = new KeyedTTLCache<string, string | null>(CacheTTL.VERY_LONG);
 const inflightRawTxRequests = new Map<string, Promise<string | null>>();
 
+// Short-lived index of confirmed block heights observed via fetchUTXOs.
+// Used only for transactions already buried >= 2 blocks beneath counterpartyHeight to avoid
+// bursting per-input explorer status queries right after compose.
+const confirmedBlockHeightCache = new KeyedTTLCache<string, number>(CacheTTL.MEDIUM);
+
+// Bound concurrent explorer status lookups so multi-input transactions do not trigger 429 bursts.
+const MAX_CONCURRENT_STATUS_LOOKUPS = 4;
+let activeStatusLookups = 0;
+const statusLookupQueue: Array<() => void> = [];
+
+async function withStatusSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (activeStatusLookups >= MAX_CONCURRENT_STATUS_LOOKUPS) {
+    await new Promise<void>((resolve) => {
+      statusLookupQueue.push(resolve);
+    });
+  }
+  activeStatusLookups += 1;
+  try {
+    return await task();
+  } finally {
+    activeStatusLookups -= 1;
+    const next = statusLookupQueue.shift();
+    if (next) next();
+  }
+}
+
+function recordConfirmedBlockHeight(txid: string, blockHeight: number | undefined): void {
+  if (typeof blockHeight === 'number' && Number.isSafeInteger(blockHeight) && blockHeight > 0) {
+    confirmedBlockHeightCache.set(txid.toLowerCase(), blockHeight);
+  }
+}
+
+/**
+ * Returns a recently observed confirmed block height for `txid` without making a network request,
+ * or null if not cached. Callers must still verify that the height is safely buried beneath the
+ * Counterparty ledger tip before skipping a live status lookup.
+ */
+export function getCachedConfirmedBlockHeight(txid: string): number | null {
+  return confirmedBlockHeightCache.get(txid.toLowerCase());
+}
+
 /**
  * Clears the UTXO cache for a specific address or all addresses.
  * Call this after broadcasting a transaction to ensure fresh data.
@@ -25,6 +72,7 @@ export function clearUtxoCache(address?: string): void {
   } else {
     utxoCache.invalidateAll();
   }
+  confirmedBlockHeightCache.invalidateAll();
 }
 
 /**
@@ -35,6 +83,8 @@ export function clearBitcoinCaches(): void {
   utxoCache.invalidateAll();
   txCache.invalidateAll();
   rawTxCache.invalidateAll();
+  confirmedBlockHeightCache.invalidateAll();
+  resetEsploraHealth();
 }
 
 /**
@@ -140,31 +190,23 @@ export async function fetchUTXOs(address: string, signal?: AbortSignal): Promise
     inflightUtxoRequests,
     address,
     async () => {
-      const endpoints = [
-        `https://mempool.space/api/address/${address}/utxo`,
-        `https://blockstream.info/api/address/${address}/utxo`,
-      ];
+      const utxos = await fetchEsplora<UTXO[]>(`/address/${address}/utxo`, {
+        bases: EXTENDED_ESPLORA_BASES,
+        signal,
+        validate: isValidUtxoArray,
+      });
 
-      for (const endpoint of endpoints) {
-        try {
-          const response = await apiClient.get<unknown>(endpoint, { retries: 0, signal });
-          const utxos = response.data;
+      if (!utxos) {
+        throw new Error('Failed to fetch UTXOs.');
+      }
 
-          if (!isValidUtxoArray(utxos)) {
-            continue;
-          }
-
-          return utxos;
-        } catch (error) {
-          if (isCancel(error)) {
-            throw error; // Re-throw cancellation errors
-          }
-          // Try next endpoint
-          continue;
+      for (const utxo of utxos) {
+        if (utxo.status?.confirmed) {
+          recordConfirmedBlockHeight(utxo.txid, utxo.status.block_height);
         }
       }
 
-      throw new Error('Failed to fetch UTXOs.');
+      return utxos;
     }
   );
 }
@@ -208,14 +250,12 @@ export async function fetchPreviousRawTransaction(txid: string): Promise<string 
     inflightRawTxRequests,
     txid,
     async () => {
-      try {
-        const response = await apiClient.get<string>(`https://mempool.space/api/tx/${txid}/hex`, { retries: 0 });
-        const data = typeof response.data === 'string' ? response.data.trim() : '';
-        if (/^[0-9a-f]+$/i.test(data)) {
-          return data;
-        }
-      } catch {
-        // Fall through to the Counterparty API
+      const rawHex = await fetchEsplora<string>(`/tx/${txid}/hex`, {
+        bases: EXTENDED_ESPLORA_BASES,
+        validate: (data): data is string => typeof data === 'string' && /^[0-9a-f]+$/i.test(data.trim()),
+      });
+      if (rawHex !== null) {
+        return rawHex.trim();
       }
 
       try {
@@ -229,7 +269,7 @@ export async function fetchPreviousRawTransaction(txid: string): Promise<string 
           return response.data.result.hex;
         }
       } catch {
-        // Both sources failed
+        // All sources failed
       }
 
       return null;
@@ -240,27 +280,24 @@ export async function fetchPreviousRawTransaction(txid: string): Promise<string 
 }
 
 /**
- * Chain status for one transaction, straight from mempool.space, uncached.
+ * Chain status for one transaction, straight from trusted Esplora mirrors (`mempool.space` with
+ * `blockstream.info` failover), uncached.
  *
  * For callers asking "has this confirmed yet" — where a cached "no" is exactly the wrong answer,
- * which rules out `fetchBitcoinTransaction`'s ten-minute cache. Null means the explorer could not
+ * which rules out `fetchBitcoinTransaction`'s ten-minute cache. Null means no explorer could
  * answer; callers must treat that as unknown, never as unconfirmed.
  */
 export async function fetchTransactionChainStatus(txid: string): Promise<MempoolTxStatus | null> {
-  try {
-    const response = await apiClient.get<MempoolTxStatus>(
-      `https://mempool.space/api/tx/${txid}/status`,
-      { retries: 0 }
-    );
-    return response.data ?? null;
-  } catch {
-    return null;
-  }
+  return withStatusSlot(() => fetchEsplora<MempoolTxStatus>(`/tx/${txid}/status`, {
+    bases: TRUSTED_ESPLORA_BASES,
+    validate: (data): data is MempoolTxStatus =>
+      typeof data === 'object' && data !== null && typeof (data as MempoolTxStatus).confirmed === 'boolean',
+  }));
 }
 
 /**
  * Fetches detailed Bitcoin transaction information for a given txid.
- * Includes confirmation status and block time from mempool.space.
+ * Includes confirmation status and block time from Esplora mirrors.
  * Results are cached for 10 minutes (transactions are immutable once confirmed).
  *
  * @param txid - Transaction ID in hex.
@@ -275,15 +312,13 @@ export async function fetchBitcoinTransaction(txid: string): Promise<BitcoinTran
       try {
         const settings = getActiveSettings();
 
-        // Fetch from both Counterparty API and mempool.space in parallel
+        // Fetch from both Counterparty API and Esplora status in parallel
         const [counterpartyResponse, mempoolResponse] = await Promise.all([
           runCounterpartyRequest(() => apiClient.get<{ result: BitcoinTransaction }>(
             `${settings.counterpartyApiBase}/v2/bitcoin/transactions/${txid}`,
             { retries: 1 }
           )),
-          apiClient.get<MempoolTxStatus>(`https://mempool.space/api/tx/${txid}/status`, { retries: 0 })
-            .then(r => r.data)
-            .catch(() => null) // Don't fail if mempool.space is unavailable
+          fetchTransactionChainStatus(txid).catch(() => null),
         ]);
 
         if (counterpartyResponse.data && counterpartyResponse.data.result) {
