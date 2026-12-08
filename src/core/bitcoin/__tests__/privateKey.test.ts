@@ -34,6 +34,23 @@ describe('Private Key Utilities', () => {
       expect(words.every(word => word.length > 0)).toBe(true);
       expect(words.every(word => /^[a-z]+$/.test(word))).toBe(true);
     });
+
+    it('supports 24-word (256-bit) mnemonic generation', () => {
+      const mnemonic = generateNewMnemonic(256);
+      expect(mnemonic.split(' ')).toHaveLength(24);
+    });
+
+    it('rejects degenerate RNG output', () => {
+      const spy = vi.spyOn(crypto, 'getRandomValues').mockImplementation((arr: any) => {
+        (arr as Uint8Array).fill(0);
+        return arr;
+      });
+      try {
+        expect(() => generateNewMnemonic()).toThrow('degenerate entropy');
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('decodeWIF', () => {

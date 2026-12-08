@@ -131,14 +131,29 @@ export interface Keychain {
  * Keychain record stored in local storage.
  * Contains encrypted keychain blob and KDF parameters.
  */
+export type Pbkdf2Kdf = {
+  algorithm?: 'pbkdf2-sha256';
+  iterations: number;
+};
+
+export type Argon2idKdf = {
+  algorithm: 'argon2id';
+  /** Memory cost in KiB */
+  m: number;
+  /** Time cost (iterations) */
+  t: number;
+  /** Parallelism (lanes) */
+  p: number;
+};
+
+export type KeychainKdf = Pbkdf2Kdf | Argon2idKdf;
+
 export interface KeychainRecord {
   /** Schema version */
   version: number;
-  /** Key derivation parameters (stored for future rotation flexibility) */
-  kdf: {
-    iterations: number;
-  };
-  /** Salt for PBKDF2 key derivation (base64) */
+  /** Key derivation parameters (stored for KDF agility and safe migration) */
+  kdf: KeychainKdf;
+  /** Salt for key derivation (base64) */
   salt: string;
   /** Encrypted keychain blob (base64, IV + ciphertext) */
   encryptedKeychain: string;

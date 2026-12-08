@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { base64ToBuffer, bufferToBase64 } from '@/core/encryption/buffer';
-import { deriveKey } from '@/core/encryption/encryption';
+import { DEFAULT_ARGON2_KDF, deriveKey, deriveKeyForKdf, encryptWithKey } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
 import { decryptKeychain, encryptKeychainRecord } from '@/core/wallet/keychainCrypto';
 import * as sessionManager from '@/platform/auth/sessionManager';
 import type { SessionMetadata } from '@/platform/storage/sessionMetadataStorage';
+import { saveKeychainRecord } from '@/platform/storage/walletStorage';
 import type { KeychainRecord } from '@/types/wallet';
 import { WalletManager } from '../walletManager';
 
@@ -76,10 +77,11 @@ describe('vault mutation lifecycle', () => {
     } as unknown as typeof chrome;
     await sessionManager.clearAllUnlockedSecrets();
     const salt = new Uint8Array(16).fill(7);
-    originalKey = await deriveKey(password, salt, 500_000);
+    const fastArgon2 = { algorithm: 'argon2id' as const, m: 19_456, t: 1, p: 1 };
+    originalKey = await deriveKeyForKdf(password, salt, fastArgon2);
     state.record = await encryptKeychainRecord(
       { version: 1, wallets: [], settings: { ...DEFAULT_SETTINGS } },
-      originalKey, bufferToBase64(salt), 500_000,
+      originalKey, bufferToBase64(salt), fastArgon2,
     );
     manager = new WalletManager();
     await manager.unlockKeychain(password);
@@ -109,7 +111,8 @@ describe('vault mutation lifecycle', () => {
     pending.release();
     await Promise.all([mutation, rotation]);
     const record = state.record!;
-    const newKey = await deriveKey('synthetic-new-password', base64ToBuffer(record.salt), record.kdf.iterations);
+    expect(record.kdf).toEqual(DEFAULT_ARGON2_KDF);
+    const newKey = await deriveKeyForKdf('synthetic-new-password', base64ToBuffer(record.salt), record.kdf);
     expect((await decryptKeychain(record, newKey)).settings.fiat).toBe('eur');
     await expect(decryptKeychain(record, originalKey)).rejects.toThrow();
     expect(await manager.isKeychainUnlocked()).toBe(false);
@@ -196,5 +199,65 @@ describe('vault mutation lifecycle', () => {
     const { settings } = await decryptKeychain(state.record!, originalKey);
     expect(settings.connectedWebsites).toEqual([]);
     expect(settings.providerCapabilities).toEqual({});
+  });
+
+  it('silently migrates a legacy PBKDF2 vault to Argon2id on unlock and preserves wallet secrets', async () => {
+    await manager.lockKeychain();
+    const legacySalt = new Uint8Array(16).fill(9);
+    const legacyKey = await deriveKey(password, legacySalt, 500_000);
+    const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const encryptedSecret = await encryptWithKey(mnemonic, legacyKey);
+    const walletId = 'a'.repeat(64);
+    state.record = await encryptKeychainRecord(
+      {
+        version: 1,
+        wallets: [{
+          id: walletId,
+          name: 'Legacy Wallet',
+          type: 'mnemonic',
+          addressFormat: 'p2wpkh',
+          addressCount: 1,
+          previewAddress: 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu',
+          encryptedSecret,
+        }],
+        settings: { ...DEFAULT_SETTINGS, fiat: 'eur' },
+      },
+      legacyKey,
+      bufferToBase64(legacySalt),
+      500_000,
+    );
+
+    await manager.unlockKeychain(password);
+
+    expect(state.record!.kdf).toEqual(DEFAULT_ARGON2_KDF);
+    expect(state.record!.salt).not.toBe(bufferToBase64(legacySalt));
+    expect(manager.getSettings().fiat).toBe('eur');
+    expect(await manager.revealSecret({ walletId, password, kind: 'mnemonic' })).toBe(mnemonic);
+
+    // Lock and re-unlock to confirm the migrated Argon2id record works end-to-end.
+    await manager.lockKeychain();
+    await manager.unlockKeychain(password);
+    expect(await manager.isKeychainUnlocked()).toBe(true);
+    expect(await manager.revealSecret({ walletId, password, kind: 'mnemonic' })).toBe(mnemonic);
+  });
+
+  it('still unlocks a legacy PBKDF2 vault without mutating disk if migration persistence fails', async () => {
+    await manager.lockKeychain();
+    const legacySalt = new Uint8Array(16).fill(11);
+    const legacyKey = await deriveKey(password, legacySalt, 500_000);
+    const legacyRecord = await encryptKeychainRecord(
+      { version: 1, wallets: [], settings: { ...DEFAULT_SETTINGS, fiat: 'jpy' } },
+      legacyKey,
+      bufferToBase64(legacySalt),
+      500_000,
+    );
+    state.record = structuredClone(legacyRecord);
+    vi.mocked(saveKeychainRecord).mockRejectedValueOnce(new Error('Quota exceeded'));
+
+    await manager.unlockKeychain(password);
+
+    expect(await manager.isKeychainUnlocked()).toBe(true);
+    expect(manager.getSettings().fiat).toBe('jpy');
+    expect(state.record).toEqual(legacyRecord);
   });
 });

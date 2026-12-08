@@ -3,10 +3,11 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import { createBase58check } from '@scure/base';
 import { HDKey } from '@scure/bip32';
-import { generateMnemonic } from '@scure/bip39';
+import { entropyToMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
 import { encodeAddress, getSeedFromMnemonic } from '@/core/bitcoin/address';
 import type { AddressFormat } from '@/core/bitcoin/addressFormat';
+import { generateRandomBytes } from '@/core/encryption/buffer';
 
 // Create a base58check encoder instance for WIF usage.
 const base58check = createBase58check(sha256);
@@ -14,10 +15,22 @@ const base58check = createBase58check(sha256);
 /**
  * Generates a new BIP39 mnemonic phrase using the English wordlist.
  *
+ * Draws entropy directly from the browser CSPRNG, guards against degenerate
+ * (all-zero or constant) output, and zeroes the temporary entropy buffer.
+ *
+ * @param strength - Entropy bits: 128 (12 words, default) or 256 (24 words)
  * @returns A mnemonic phrase string.
  */
-export function generateNewMnemonic(): string {
-  return generateMnemonic(wordlist);
+export function generateNewMnemonic(strength: 128 | 256 = 128): string {
+  const entropy = generateRandomBytes(strength / 8);
+  try {
+    if (new Set(entropy).size < 4) {
+      throw new Error('Cryptographic RNG produced degenerate entropy');
+    }
+    return entropyToMnemonic(entropy, wordlist);
+  } finally {
+    entropy.fill(0);
+  }
 }
 
 /**

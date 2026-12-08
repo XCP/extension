@@ -13,15 +13,8 @@ function setContextValid(valid: boolean): void {
   }
 }
 
-// Mock WXT injectScript function
-const mockInjectScript = vi.fn();
-vi.mock('wxt/utils/inject-script', () => ({
-  injectScript: mockInjectScript
-}));
-
 vi.mock('#imports', () => ({
   defineContentScript: (config: any) => config,
-  injectScript: mockInjectScript
 }));
 
 // Mock provider service
@@ -105,7 +98,6 @@ describe('Content Script', () => {
     (fakeBrowser.runtime.onConnect.addListener as any).mockClear();
     (fakeBrowser.runtime.onConnect.removeListener as any).mockClear();
     (fakeBrowser.runtime.connect as any).mockClear();
-    mockInjectScript.mockClear();
     
     // Clear mock context
     mockContext.onInvalidated.mockClear();
@@ -120,32 +112,13 @@ describe('Content Script', () => {
     vi.clearAllMocks();
   });
 
-  describe('Script Injection', () => {
-    it('should inject provider script', async () => {
-      mockInjectScript.mockResolvedValue(undefined);
-      
-      // Import content script
+  describe('Script Configuration', () => {
+    it('registers isolated content bridge on supported origins at document_start', async () => {
       const contentScript = await import('../content');
-      
-      // Execute the content script main function
+      expect(contentScript.default.matches).toEqual(['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*']);
+      expect(contentScript.default.runAt).toBe('document_start');
       await contentScript.default.main(mockContext as any);
-
-      // Should inject script using WXT's injectScript
-      expect(mockInjectScript).toHaveBeenCalledWith('/injected.js', {
-        keepInDom: true
-      });
-    });
-
-    it('should handle injection error', async () => {
-      const error = new Error('Injection failed');
-      mockInjectScript.mockRejectedValue(error);
-      
-      const contentScript = await import('../content');
-      
-      await contentScript.default.main(mockContext as any);
-
-      expect(mockInjectScript).toHaveBeenCalled();
-      expect(mockConsole.error).toHaveBeenCalledWith('Failed to inject XCP Wallet provider:', error);
+      expect(fakeBrowser.runtime.onMessage.addListener).toHaveBeenCalled();
     });
   });
 
@@ -644,15 +617,11 @@ describe('Content Script', () => {
 
   describe('Integration', () => {
     it('should set up complete message flow', async () => {
-      mockInjectScript.mockResolvedValue(undefined);
       mockProviderService.handleRequest.mockResolvedValue('integration-test');
       
       const contentScript = await import('../content');
       
       await contentScript.default.main(mockContext as any);
-      
-      // Should inject script
-      expect(mockInjectScript).toHaveBeenCalled();
       
       // Should set up window message listener
       expect(mockWindow.addEventListener).toHaveBeenCalledWith('message', expect.any(Function));
@@ -721,7 +690,6 @@ describe('Content Script', () => {
     });
 
     it('drops provider events addressed to another origin, or to none', async () => {
-      mockInjectScript.mockResolvedValue(undefined);
       const contentScript = await import('../content');
       await contentScript.default.main(mockContext as any);
       const listeners = (fakeBrowser.runtime.onMessage.addListener as any).mock.calls;

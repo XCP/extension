@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import { base64ToBuffer } from '../../src/core/encryption/buffer';
-import { deriveKey } from '../../src/core/encryption/encryption';
+import { deriveKeyForKdf } from '../../src/core/encryption/encryption';
 import { decryptKeychain, encryptKeychainRecord } from '../../src/core/wallet/keychainCrypto';
 import type { CoinLock } from '../../src/types/coinLocks';
 import type { KeychainRecord, Wallet } from '../../src/types/wallet';
@@ -59,7 +59,7 @@ test('published wallet vault survives the packaged upgrade', async () => {
 
     // Seed signed-offer history into the disposable vault, then make the old release read it.
     const record = await browser.worker.evaluate(async () => (await chrome.storage.local.get('keychainRecord')).keychainRecord as KeychainRecord);
-    const key = await deriveKey(TEST_PASSWORD, base64ToBuffer(record.salt), record.kdf.iterations);
+    const key = await deriveKeyForKdf(TEST_PASSWORD, base64ToBuffer(record.salt), record.kdf);
     const keychain = await decryptKeychain(record, key);
     const now = Math.floor(Date.now() / 1000);
     const offer: CoinLock = {
@@ -68,7 +68,7 @@ test('published wallet vault survives the packaged upgrade', async () => {
       expiresAt: now + 3600, createdAt: now, seenAt: now, unlocked: false,
     };
     keychain.coinLocks = [offer];
-    const seeded = await encryptKeychainRecord(keychain, key, record.salt, record.kdf.iterations);
+    const seeded = await encryptKeychainRecord(keychain, key, record.salt, record.kdf);
     await browser.worker.evaluate(record => chrome.storage.local.set({ keychainRecord: record }), seeded);
     await browser.page.reload();
     await unlockWallet(browser.page);
@@ -91,6 +91,8 @@ test('published wallet vault survives the packaged upgrade', async () => {
     expect(await browser.page.evaluate(() => chrome.runtime.getManifest().version)).toBe(toVersion);
     expect(await callGalleryService(browser.page, 'isKeychainUnlocked')).toBe(false);
     await unlockWallet(browser.page);
+    const upgradedRecord = await browser.worker.evaluate(async () => (await chrome.storage.local.get('keychainRecord')).keychainRecord as KeychainRecord);
+    expect(upgradedRecord.kdf.algorithm).toBe('argon2id');
     expect(await callGalleryService(browser.page, 'getWallets')).toEqual(wallets);
     expect(await callGalleryService(browser.page, 'getActiveAddress')).toMatchObject(active);
     expect(await callGalleryService(browser.page, 'getSettings')).toEqual(settings);

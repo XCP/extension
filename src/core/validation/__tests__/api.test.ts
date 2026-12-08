@@ -86,10 +86,21 @@ describe('validateCounterpartyApi', () => {
   it.each([
     ['', 'API URL is required', 'url_required'],
     ['not a URL', 'Invalid URL format', 'invalid_url'],
+    ['http://api.example.com', 'API URL must use HTTPS (except localhost)', 'invalid_url'],
+    ['ftp://api.example.com', 'API URL must use HTTPS (except localhost)', 'invalid_url'],
   ])('keeps the URL rejection and original diagnostic for %s', async (url, error, code) => {
     global.fetch = vi.fn();
     expect(await validateCounterpartyApi(url)).toEqual({ isValid: false, error, diagnostic: { code } });
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'http://localhost:4000',
+    'http://127.0.0.1:4000',
+  ])('allows loopback HTTP API URL %s', async (url) => {
+    mockFetchResult(validApiResult());
+    const result = await validateCounterpartyApi(url);
+    expect(result.isValid).toBe(true);
   });
 
   it('keeps the exact request and HTTP status without retrying or decoding a failed response', async () => {

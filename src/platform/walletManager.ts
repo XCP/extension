@@ -13,10 +13,11 @@ import { broadcastTransaction as btcBroadcastTransaction } from '@/core/bitcoin/
 import { isValidCounterwalletMnemonic } from '@/core/counterwallet/mnemonic';
 import { base64ToBuffer, bufferToBase64, generateRandomBytes } from '@/core/encryption/buffer';
 import {
-  DEFAULT_PBKDF2_ITERATIONS,
+  DEFAULT_ARGON2_KDF,
   decryptWithKey,
-  deriveKey,
+  deriveKeyForKdf,
   encryptWithKey,
+  isLegacyKdf,
 } from '@/core/encryption/encryption';
 import { type AppSettings, DEFAULT_SETTINGS, getAutoLockTimeoutMs, setSettingsProvider } from '@/core/settings';
 import {
@@ -44,7 +45,6 @@ import {
   clearUnlockAttempts,
   recordFailedUnlockAttempt,
 } from '@/platform/auth/unlockRateLimiter';
-import { deriveKeyAsync } from '@/platform/encryption/keyDerivation';
 import { createWriteLock } from '@/platform/storage/mutex';
 import {
   assertNoKeychainRecord,
@@ -854,9 +854,9 @@ export class WalletManager {
       throw new Error('No keychain found. Create a wallet first.');
     }
 
-    // Derive master key from password + salt (uses Web Worker for non-blocking UI)
+    // Derive master key from password + salt using the stored KDF descriptor.
     const salt = base64ToBuffer(keychainRecord.salt);
-    const masterKey = await this.mutationStep(deriveKeyAsync(password, salt, keychainRecord.kdf.iterations));
+    let masterKey = await this.mutationStep(deriveKeyForKdf(password, salt, keychainRecord.kdf));
 
     // Decrypt keychain
     let decryptedKeychain: Keychain;
@@ -871,6 +871,21 @@ export class WalletManager {
     // Validate keychain version
     if (decryptedKeychain.version !== KEYCHAIN_VERSION) {
       throw new Error(`Unsupported keychain version: ${decryptedKeychain.version}. Expected: ${KEYCHAIN_VERSION}`);
+    }
+
+    // Opportunistically upgrade legacy PBKDF2 vaults to memory-hard Argon2id while we have the
+    // verified password. Re-encryption is round-trip verified in memory before touching disk, and
+    // any failure falls back cleanly to unlocking the untouched v1 vault.
+    if (isLegacyKdf(keychainRecord.kdf)) {
+      try {
+        const migrated = await this.mutationStep(
+          this.migrateLegacyKeychainToArgon2id(password, decryptedKeychain, masterKey)
+        );
+        masterKey = migrated.masterKey;
+        decryptedKeychain = migrated.keychain;
+      } catch (err) {
+        console.warn('[WalletManager] KDF upgrade to Argon2id deferred; unlocking legacy vault:', err);
+      }
     }
 
     // Establish a valid deadline before publishing the cached key. Otherwise a concurrent status
@@ -1260,10 +1275,57 @@ export class WalletManager {
       keychain,
       masterKey,
       existingRecord.salt,
-      existingRecord.kdf.iterations,
+      existingRecord.kdf,
     ));
 
     await this.mutationStep(saveKeychainRecord(updatedRecord));
+  }
+
+  /**
+   * Re-encrypts a legacy PBKDF2 keychain under Argon2id with a fresh salt and AES-GCM header AAD.
+   * Performs a full in-memory round-trip verification of the keychain blob and every wallet secret
+   * before writing to storage so a corrupt migration can never overwrite a working vault.
+   */
+  private async migrateLegacyKeychainToArgon2id(
+    password: string,
+    sourceKeychain: Keychain,
+    oldKey: CryptoKey
+  ): Promise<{ masterKey: CryptoKey; keychain: Keychain }> {
+    const migratedKeychain = structuredClone(sourceKeychain);
+    const newSalt = generateRandomBytes(16);
+    const newKey = await this.mutationStep(deriveKeyForKdf(password, newSalt, DEFAULT_ARGON2_KDF));
+
+    const originalSecrets: string[] = [];
+    for (const walletRecord of migratedKeychain.wallets) {
+      const secret = await this.mutationStep(decryptWithKey(walletRecord.encryptedSecret, oldKey));
+      originalSecrets.push(secret);
+      walletRecord.encryptedSecret = await this.mutationStep(encryptWithKey(secret, newKey));
+    }
+
+    const migratedRecord = await this.mutationStep(encryptKeychainRecord(
+      migratedKeychain,
+      newKey,
+      bufferToBase64(newSalt),
+      DEFAULT_ARGON2_KDF,
+    ));
+
+    // Self-verify the full re-encrypted record in memory before touching disk.
+    const verifiedKeychain = await this.mutationStep(decryptKeychain(migratedRecord, newKey));
+    if (
+      verifiedKeychain.wallets.length !== migratedKeychain.wallets.length
+      || JSON.stringify(verifiedKeychain) !== JSON.stringify(migratedKeychain)
+    ) {
+      throw new Error('Migrated keychain failed round-trip verification');
+    }
+    for (let i = 0; i < verifiedKeychain.wallets.length; i++) {
+      const verifiedSecret = await this.mutationStep(decryptWithKey(verifiedKeychain.wallets[i]!.encryptedSecret, newKey));
+      if (verifiedSecret !== originalSecrets[i]) {
+        throw new Error('Migrated wallet secret failed round-trip verification');
+      }
+    }
+
+    await this.mutationStep(saveKeychainRecord(migratedRecord));
+    return { masterKey: newKey, keychain: verifiedKeychain };
   }
 
   /**
@@ -1278,7 +1340,7 @@ export class WalletManager {
     // doing any work, then recheck immediately before the destructive write.
     await this.mutationStep(assertNoKeychainRecord());
     const salt = generateRandomBytes(16);
-    const masterKey = await this.mutationStep(deriveKey(password, salt, DEFAULT_PBKDF2_ITERATIONS));
+    const masterKey = await this.mutationStep(deriveKeyForKdf(password, salt, DEFAULT_ARGON2_KDF));
 
     const newKeychain: Keychain = {
       version: KEYCHAIN_VERSION,
@@ -1290,7 +1352,7 @@ export class WalletManager {
       newKeychain,
       masterKey,
       bufferToBase64(salt),
-      DEFAULT_PBKDF2_ITERATIONS,
+      DEFAULT_ARGON2_KDF,
     ));
 
     await this.mutationStep(assertNoKeychainRecord());
@@ -1466,7 +1528,7 @@ export class WalletManager {
     // Try to decrypt the keychain with the given password
     try {
       const salt = base64ToBuffer(keychainRecord.salt);
-      const key = await this.mutationStep(deriveKey(password, salt, keychainRecord.kdf.iterations));
+      const key = await this.mutationStep(deriveKeyForKdf(password, salt, keychainRecord.kdf));
       const keychain = await this.mutationStep(decryptKeychain(keychainRecord, key));
       await this.mutationStep(clearUnlockAttempts());
       return { key, keychain };
@@ -1552,12 +1614,12 @@ export class WalletManager {
 
     // Decrypt keychain with current password
     const currentSalt = base64ToBuffer(keychainRecord.salt);
-    const currentKey = await this.mutationStep(deriveKey(currentPassword, currentSalt, keychainRecord.kdf.iterations));
+    const currentKey = await this.mutationStep(deriveKeyForKdf(currentPassword, currentSalt, keychainRecord.kdf));
     const decryptedKeychain = await this.mutationStep(decryptKeychain(keychainRecord, currentKey));
 
     // Re-encrypt each wallet's secret with new key
     const newSalt = generateRandomBytes(16);
-    const newKey = await this.mutationStep(deriveKey(newPassword, newSalt, DEFAULT_PBKDF2_ITERATIONS));
+    const newKey = await this.mutationStep(deriveKeyForKdf(newPassword, newSalt, DEFAULT_ARGON2_KDF));
 
     // For each wallet, decrypt secret with current key, re-encrypt with new key
     for (const walletRecord of decryptedKeychain.wallets) {
@@ -1571,7 +1633,7 @@ export class WalletManager {
       decryptedKeychain,
       newKey,
       bufferToBase64(newSalt),
-      DEFAULT_PBKDF2_ITERATIONS,
+      DEFAULT_ARGON2_KDF,
     ));
     await this.mutationStep(saveKeychainRecord(newKeychainRecord));
 

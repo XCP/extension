@@ -50,8 +50,10 @@ describe('injected provider: bridge liveness', () => {
     page = createPage();
     vi.stubGlobal('window', page.page);
     vi.resetModules();
-    const injected = await import('../injected');
-    // WXT's defineUnlistedScript wraps the entrypoint as { main }.
+    const injected = await import('../injected.content');
+    expect(injected.default.world).toBe('MAIN');
+    expect(injected.default.runAt).toBe('document_start');
+    // WXT's defineContentScript wraps the entrypoint as { main }.
     (injected.default as unknown as { main: () => void }).main();
     provider = (page.page as unknown as { xcpwallet: Provider }).xcpwallet;
   });

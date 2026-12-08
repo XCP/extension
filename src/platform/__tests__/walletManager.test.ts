@@ -1,7 +1,4 @@
-vi.mock('@/platform/encryption/keyDerivation');
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { deriveKeyAsync } from '@/platform/encryption/keyDerivation';
 
 // Mock hardware wallet module BEFORE importing WalletManager to avoid
 // @trezor/connect-webextension import side effects (Browser.runtime.onConnect.addListener)
@@ -73,7 +70,7 @@ import { getAddressFromPrivateKey } from '@/core/bitcoin/privateKey';
 import { extractPsbtDetails, signPSBT } from '@/core/bitcoin/psbt';
 import { verifyPsbtPrevouts } from '@/core/bitcoin/psbtPrevouts';
 import { base64ToBuffer } from '@/core/encryption/buffer';
-import { decryptJsonWithKey, decryptWithKey, deriveKey, encryptJsonWithKey } from '@/core/encryption/encryption';
+import { decryptJsonWithKey, decryptWithKey, deriveKey, deriveKeyForKdf, encryptJsonWithKey, isLegacyKdf } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
 // Import modules to get access to mocked functions
 import * as sessionManager from '@/platform/auth/sessionManager';
@@ -126,7 +123,8 @@ describe('WalletManager', () => {
     vi.mocked(normalizeAddressForComparison).mockImplementation(address => address.toLowerCase());
 
     vi.mocked(deriveKey).mockImplementation(mocks.keyBased.deriveKey);
-    vi.mocked(deriveKeyAsync).mockImplementation(mocks.keyBased.deriveKey);
+    vi.mocked(deriveKeyForKdf).mockImplementation(mocks.keyBased.deriveKey);
+    vi.mocked(isLegacyKdf).mockImplementation((kdf) => kdf.algorithm !== 'argon2id');
     vi.mocked(decryptJsonWithKey).mockImplementation(mocks.keyBased.decryptJsonWithKey);
     vi.mocked(decryptWithKey).mockImplementation(mocks.keyBased.decryptWithKey);
     vi.mocked(base64ToBuffer).mockReturnValue(new Uint8Array([1, 2, 3]));
@@ -714,8 +712,8 @@ describe('WalletManager', () => {
 
       await walletManager.unlockKeychain('test-password');
 
-      // Should have derived key from password (via web worker)
-      expect(deriveKeyAsync).toHaveBeenCalled();
+      // Should have derived key from password via the stored KDF descriptor
+      expect(deriveKeyForKdf).toHaveBeenCalled();
       // Should have stored master key in session
       expect(mocks.sessionManager.storeKeychainMasterKey).toHaveBeenCalled();
       expect(
