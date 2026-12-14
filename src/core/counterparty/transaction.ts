@@ -152,7 +152,7 @@ export async function fetchInputPrevouts(
   // misstated a value could hide a fee the signer would then pay. The bytes are the same ones the
   // signer fetches (`fetchPreviousRawTransaction` caches them), so signing pays nothing extra.
   const unresolvedInputs = inputs.filter((input) => !values.has(`${input.txid}:${input.vout}`));
-  const uniqueTxids = [...new Set(unresolvedInputs.map(i => i.txid))];
+  const uniqueTxids = [...new Set(unresolvedInputs.map(i => i.txid.toLowerCase()))];
 
   const resolveParent = async (txid: string): Promise<void> => {
     const rawHex = await fetchPreviousRawTransaction(txid).catch(() => null);
@@ -164,16 +164,20 @@ export async function fetchInputPrevouts(
       return;
     }
     // Bytes for some other transaction say nothing about this one's outputs.
-    if (parent.id !== txid.toLowerCase()) return;
+    if (parent.id !== txid) return;
 
     for (const input of unresolvedInputs) {
-      if (input.txid !== txid) continue;
-      const output = input.vout < parent.outputsLength ? parent.getOutput(input.vout) : undefined;
+      if (input.txid.toLowerCase() !== txid) continue;
+      // An index the parent does not have resolves nothing, and must not throw: the parents
+      // fetched alongside this one still count.
+      const output = Number.isSafeInteger(input.vout) && input.vout >= 0 && input.vout < parent.outputsLength
+        ? parent.getOutput(input.vout)
+        : undefined;
       const value = output?.amount === undefined ? undefined : toSafeInteger(output.amount);
       if (!output?.script || value === undefined) continue;
       const scriptPubKey = bytesToHex(output.script);
       const address = decodeAddressFromScript(scriptPubKey);
-      values.set(`${txid}:${input.vout}`, { value, ...(address ? { address } : {}), scriptPubKey });
+      values.set(`${input.txid}:${input.vout}`, { value, ...(address ? { address } : {}), scriptPubKey });
     }
   };
 

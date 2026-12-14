@@ -508,6 +508,31 @@ describe('fetchInputPrevouts', () => {
     const result = await fetchInputPrevouts([{ txid: parent.txid, vout: 3 }]);
     expect(result.size).toBe(0);
   });
+
+  it('skips an index that is not an output number without losing the other parents', async () => {
+    const good = parentTransaction([40000], 0x55);
+    const bad = parentTransaction([50000], 0x66);
+    mockedFetchRawTx.mockImplementation(async (txid: string) => (txid === good.txid ? good.hex : bad.hex));
+
+    const result = await fetchInputPrevouts([
+      { txid: bad.txid, vout: -1 },
+      { txid: bad.txid, vout: 1.5 },
+      { txid: good.txid, vout: 0 },
+    ]);
+    expect(result.get(`${good.txid}:0`)?.value).toBe(40000);
+    expect(result.size).toBe(1);
+  });
+
+  it('fetches a parent once however its txid is cased', async () => {
+    const parent = parentTransaction([25000, 35000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
+    const upper = parent.txid.toUpperCase();
+
+    const result = await fetchInputPrevouts([{ txid: parent.txid, vout: 0 }, { txid: upper, vout: 1 }]);
+    expect(mockedFetchRawTx).toHaveBeenCalledTimes(1);
+    expect(result.get(`${parent.txid}:0`)?.value).toBe(25000);
+    expect(result.get(`${upper}:1`)?.value).toBe(35000);
+  });
 });
 
 describe('fetchInputValues', () => {

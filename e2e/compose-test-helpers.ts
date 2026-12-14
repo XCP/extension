@@ -6,7 +6,7 @@
  */
 
 import { expect, type Page } from '@playwright/test';
-import { buildFixtureTransaction, FIXTURE_INPUT_VALUE } from './compose-fixture-tx';
+import { buildFixtureTransaction, FIXTURE_PARENT_TX } from './compose-fixture-tx';
 import { TEST_ADDRESSES } from './test-data';
 
 /**
@@ -64,21 +64,14 @@ export async function enableValidationBypass(page: Page): Promise<void> {
     },
   };
 
-  // The composer bounds the fee using the transaction's own inputs, which means resolving what
-  // each input is worth from a block explorer. Answer for the fixture's outpoint instead of
-  // letting the lookup reach the network — an unresolved input is a hard failure, by design.
-  await context.route(/https:\/\/(mempool\.space|blockstream\.info)\/api\/tx\/[0-9a-f]{64}$/i, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        vout: Array.from({ length: 10 }, () => ({
-          value: FIXTURE_INPUT_VALUE,
-          scriptpubkey_address: mockComposeResponse.result.params.source,
-        })),
-      }),
-    });
-  });
+  // The composer bounds the fee using the transaction's own inputs, reading what each is worth
+  // from its parent transaction's raw bytes, checked against the input's txid. Serve the fixture's
+  // parent instead of letting the lookup reach the network — an unresolved input is a hard failure,
+  // by design.
+  await context.route(
+    new RegExp(`^https://(mempool\\.space|blockstream\\.info|btcscan\\.org)/api/tx/${FIXTURE_PARENT_TX.txid}/hex$`, 'i'),
+    route => route.fulfill({ status: 200, contentType: 'text/plain', body: FIXTURE_PARENT_TX.hex }),
+  );
 
   // Single unified route handler for all Counterparty API requests
   await context.route('**/api.counterparty.io**', async (route) => {
