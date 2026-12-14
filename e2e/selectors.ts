@@ -589,10 +589,8 @@ export const secrets = {
 
   // Show private key page
   showPrivateKeyTitle: (page: Page) => page.getByText(/Show.*Private.*Key|Export.*Key/i).first(),
-  // The key itself: matching on text picked up the heading, and the accessible name used to be
-  // shared with the copy button below it. The two are named apart now, so match on the name.
-  privateKeyDisplay: (page: Page) =>
-    page.getByRole('button', { name: 'Copy the private key shown here' }),
+  // Display-only WIF container (copying happens only via the explicit Copy Private Key button).
+  privateKeyDisplay: (page: Page) => page.getByTestId('private-key-display'),
   warningMessage: (page: Page) => page.getByText(/never share|keep.*secret|dangerous/i).first(),
 };
 

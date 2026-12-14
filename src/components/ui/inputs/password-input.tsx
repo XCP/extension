@@ -53,6 +53,10 @@ export function PasswordInput({
           placeholder={placeholder}
           value={value}
           disabled={disabled}
+          autoComplete="off"
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="off"
           onChange={onChange} // Pass onChange handler
           onKeyDown={onKeyDown} // Pass onKeyDown handler
           className={`

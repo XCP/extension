@@ -14,6 +14,7 @@ const MIN_ENCRYPTED_SIZE = IV_BYTES + GCM_TAG_BYTES;
 
 export const MIN_PASSWORD_LENGTH = 8;
 const MIN_ITERATIONS = 500_000;
+export const MAX_PBKDF2_ITERATIONS = 10_000_000;
 const MIN_SALT_BYTES = 16;
 
 // Argon2id bounds: 32 MiB / t=2 / p=1 exceeds OWASP's 19 MiB floor (~1.7x), stays safely within
@@ -51,7 +52,12 @@ export function isValidKdf(value: unknown): value is KeychainKdf {
     );
   }
   if (obj.algorithm !== undefined && obj.algorithm !== 'pbkdf2-sha256') return false;
-  return typeof obj.iterations === 'number' && Number.isInteger(obj.iterations) && obj.iterations > 0;
+  return (
+    typeof obj.iterations === 'number'
+    && Number.isInteger(obj.iterations)
+    && obj.iterations >= MIN_ITERATIONS
+    && obj.iterations <= MAX_PBKDF2_ITERATIONS
+  );
 }
 
 export function validateArgon2KeyDerivation(
@@ -89,6 +95,17 @@ export function validateKeyDerivation(password: string, salt: Uint8Array<ArrayBu
   if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS) {
     throw new Error(`PBKDF2 iterations must be at least ${MIN_ITERATIONS}`);
   }
+  if (iterations > MAX_PBKDF2_ITERATIONS) {
+    throw new Error(`PBKDF2 iterations must not exceed ${MAX_PBKDF2_ITERATIONS}`);
+  }
+}
+
+/**
+ * Matches the unlock/password verification throttle message thrown by `assertUnlockAllowed`,
+ * so UI forms preserve the lockout countdown instead of masking it as a generic failure.
+ */
+export function isPasswordRateLimitError(error: unknown): error is Error {
+  return error instanceof Error && /too many (?:password|failed) attempts/i.test(error.message);
 }
 
 /** Extractable so the background can retain the key in session storage. */

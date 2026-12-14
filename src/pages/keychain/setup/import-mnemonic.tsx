@@ -14,7 +14,7 @@ import { detectAddressFormat } from "@/core/bitcoin/address";
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT, isCounterwalletFormat } from "@/core/bitcoin/addressFormat";
 import { getPrivateKeyFromMnemonic } from "@/core/bitcoin/privateKey";
 import { isValidCounterwalletMnemonic } from "@/core/counterwallet/mnemonic";
-import { MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
+import { isPasswordRateLimitError, MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
 import { formatAddress } from "@/core/format";
 import { detectGiftCard, GIFT_CARD_PATH } from "@/core/wallet/rarePepeWallet";
 import { t } from '@/i18n';
@@ -95,9 +95,17 @@ function ImportMnemonicPage() {
       }
 
       if (keychainExists) {
-        const isValid = await verifyPassword(password);
-        if (!isValid) {
-          return { error: t('common_password_does_not_match') };
+        try {
+          const isValid = await verifyPassword(password);
+          if (!isValid) {
+            return { error: t('common_password_does_not_match') };
+          }
+        } catch (err) {
+          return {
+            error: isPasswordRateLimitError(err)
+              ? err.message
+              : t('common_password_verification_failed'),
+          };
         }
       } else if (password.length < MIN_PASSWORD_LENGTH) {
         return { error: t('setup_create_mnemonic_password_must_be_at_least', [String(MIN_PASSWORD_LENGTH)]) };
@@ -329,6 +337,10 @@ function ImportMnemonicPage() {
                         ref={(el: HTMLInputElement | null) => { inputRefs.current[index] = el; }}
                         type={showMnemonic ? "text" : "password"}
                         value={word}
+                        autoComplete="off"
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="off"
                         onChange={(e) => handleWordChange(index, e.target.value)}
                         onKeyDown={(e) => handleWordKeyDown(e, index)}
                         onFocus={() => setFocusedIndex(index)}

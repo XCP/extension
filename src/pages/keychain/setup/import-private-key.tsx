@@ -16,7 +16,7 @@ import { PasswordInput } from "@/components/ui/inputs/password-input";
 import { useHeader } from "@/contexts/header-context";
 import { useWallet } from "@/contexts/wallet-context";
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT } from "@/core/bitcoin/addressFormat";
-import { MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
+import { isPasswordRateLimitError, MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
 import { validatePrivateKeyFormat } from "@/core/validation/privateKey";
 import { t } from '@/i18n';
 import { analytics } from "@/platform/fathom";
@@ -75,9 +75,17 @@ function ImportPrivateKeyPage() {
         return { error: t('common_password_is_required') };
       }
 
-      const isValid = await verifyPassword(password);
-      if (!isValid) {
-        return { error: t('common_password_does_not_match') };
+      try {
+        const isValid = await verifyPassword(password);
+        if (!isValid) {
+          return { error: t('common_password_does_not_match') };
+        }
+      } catch (err) {
+        return {
+          error: isPasswordRateLimitError(err)
+            ? err.message
+            : t('common_password_verification_failed'),
+        };
       }
 
       try {

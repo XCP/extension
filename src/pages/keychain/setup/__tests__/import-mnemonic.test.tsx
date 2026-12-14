@@ -320,4 +320,32 @@ describe("ImportMnemonicPage", () => {
       );
     });
   });
+
+  it("disables browser autofill and spellcheck on mnemonic word and password inputs", () => {
+    render(<ImportMnemonicPage />);
+    for (let i = 1; i <= 12; i++) {
+      const input = screen.getByLabelText(`Word ${i}`, { selector: "input" });
+      expect(input).toHaveAttribute("autocomplete", "off");
+      expect(input).toHaveAttribute("spellcheck", "false");
+      expect(input).toHaveAttribute("autocorrect", "off");
+      expect(input).toHaveAttribute("autocapitalize", "off");
+    }
+
+    completeForm();
+    const passwordInput = screen.getByPlaceholderText("Confirm your password");
+    expect(passwordInput).toHaveAttribute("autocomplete", "off");
+    expect(passwordInput).toHaveAttribute("spellcheck", "false");
+    expect(passwordInput).toHaveAttribute("autocorrect", "off");
+    expect(passwordInput).toHaveAttribute("autocapitalize", "off");
+  });
+
+  it("surfaces rate-limit errors from verifyPassword in the error alert", async () => {
+    mockVerifyPassword.mockRejectedValueOnce(new Error("Too many password attempts. Try again in 30 seconds."));
+    render(<ImportMnemonicPage />);
+    completeForm();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByText("Too many password attempts. Try again in 30 seconds.");
+    expect(mockCreateMnemonicWallet).not.toHaveBeenCalled();
+  });
 });

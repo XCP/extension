@@ -122,4 +122,13 @@ describe('private key import clipboard cleanup', () => {
     expect(readText).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('surfaces rate-limit errors from verifyPassword in the error alert', async () => {
+    verifyPassword.mockRejectedValueOnce(new Error('Too many password attempts. Try again in 15 seconds.'));
+    await fillForm();
+    submit();
+    await screen.findByText('Too many password attempts. Try again in 15 seconds.');
+    expect(createPrivateKeyWallet).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

@@ -42,16 +42,22 @@ export function generateNewMnemonic(strength: 128 | 256 = 128): string {
  */
 export function encodeWIF(privateKeyHex: string, compressed = true): string {
   const privBytes = hexToBytes(privateKeyHex);
-  if (privBytes.length !== 32) {
-    throw new Error('Private key must be 32 bytes');
+  let payload: Uint8Array | null = null;
+  try {
+    if (privBytes.length !== 32) {
+      throw new Error('Private key must be 32 bytes');
+    }
+
+    // Build the WIF payload: version byte (0x80) + private key + optional compression flag (0x01)
+    payload = compressed
+      ? new Uint8Array([0x80, ...privBytes, 0x01])
+      : new Uint8Array([0x80, ...privBytes]);
+
+    return base58check.encode(payload);
+  } finally {
+    privBytes.fill(0);
+    payload?.fill(0);
   }
-
-  // Build the WIF payload: version byte (0x80) + private key + optional compression flag (0x01)
-  const payload = compressed
-    ? new Uint8Array([0x80, ...privBytes, 0x01])
-    : new Uint8Array([0x80, ...privBytes]);
-
-  return base58check.encode(payload);
 }
 
 /**
@@ -63,15 +69,21 @@ export function encodeWIF(privateKeyHex: string, compressed = true): string {
  */
 export function decodeWIF(wif: string): { privateKey: string; compressed: boolean } {
   const decoded = base58check.decode(wif);
-  if (decoded[0] !== 0x80) {
-    throw new Error('Invalid WIF version byte');
+  let privBytes: Uint8Array | null = null;
+  try {
+    if (decoded[0] !== 0x80) {
+      throw new Error('Invalid WIF version byte');
+    }
+    const compressed = decoded.length === 34;
+    privBytes = decoded.slice(1, 33);
+    return {
+      privateKey: bytesToHex(privBytes),
+      compressed,
+    };
+  } finally {
+    decoded.fill(0);
+    privBytes?.fill(0);
   }
-  const compressed = decoded.length === 34;
-  const privBytes = decoded.slice(1, 33);
-  return {
-    privateKey: bytesToHex(privBytes),
-    compressed,
-  };
 }
 
 /**
@@ -81,11 +93,14 @@ export function decodeWIF(wif: string): { privateKey: string; compressed: boolea
  * @returns True if valid, false otherwise.
  */
 export function isWIF(key: string): boolean {
+  let decoded: Uint8Array | null = null;
   try {
-    const decoded = base58check.decode(key);
+    decoded = base58check.decode(key);
     return decoded[0] === 0x80 && (decoded.length === 33 || decoded.length === 34);
   } catch {
     return false;
+  } finally {
+    decoded?.fill(0);
   }
 }
 
@@ -98,12 +113,15 @@ export function isWIF(key: string): boolean {
  * @throws Error if the private key is invalid.
  */
 export function getPublicKeyFromPrivateKey(privateKeyHex: string, compressed = true): string {
+  let privBytes: Uint8Array | null = null;
   try {
-    const privBytes = hexToBytes(privateKeyHex);
+    privBytes = hexToBytes(privateKeyHex);
     const pubKey = secp256k1.getPublicKey(privBytes, compressed);
     return bytesToHex(pubKey);
   } catch {
     throw new Error('Invalid private key');
+  } finally {
+    privBytes?.fill(0);
   }
 }
 
@@ -140,10 +158,20 @@ export function getPrivateKeyFromMnemonic(
   addressFormat: AddressFormat
 ): string {
   const seed: Uint8Array = getSeedFromMnemonic(mnemonic, addressFormat);
-  const root = HDKey.fromMasterSeed(seed);
-  const child = root.derive(path);
-  if (!child.privateKey) {
-    throw new Error('Unable to derive private key');
+  let root: HDKey | null = null;
+  let child: HDKey | null = null;
+  try {
+    root = HDKey.fromMasterSeed(seed);
+    child = root.derive(path);
+    if (!child.privateKey) {
+      throw new Error('Unable to derive private key');
+    }
+    return bytesToHex(child.privateKey);
+  } finally {
+    seed.fill(0);
+    if (child && child !== root) {
+      child.wipePrivateData();
+    }
+    root?.wipePrivateData();
   }
-  return bytesToHex(child.privateKey);
 }

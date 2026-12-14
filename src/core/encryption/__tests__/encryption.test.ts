@@ -78,6 +78,13 @@ describe('encryption.ts', () => {
         );
       });
 
+      it('should reject iterations above 10,000,000', async () => {
+        const salt = generateRandomBytes(MIN_SALT_SIZE);
+        await expect(deriveKey(VALID_PASSWORD, salt, 10_000_001)).rejects.toThrow(
+          'PBKDF2 iterations must not exceed 10000000'
+        );
+      });
+
       it('should reject non-integer iterations', async () => {
         const salt = generateRandomBytes(MIN_SALT_SIZE);
         await expect(deriveKey(VALID_PASSWORD, salt, 600000.5)).rejects.toThrow(
@@ -183,6 +190,11 @@ describe('encryption.ts', () => {
       it('validates KDF descriptors for both PBKDF2 and Argon2id', () => {
         expect(isValidKdf({ iterations: 600_000 })).toBe(true);
         expect(isValidKdf({ algorithm: 'pbkdf2-sha256', iterations: 600_000 })).toBe(true);
+        expect(isValidKdf({ iterations: 500_000 })).toBe(true);
+        expect(isValidKdf({ iterations: 10_000_000 })).toBe(true);
+        expect(isValidKdf({ iterations: 1 })).toBe(false);
+        expect(isValidKdf({ iterations: 499_999 })).toBe(false);
+        expect(isValidKdf({ iterations: 10_000_001 })).toBe(false);
         expect(isValidKdf(DEFAULT_ARGON2_KDF)).toBe(true);
         expect(isValidKdf({ algorithm: 'argon2id', m: 1024, t: 2, p: 1 })).toBe(false);
         expect(isValidKdf({ algorithm: 'unknown', iterations: 600_000 })).toBe(false);

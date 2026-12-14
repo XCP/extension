@@ -18,9 +18,11 @@ vi.mock("@/contexts/header-context", () => ({
   }),
 }));
 
+const mockKeychainExists = vi.hoisted(() => ({ value: false }));
+
 vi.mock("@/contexts/wallet-context", () => ({
   useWallet: () => ({
-    keychainExists: false,
+    keychainExists: mockKeychainExists.value,
     createMnemonicWallet: mockCreateMnemonicWallet,
     verifyPassword: mockVerifyPassword,
   }),
@@ -46,6 +48,8 @@ function getDisplayedMnemonic(): string {
 describe("CreateMnemonicPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGenerateNewMnemonic.mockReset();
+    mockKeychainExists.value = false;
   });
 
   it("creates the wallet with the recovery phrase shown to the user", async () => {
@@ -69,5 +73,38 @@ describe("CreateMnemonicPage", () => {
     await waitFor(() => {
       expect(mockCreateMnemonicWallet).toHaveBeenCalledWith(displayedMnemonic, "TestPassword123!");
     });
+  });
+
+  it("does not render recovery phrase words into the DOM before reveal", () => {
+    const secretMnemonic = "abandon ability able about above absent absorb abstract absurd abuse access accident";
+    mockGenerateNewMnemonic.mockReturnValueOnce(secretMnemonic);
+
+    render(<CreateMnemonicPage />);
+
+    for (const word of secretMnemonic.split(" ")) {
+      expect(screen.queryByText(word)).not.toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Reveal recovery phrase" }));
+    expect(getDisplayedMnemonic()).toBe(secretMnemonic);
+  });
+
+  it("surfaces rate-limit errors from verifyPassword without crashing when adding to an existing keychain", async () => {
+    mockKeychainExists.value = true;
+    mockGenerateNewMnemonic.mockReturnValueOnce(
+      "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+    );
+    mockVerifyPassword.mockRejectedValueOnce(new Error("Too many password attempts. Try again in 42 seconds."));
+
+    render(<CreateMnemonicPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Reveal recovery phrase" }));
+    fireEvent.click(screen.getByLabelText(/I have saved my secret recovery phrase/i));
+    fireEvent.change(screen.getByPlaceholderText("Confirm your password"), {
+      target: { value: "TestPassword123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    await screen.findByText("Too many password attempts. Try again in 42 seconds.");
+    expect(mockCreateMnemonicWallet).not.toHaveBeenCalled();
   });
 });

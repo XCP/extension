@@ -246,7 +246,7 @@ walletTest.describe('Show Private Key Page (/secrets/show-private-key)', () => {
     await expect(wifTitle).toBeVisible({ timeout: 5000 });
   });
 
-  walletTest('private key display is clickable to copy', async ({ page }) => {
+  walletTest('private key display is read-only and does not copy on click', async ({ page }) => {
     const walletId = await getPrivateKeyRoute(page);
 
     await page.goto(page.url().replace(/\/index.*/, `/keychain/secrets/show-private-key/${walletId}`));
@@ -255,9 +255,10 @@ walletTest.describe('Show Private Key Page (/secrets/show-private-key)', () => {
     await unlock.passwordInput(page).fill(TEST_PASSWORD);
     await secrets.revealButton(page).click();
 
-    // Private key display should have role="button" for copy
     const keyDisplay = secrets.privateKeyDisplay(page);
     await expect(keyDisplay).toBeVisible({ timeout: 5000 });
+    await keyDisplay.click();
+    await expect(page.locator('text="Copied!"')).toHaveCount(0);
   });
 
   walletTest('private key starts with valid WIF prefix', async ({ page }) => {

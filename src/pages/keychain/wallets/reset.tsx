@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { useNavigate } from "react-router";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -7,7 +6,7 @@ import { ErrorAlert } from "@/components/ui/error-alert";
 import { PasswordInput } from "@/components/ui/inputs/password-input";
 import { useHeader } from "@/contexts/header-context";
 import { useWallet } from "@/contexts/wallet-context";
-import { MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
+import { isPasswordRateLimitError, MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
 
 import { t } from '@/i18n';
 
@@ -20,9 +19,11 @@ function ResetWalletPage() {
   const navigate = useNavigate();
   const { setHeaderProps } = useHeader();
   const { resetKeychain, verifyPassword } = useWallet();
-  const { pending } = useFormStatus();
 
   const [submissionError, setSubmissionError] = useState("");
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const wasPendingRef = useRef(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,7 +37,15 @@ function ResetWalletPage() {
     passwordInputRef.current?.focus();
   }, []);
 
-  async function handleFormAction(formData: FormData) {
+  useEffect(() => {
+    if (wasPendingRef.current && !pending) {
+      passwordInputRef.current?.focus();
+    }
+    wasPendingRef.current = pending;
+  }, [pending]);
+
+  async function handleSubmit(formData: FormData) {
+    if (pendingRef.current) return;
     setSubmissionError("");
 
     const password = formData.get("password") as string;
@@ -48,23 +57,35 @@ function ResetWalletPage() {
       setSubmissionError(t('common_password_must_be_at_least', [String(MIN_PASSWORD_LENGTH)]));
       return;
     }
+
+    pendingRef.current = true;
+    setPending(true);
     try {
-      const isValid = await verifyPassword(password);
-      if (!isValid) {
-        setSubmissionError(t('common_password_does_not_match'));
+      try {
+        const isValid = await verifyPassword(password);
+        if (!isValid) {
+          if (passwordInputRef.current) passwordInputRef.current.value = "";
+          setSubmissionError(t('common_password_does_not_match'));
+          return;
+        }
+      } catch (err) {
+        if (passwordInputRef.current) passwordInputRef.current.value = "";
+        setSubmissionError(
+          isPasswordRateLimitError(err) ? err.message : t('common_password_verification_failed')
+        );
         return;
       }
-    } catch {
-      setSubmissionError(t('common_password_verification_failed'));
-      return;
-    }
 
-    try {
-      await resetKeychain(password);
-      void navigate(PATHS.SUCCESS);
-    } catch (err) {
-      console.error("Error resetting wallet:", err);
-      setSubmissionError(t('wallets_reset_failed_to_reset_wallet_please'));
+      try {
+        await resetKeychain(password);
+        void navigate(PATHS.SUCCESS);
+      } catch (err) {
+        console.error("Error resetting wallet:", err);
+        setSubmissionError(t('wallets_reset_failed_to_reset_wallet_please'));
+      }
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
     }
   }
 
@@ -72,7 +93,14 @@ function ResetWalletPage() {
     <section className="flex flex-col h-full p-4" aria-labelledby="reset-wallet-title">
       <h2 id="reset-wallet-title" className="sr-only text-2xl font-bold mb-2">{t('common_reset_wallet')}</h2>
       {submissionError && <ErrorAlert message={submissionError} onClose={() => setSubmissionError("")} />}
-      <form action={handleFormAction} className="flex flex-col items-center justify-center flex-grow" aria-describedby="reset-wallet-warning">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSubmit(new FormData(e.currentTarget));
+        }}
+        className="flex flex-col items-center justify-center flex-grow"
+        aria-describedby="reset-wallet-warning"
+      >
         <Banner
           id="reset-wallet-warning"
           severity="danger"

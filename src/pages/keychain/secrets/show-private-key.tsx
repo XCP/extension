@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { useNavigate, useParams } from "react-router";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -22,7 +21,6 @@ export default function ShowPrivateKeyPage(): ReactElement {
   const navigate = useNavigate();
   const { setHeaderProps } = useHeader();
   const { selectWallet, revealSecret, wallets } = useWallet();
-  const { pending } = useFormStatus();
 
   const [privateKey, setPrivateKey] = useState("");
   const [walletType, setWalletType] = useState<"mnemonic" | "privateKey" | "hardware" | null>(null);
@@ -30,6 +28,7 @@ export default function ShowPrivateKeyPage(): ReactElement {
 
   const {
     isRevealed: isConfirmed,
+    isPending: pending,
     submissionError,
     setSubmissionError,
     clearError,
@@ -37,6 +36,7 @@ export default function ShowPrivateKeyPage(): ReactElement {
     formAction: handleFormAction,
   } = useSecretReveal({
     walletId,
+    onHide: () => setPrivateKey(""),
     reveal: async (password) => {
       let wif: string | null;
       try {
@@ -93,7 +93,7 @@ export default function ShowPrivateKeyPage(): ReactElement {
   }, [walletId, wallets, setHeaderProps, navigate, setSubmissionError]);
 
   const handleCopyPrivateKey = async () => {
-    // useCopyToClipboard auto-clears the clipboard after 30 seconds
+    // Best-effort clipboard clear after 30s while this document remains open.
     await copy(privateKey);
   };
 
@@ -102,7 +102,13 @@ export default function ShowPrivateKeyPage(): ReactElement {
       <h2 id="show-private-key-title" className="sr-only">{t('common_show_private_key')}</h2>
       {submissionError && <ErrorAlert message={submissionError} onClose={clearError} />}
       {!isConfirmed ? (
-        <form action={handleFormAction} className="flex flex-col items-center justify-center flex-grow">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleFormAction(new FormData(e.currentTarget));
+          }}
+          className="flex flex-col items-center justify-center flex-grow"
+        >
           <Banner
             severity="warning"
             className="max-w-md w-full mb-6"
@@ -130,15 +136,12 @@ export default function ShowPrivateKeyPage(): ReactElement {
                 {t('secrets_show_private_key_this_is_your_private_key')}
               </p>
             </div>
-            <button type="button"
-              onClick={() => void handleCopyPrivateKey()}
-              // Distinct from the button below, which copies the same thing: two
-              // controls sharing one accessible name is ambiguous to announce.
-              aria-label={t('secrets_show_private_key_copy_the_private_key_shown')}
-              className="block w-full text-left font-mono text-sm bg-white border border-gray-200 rounded-lg p-4 break-all text-gray-800 select-all cursor-pointer hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors duration-200"
+            <div
+              data-testid="private-key-display"
+              className="block w-full text-left font-mono text-sm bg-white border border-gray-200 rounded-lg p-4 break-all text-gray-800 select-none"
             >
               {privateKey}
-            </button>
+            </div>
             <Button
               onClick={() => void handleCopyPrivateKey()}
               color="blue"

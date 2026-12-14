@@ -1,3 +1,4 @@
+import { HDKey } from '@scure/bip32';
 import { describe, expect, it, vi } from 'vitest';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
 import {
@@ -5,10 +6,11 @@ import {
   encodeWIF,
   generateNewMnemonic,
   getAddressFromPrivateKey,
-  getPrivateKeyFromMnemonic, 
+  getPrivateKeyFromMnemonic,
   getPublicKeyFromPrivateKey,
   isWIF
 } from '@/core/bitcoin/privateKey';
+import { getCounterwalletSeed } from '@/core/counterwallet/mnemonic';
 
 vi.mock('@/core/counterwallet/mnemonic', () => ({
   getCounterwalletSeed: vi.fn(() => new Uint8Array(64).fill(1))
@@ -397,6 +399,49 @@ describe('Private Key Utilities', () => {
       
       expect(publicKey).toHaveLength(66); // Compressed public key
       expect(publicKey.startsWith('02') || publicKey.startsWith('03')).toBe(true);
+    });
+  });
+
+  describe('buffer wiping', () => {
+    it('zeroes temporary seed and HDKey private data in getPrivateKeyFromMnemonic', () => {
+      const seed = new Uint8Array(64).fill(0xab);
+      vi.mocked(getCounterwalletSeed).mockReturnValueOnce(seed);
+      const wipeSpy = vi.spyOn(HDKey.prototype, 'wipePrivateData');
+      try {
+        const key = getPrivateKeyFromMnemonic(
+          'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',
+          "m/0'/0/0",
+          AddressFormat.Counterwallet
+        );
+        expect(key).toHaveLength(64);
+        expect(Array.from(seed).every((byte) => byte === 0)).toBe(true);
+        expect(wipeSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        wipeSpy.mockRestore();
+      }
+    });
+
+    it('zeroes temporary key buffers in encodeWIF, decodeWIF, isWIF, and getPublicKeyFromPrivateKey', () => {
+      const fillSpy = vi.spyOn(Uint8Array.prototype, 'fill');
+      try {
+        const privateKeyHex = '1e99423a4ed27608a15a2616a2b0e9e52ced330ac530edcc32c8ffc6a526aedd';
+        const wif = encodeWIF(privateKeyHex, true);
+        expect(fillSpy).toHaveBeenCalledWith(0);
+
+        fillSpy.mockClear();
+        decodeWIF(wif);
+        expect(fillSpy).toHaveBeenCalledWith(0);
+
+        fillSpy.mockClear();
+        expect(isWIF(wif)).toBe(true);
+        expect(fillSpy).toHaveBeenCalledWith(0);
+
+        fillSpy.mockClear();
+        getPublicKeyFromPrivateKey(privateKeyHex, true);
+        expect(fillSpy).toHaveBeenCalledWith(0);
+      } finally {
+        fillSpy.mockRestore();
+      }
     });
   });
 });
