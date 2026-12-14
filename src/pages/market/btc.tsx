@@ -60,10 +60,10 @@ function BtcPriceContent({ currency }: { currency: FiatCurrency }): ReactElement
   const currencySymbol = CURRENCY_INFO[currency].symbol;
 
   // Load stats
-  const loadStats = useCallback(async (curr: FiatCurrency) => {
+  const loadStats = useCallback(async (curr: FiatCurrency, forceRefresh = false) => {
     setStatsError(false);
     try {
-      const statsData = await getBtc24hStats(curr);
+      const statsData = await (forceRefresh ? getBtc24hStats(curr, true) : getBtc24hStats(curr));
       if (statsData) {
         setStats(statsData);
       } else {
@@ -79,12 +79,12 @@ function BtcPriceContent({ currency }: { currency: FiatCurrency }): ReactElement
   // Only the latest chart request may update state, so a slow response for a
   // range the user has since left cannot overwrite the selected range's data.
   const chartRequestId = useRef(0);
-  const loadChartData = useCallback(async (timeRange: TimeRange, curr: FiatCurrency) => {
+  const loadChartData = useCallback(async (timeRange: TimeRange, curr: FiatCurrency, forceRefresh = false) => {
     const requestId = ++chartRequestId.current;
     setChartLoading(true);
     setChartError(false);
     try {
-      const history = await getBtcPriceHistory(timeRange, curr);
+      const history = await (forceRefresh ? getBtcPriceHistory(timeRange, curr, true) : getBtcPriceHistory(timeRange, curr));
       if (requestId !== chartRequestId.current) return;
       setPriceHistory(history);
     } catch (err) {
@@ -115,7 +115,7 @@ function BtcPriceContent({ currency }: { currency: FiatCurrency }): ReactElement
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([loadStats(currency), loadChartData(range, currency)]);
+      await Promise.all([loadStats(currency, true), loadChartData(range, currency, true)]);
     } finally {
       setIsRefreshing(false);
     }

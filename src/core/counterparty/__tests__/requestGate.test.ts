@@ -271,4 +271,68 @@ describe('RequestGate', () => {
     finish[3]!();
     await expect(results).resolves.toEqual([1, 2, 3, 4]);
   });
+
+  it('does not double-escalate backoff when concurrent requests fail with 429 in the same wave', async () => {
+    const clock = fakeClock();
+    const gate = new RequestGate({
+      maxInFlight: 2,
+      defaultCooldownMs: 2_000,
+      maxRetries: 1,
+      now: clock.now,
+      sleep: clock.sleep,
+      random: () => 0,
+    });
+
+    const rejects: Array<() => void> = [];
+    let req1Calls = 0;
+    let req2Calls = 0;
+    const p1 = gate.run(() => {
+      req1Calls += 1;
+      if (req1Calls === 1) {
+        return new Promise<string>((_, reject) => rejects.push(() => reject(new Error('429'))));
+      }
+      return Promise.resolve('ok1');
+    }, refused);
+    const p2 = gate.run(() => {
+      req2Calls += 1;
+      if (req2Calls === 1) {
+        return new Promise<string>((_, reject) => rejects.push(() => reject(new Error('429'))));
+      }
+      return Promise.resolve('ok2');
+    }, refused);
+
+    await flush();
+    expect(rejects).toHaveLength(2);
+
+    // Both concurrent requests from the same wave get 429; backoff must stay 2s, not jump to 4s.
+    rejects[0]!();
+    rejects[1]!();
+    await flush();
+
+    await clock.advance(2_000);
+    await expect(Promise.all([p1, p2])).resolves.toEqual(['ok1', 'ok2']);
+  });
+
+  it('caps server Retry-After when maxServerCooldownMs is configured', async () => {
+    const clock = fakeClock();
+    const gate = new RequestGate({
+      maxServerCooldownMs: 60_000,
+      now: clock.now,
+      sleep: clock.sleep,
+      random: () => 0,
+    });
+    let calls = 0;
+    const result = gate.run(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('429 86400000');
+      return 'ok';
+    }, refused);
+
+    await flush();
+    await clock.advance(59_999);
+    expect(calls).toBe(1);
+    await clock.advance(1);
+    expect(calls).toBe(2);
+    await expect(result).resolves.toBe('ok');
+  });
 });

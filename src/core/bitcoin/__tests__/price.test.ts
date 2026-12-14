@@ -473,4 +473,51 @@ describe('Bitcoin Price Utilities', () => {
       expect(typeof testData.bitcoin.usd).toBe('number');
     });
   });
+
+  describe('history sanitization and forceRefresh', () => {
+    it('filters non-numeric CoinCap history entries instead of returning NaN prices', async () => {
+      vi.resetModules();
+      const { getBtcPriceHistory } = await import('@/core/bitcoin/price');
+
+      mockedGet
+        .mockRejectedValueOnce(new Error('CoinGecko down'))
+        .mockResolvedValueOnce(
+          mockApiResponse({
+            data: [
+              { time: 1_700_000_000_000, priceUsd: '60000.5' },
+              { time: 1_700_000_060_000, priceUsd: 'not-a-number' },
+              { time: 1_700_000_120_000, priceUsd: '60100.0' },
+            ],
+          }),
+        );
+
+      const history = await getBtcPriceHistory('24h', 'usd');
+      expect(history).toEqual([
+        { timestamp: 1_700_000_000_000, price: 60000.5 },
+        { timestamp: 1_700_000_120_000, price: 60100 },
+      ]);
+      expect(history.every((p) => Number.isFinite(p.price))).toBe(true);
+    });
+
+    it('bypasses fresh cache on forceRefresh for both stats and history', async () => {
+      vi.resetModules();
+      const { getBtc24hStats, getBtcPriceHistory } = await import('@/core/bitcoin/price');
+
+      mockedGet
+        .mockResolvedValueOnce(mockApiResponse({ bitcoin: { usd: 50000, usd_24h_change: 1.5 } }))
+        .mockResolvedValueOnce(mockApiResponse({ bitcoin: { usd: 51000, usd_24h_change: 2.5 } }));
+
+      expect((await getBtc24hStats('usd'))?.price).toBe(50000);
+      expect((await getBtc24hStats('usd'))?.price).toBe(50000); // cached
+      expect((await getBtc24hStats('usd', true))?.price).toBe(51000); // forceRefresh
+
+      mockedGet
+        .mockResolvedValueOnce(mockApiResponse({ prices: [[1_700_000_000_000, 50000]] }))
+        .mockResolvedValueOnce(mockApiResponse({ prices: [[1_700_000_060_000, 51000]] }));
+
+      expect((await getBtcPriceHistory('24h', 'usd'))[0]?.price).toBe(50000);
+      expect((await getBtcPriceHistory('24h', 'usd'))[0]?.price).toBe(50000); // cached
+      expect((await getBtcPriceHistory('24h', 'usd', true))[0]?.price).toBe(51000); // forceRefresh
+    });
+  });
 });

@@ -1,8 +1,8 @@
-import { apiClient } from '@/core/api/client';
+import { API_TIMEOUTS, apiClient } from '@/core/api/client';
 import { runCounterpartyRequest } from '@/core/counterparty/api';
 import {
   clearSharedApiCacheMatching,
-  getCachedApiValue,
+  getCachedApiEntry,
   setCachedApiValue,
 } from '@/core/counterparty/apiCache';
 import { CounterpartyApiError } from '@/core/errors';
@@ -129,17 +129,24 @@ export async function fetchCounterpartyServerInfo(): Promise<ServerInfo> {
   }
 
   const cacheKey = `${CAPABILITY_CACHE_PREFIX}${apiBase}`;
-  const persisted = await getCachedApiValue<ServerInfo>(cacheKey);
+  const persisted = await getCachedApiEntry<ServerInfo>(cacheKey);
   if (persisted) {
-    cachedServerInfo = { apiBase, serverInfo: persisted, timestamp: Date.now() };
-    return persisted;
+    cachedServerInfo = {
+      apiBase,
+      serverInfo: persisted.data,
+      timestamp: persisted.timestamp,
+    };
+    return persisted.data;
   }
 
   const existing = inFlightServerInfo.get(apiBase);
   if (existing) return existing;
 
   const pending = (async (): Promise<ServerInfo> => {
-    const request = () => apiClient.get<{ result?: ServerInfo }>(`${apiBase}/v2/`);
+    const request = () => apiClient.get<{ result?: ServerInfo }>(`${apiBase}/v2/`, {
+      retries: 1,
+      timeout: API_TIMEOUTS?.QUICK ?? 10_000,
+    });
     const response = typeof runCounterpartyRequest === 'function'
       ? await runCounterpartyRequest(request)
       : await request();

@@ -1,10 +1,15 @@
 /**
- * Utilities for fetching the current Bitcoin block height from various sources.
- * Implements caching and fallback mechanisms similar to fee rate fetching.
+ * Utilities for fetching the current Bitcoin block height with sticky Esplora failover.
  */
 
 import { CacheTTL, TTLCache } from '@/core/api/cache';
 import { apiClient } from '@/core/api/client';
+import {
+  ESPLORA_FALLBACK_TIMEOUT_MS,
+  fetchEsplora,
+  resetEsploraHealth,
+  TRUSTED_ESPLORA_BASES,
+} from '@/core/bitcoin/esplora';
 import { DataFetchError } from '@/core/errors';
 
 /**
@@ -15,22 +20,33 @@ import { DataFetchError } from '@/core/errors';
 const blockHeightCache = new TTLCache<number>(CacheTTL.VERY_LONG);
 let inflightRequest: Promise<number> | null = null;
 
+function parsePositiveBlockHeight(data: unknown): number | null {
+  const raw = typeof data === 'number' ? String(data) : typeof data === 'string' ? data.trim() : '';
+  if (!/^\d+$/.test(raw)) return null;
+  const height = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(height) && height > 0 ? height : null;
+}
+
 /**
  * Clears the block height cache. Useful for testing.
  */
 export function clearBlockHeightCache(): void {
   blockHeightCache.invalidate();
   inflightRequest = null;
+  resetEsploraHealth();
 }
 
 /**
  * Fetch block height from Blockstream API
  */
 export async function fetchFromBlockstream(): Promise<number> {
-  const response = await apiClient.get<string>('https://blockstream.info/api/blocks/tip/height', { retries: 0, reportStatus: false });
-  const data = String(response.data);
-  const height = parseInt(data, 10);
-  if (Number.isNaN(height)) {
+  const response = await apiClient.get<string>('https://blockstream.info/api/blocks/tip/height', {
+    retries: 0,
+    reportStatus: false,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+  });
+  const height = parsePositiveBlockHeight(response.data);
+  if (height === null) {
     throw new DataFetchError('Invalid block height data', 'blockstream.info', {
       endpoint: '/api/blocks/tip/height',
     });
@@ -42,10 +58,13 @@ export async function fetchFromBlockstream(): Promise<number> {
  * Fetch block height from Mempool.space API
  */
 export async function fetchFromMempoolSpace(): Promise<number> {
-  const response = await apiClient.get<string>('https://mempool.space/api/blocks/tip/height', { retries: 0, reportStatus: false });
-  const data = String(response.data);
-  const height = parseInt(data, 10);
-  if (Number.isNaN(height)) {
+  const response = await apiClient.get<string>('https://mempool.space/api/blocks/tip/height', {
+    retries: 0,
+    reportStatus: false,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+  });
+  const height = parsePositiveBlockHeight(response.data);
+  if (height === null) {
     throw new DataFetchError('Invalid block height data', 'mempool.space', {
       endpoint: '/api/blocks/tip/height',
     });
@@ -57,10 +76,13 @@ export async function fetchFromMempoolSpace(): Promise<number> {
  * Fetch block height from Blockchain.info API
  */
 export async function fetchFromBlockchainInfo(): Promise<number> {
-  const response = await apiClient.get<string>('https://blockchain.info/q/getblockcount', { retries: 0, reportStatus: false });
-  const data = String(response.data);
-  const height = parseInt(data, 10);
-  if (Number.isNaN(height)) {
+  const response = await apiClient.get<string>('https://blockchain.info/q/getblockcount', {
+    retries: 0,
+    reportStatus: false,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+  });
+  const height = parsePositiveBlockHeight(response.data);
+  if (height === null) {
     throw new DataFetchError('Invalid block height data', 'blockchain.info', {
       endpoint: '/q/getblockcount',
     });
@@ -68,79 +90,32 @@ export async function fetchFromBlockchainInfo(): Promise<number> {
   return height;
 }
 
-// Ordered list of block height fetchers
-const blockHeightFetchers: Array<() => Promise<number>> = [
-  fetchFromMempoolSpace,
-  fetchFromBlockstream,
-  fetchFromBlockchainInfo,
-];
-
 /**
- * Attempts to fetch the current block height from multiple sources using Promise.race
- * Returns the first successful response.
- *
- * @returns The current block height
- * @throws {DataFetchError} If all sources fail
- */
-export async function fetchBlockHeightRace(): Promise<number> {
-  const fetchPromises = blockHeightFetchers.map((fetcher) => fetcher());
-
-  try {
-    // Use Promise.any which returns the first fulfilled promise, ignoring rejections until all reject
-    return await Promise.any(fetchPromises);
-  } catch (error) {
-    console.error('Error in block height race:', error);
-    throw new DataFetchError('Failed to fetch block height from any source', 'block-height');
-  }
-}
-
-/**
- * Attempts to fetch block height from multiple APIs sequentially.
- * If no source returns valid data, an error is thrown.
- *
- * @returns The current block height
- * @throws {DataFetchError} If all sources fail
- */
-export async function fetchBlockHeightSequential(): Promise<number> {
-  for (const fetcher of blockHeightFetchers) {
-    try {
-      const height = await fetcher();
-      if (typeof height === 'number' && height > 0) {
-        return height;
-      }
-    } catch (error) {
-      console.error(error);
-      continue;
-    }
-  }
-  throw new DataFetchError('Unable to fetch block height from any source', 'block-height');
-}
-
-/**
- * Internal fetch function with fallbacks.
- * Tries race approach first, then sequential if race fails.
+ * Internal fetch function with sticky Esplora failover and blockchain.info fallback.
+ * Avoids uncanceled multi-host racing and duplicate sequential replays.
  */
 async function fetchBlockHeightWithFallback(): Promise<number> {
-  try {
-    // Try race approach first (fastest response wins)
-    return await fetchBlockHeightRace();
-  } catch (error) {
-    console.error('Race approach failed, trying sequential:', error);
+  const rawEsplora = await fetchEsplora<string | number>('/blocks/tip/height', {
+    bases: TRUSTED_ESPLORA_BASES,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+    validate: (data): data is string | number => parsePositiveBlockHeight(data) !== null,
+  });
+  if (rawEsplora !== null) {
+    const height = parsePositiveBlockHeight(rawEsplora);
+    if (height !== null) return height;
+  }
 
-    // Fall back to sequential approach
-    try {
-      return await fetchBlockHeightSequential();
-    } catch (sequentialError) {
-      console.error('All block height fetching methods failed:', sequentialError);
-      throw new DataFetchError('Failed to fetch current block height', 'block-height');
-    }
+  try {
+    return await fetchFromBlockchainInfo();
+  } catch (error) {
+    console.error('All block height fetching methods failed:', error);
+    throw new DataFetchError('Failed to fetch current block height', 'block-height');
   }
 }
 
 /**
  * Gets the current block height, using cache if available and not expired.
  * Deduplicates concurrent requests - only one API call when multiple callers request simultaneously.
- * Falls back to sequential fetching if race approach fails.
  *
  * @param forceRefresh - If true, ignores cache and fetches fresh data
  * @returns The current block height

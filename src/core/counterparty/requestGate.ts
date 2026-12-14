@@ -48,6 +48,8 @@ export interface RequestGateOptions {
   defaultCooldownMs?: number;
   /** Ceiling for generated backoff before jitter; never caps a server deadline. */
   maxCooldownMs?: number;
+  /** Optional ceiling for server-supplied Retry-After deadlines (before jitter). */
+  maxServerCooldownMs?: number;
   /** How many times one request is sent again after being refused. */
   maxRetries?: number;
   now?: () => number;
@@ -58,6 +60,7 @@ export class RequestGate {
   private readonly maxInFlight: number;
   private readonly defaultCooldownMs: number;
   private readonly maxCooldownMs: number;
+  private readonly maxServerCooldownMs?: number;
   private readonly maxRetries: number;
   private readonly jitter: number;
   private readonly random: () => number;
@@ -69,6 +72,7 @@ export class RequestGate {
   private readonly priorityWaiting: Array<() => void> = [];
   private holdUntil = 0;
   private refusalsInARow = 0;
+  private cooldownWave = 0;
 
   constructor(options: RequestGateOptions = {}) {
     // Measured against api.counterparty.io by sustaining load and counting what
@@ -82,6 +86,7 @@ export class RequestGate {
     this.random = options.random ?? Math.random;
     this.defaultCooldownMs = options.defaultCooldownMs ?? 2_000;
     this.maxCooldownMs = options.maxCooldownMs ?? 30_000;
+    this.maxServerCooldownMs = options.maxServerCooldownMs;
     this.maxRetries = options.maxRetries ?? 2;
     this.now = options.now ?? (() => Date.now());
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -100,15 +105,17 @@ export class RequestGate {
       // The slot is taken before the cooldown wait, so a burst that arrives during a cooldown
       // is still released a few at a time once it ends, never all at once.
       await this.acquire(options.priority === true);
+      let wave = this.cooldownWave;
       try {
         await this.waitForCooldown();
+        wave = this.cooldownWave;
         const result = await request();
         this.refusalsInARow = 0;
         return result;
       } catch (error) {
         const refused = refusal(error);
         if (!refused) throw error;
-        this.noteRefusal(refused);
+        this.noteRefusal(refused, wave);
         if (attempt >= this.maxRetries) throw error;
       } finally {
         this.release();
@@ -121,13 +128,28 @@ export class RequestGate {
     return this.holdUntil > this.now();
   }
 
-  private noteRefusal(refusal: RateLimitRefusal): void {
+  private noteRefusal(refusal: RateLimitRefusal, wave: number): void {
+    const asked = refusal.retryAfterMs;
+    const hasServerDeadline = asked !== undefined && Number.isFinite(asked) && asked >= 0;
+    const serverWait = hasServerDeadline
+      ? (this.maxServerCooldownMs !== undefined ? Math.min(asked, this.maxServerCooldownMs) : asked)
+      : undefined;
+
+    // Concurrent requests from the same wave may all receive 429 together; only the first refusal
+    // in a wave advances exponential backoff, while later ones can still extend an explicit
+    // server Retry-After if longer.
+    if (wave < this.cooldownWave) {
+      if (serverWait !== undefined) {
+        const spread = serverWait * (1 + this.jitter * this.random());
+        this.holdUntil = Math.max(this.holdUntil, this.now() + spread);
+      }
+      return;
+    }
+
+    this.cooldownWave += 1;
     this.refusalsInARow += 1;
     const backoff = this.defaultCooldownMs * 2 ** (this.refusalsInARow - 1);
-    const asked = refusal.retryAfterMs;
-    const wait = asked !== undefined && Number.isFinite(asked) && asked >= 0
-      ? asked
-      : Math.min(backoff, this.maxCooldownMs);
+    const wait = serverWait ?? Math.min(backoff, this.maxCooldownMs);
     // Everything the wallet had queued was refused at the same moment, so
     // without this they all return at the same moment and earn the refusal
     // again. Jitter only adds time: Retry-After is a minimum server deadline.

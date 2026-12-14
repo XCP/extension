@@ -8,6 +8,7 @@ const API_BASE_URL = "https://api.xcp.io";
  * a second authoritative copy here is how pagination silently breaks the day the two disagree.
  */
 const DEFAULT_MAX_OUTPUTS_PER_RECOVERY = 420;
+const MAX_CONCURRENT_BATCH_FETCHES = 4;
 
 interface RecoveryOutput {
   txid: string;
@@ -215,10 +216,26 @@ class ConsolidationApiService {
       batchSize === DEFAULT_MAX_OUTPUTS_PER_RECOVERY
         ? probe
         : await this.fetchConsolidationBatch(address, 1, batchSize, includeProtectedStamps);
-    const rest = await Promise.all(
-      Array.from({ length: firstBatch.summary.batches_required - 1 }, (_, index) =>
-        this.fetchConsolidationBatch(address, index + 2, batchSize, includeProtectedStamps),
-      ),
+    const remainingPages = Array.from(
+      { length: Math.max(0, firstBatch.summary.batches_required - 1) },
+      (_, index) => index + 2,
+    );
+    const rest: ConsolidationData[] = [];
+    let cursor = 0;
+    const workerCount = Math.min(MAX_CONCURRENT_BATCH_FETCHES, remainingPages.length);
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (cursor < remainingPages.length) {
+          const index = cursor;
+          cursor += 1;
+          rest[index] = await this.fetchConsolidationBatch(
+            address,
+            remainingPages[index]!,
+            batchSize,
+            includeProtectedStamps,
+          );
+        }
+      }),
     );
     return [firstBatch, ...rest];
   }
@@ -238,6 +255,8 @@ class ConsolidationApiService {
           ? { include_protected_stamps: true }
           : {}),
       },
+      // consolidationRunner already manages bounded reporting retries; disable nested client retries.
+      { retries: 0, reportStatus: false },
     );
     return response.data;
   }
@@ -282,6 +301,7 @@ class ConsolidationApiService {
     try {
       const attempts = await apiClient.get<RecoveryAttemptsResponse>(
         `${API_BASE_URL}/addresses/${encodeURIComponent(address)}/recoveries`,
+        { reportStatus: false },
       );
       rows = attempts.data.recoveries;
     } catch {
@@ -298,6 +318,7 @@ class ConsolidationApiService {
       this.fetchConsolidationBatch(address, 1, 1),
       apiClient.get<RecoveryAttemptsResponse>(
         `${API_BASE_URL}/addresses/${encodeURIComponent(address)}/recoveries`,
+        { reportStatus: false },
       ),
     ]);
     const rows = await this.reconcileWithChain(attempts.data.recoveries);

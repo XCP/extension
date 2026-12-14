@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/core/api/client';
+import {
+  type ApiCacheBacking,
+  clearSharedApiCache,
+  setApiCacheBacking,
+} from '@/core/counterparty/apiCache';
 import { CounterpartyApiError } from '@/core/errors';
 import { getActiveSettings } from '@/core/settings';
 import {
   clearCounterpartyCapabilityCache,
+  fetchCounterpartyServerInfo,
   getCounterpartyFeatureStatus,
   isVersionAtLeast,
   requireCounterpartyFeature,
@@ -60,7 +66,10 @@ describe('counterparty capabilities', () => {
     const status = await getCounterpartyFeatureStatus('ammPools');
 
     expect(status.supported).toBe(true);
-    expect(mockedApiClient.get).toHaveBeenCalledWith(`${mockApiBase}/v2/`);
+    expect(mockedApiClient.get).toHaveBeenCalledWith(`${mockApiBase}/v2/`, {
+      retries: 1,
+      timeout: 10_000,
+    });
   });
 
   it('rejects AMM pools before the minimum API version', async () => {
@@ -131,6 +140,58 @@ describe('counterparty capabilities', () => {
       mockServerInfo({ version: '11.5.0', server_ready: false });
       const status = await getCounterpartyFeatureStatus('taprootReveals');
       expect(status.supported).toBe(false);
+    });
+  });
+
+  describe('cache timestamp preservation and bounded requests', () => {
+    it('preserves the original persisted timestamp instead of resetting TTL on hydration', async () => {
+      vi.useFakeTimers();
+      try {
+        const t0 = 1_700_000_000_000;
+        vi.setSystemTime(t0);
+        const persistedInfo = {
+          server_ready: true,
+          network: 'mainnet',
+          version: '11.5.0',
+          backend_height: 900000,
+          counterparty_height: 952800,
+        };
+        const backing: ApiCacheBacking = {
+          get: vi.fn(async () => ({
+            data: persistedInfo,
+            timestamp: t0 - 4 * 60_000, // 4 minutes old (only 1 minute of 5m TTL left)
+            ttlMs: 5 * 60_000,
+          })) as ApiCacheBacking['get'],
+          set: vi.fn(),
+          clear: vi.fn(),
+          clearMatching: vi.fn(),
+        };
+        setApiCacheBacking(backing);
+
+        const hydrated = await fetchCounterpartyServerInfo();
+        expect(hydrated.version).toBe('11.5.0');
+        expect(mockedApiClient.get).not.toHaveBeenCalled();
+
+        // Advance 2 minutes (entry is now 6 minutes old > 5m TTL): must re-fetch, not serve stale!
+        vi.setSystemTime(t0 + 2 * 60_000);
+        mockServerInfo({ version: '11.6.0' });
+        const refreshed = await fetchCounterpartyServerInfo();
+        expect(refreshed.version).toBe('11.6.0');
+        expect(mockedApiClient.get).toHaveBeenCalledTimes(1);
+      } finally {
+        setApiCacheBacking(null);
+        clearSharedApiCache();
+        vi.useRealTimers();
+      }
+    });
+
+    it('passes explicit bounded retries and quick timeout on /v2/ capability requests', async () => {
+      mockServerInfo({ version: '11.5.0' });
+      await fetchCounterpartyServerInfo();
+      expect(mockedApiClient.get).toHaveBeenCalledWith(`${mockApiBase}/v2/`, {
+        retries: 1,
+        timeout: 10_000,
+      });
     });
   });
 });
