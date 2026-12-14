@@ -17,10 +17,10 @@ sharedWalletTest.describe('View Asset Page (/assets/:asset)', () => {
   async function navigateToAsset(page: any, asset: string) {
     await page.goto(page.url().replace(/\/index.*/, `/assets/${asset}`));
     await page.waitForLoadState('domcontentloaded');
-    // Wait for success state (Asset Details visible means content loaded)
-    // If loading or error, the test will fail with a meaningful message
-    const assetDetails = page.getByText('Asset Details');
-    await expect(assetDetails).toBeVisible({ timeout: 15000 });
+    // Wait for the loaded "Asset Details" heading rather than the case-insensitive substring
+    // in "Loading asset details…", which otherwise resolves before the API response arrives.
+    const assetDetails = page.getByText('Asset Details', { exact: true });
+    await expect(assetDetails).toBeVisible({ timeout: 25000 });
   }
 
   sharedWalletTest('page loads and shows content for XCP asset', async ({ page }) => {
