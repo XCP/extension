@@ -4,6 +4,7 @@
  * reporting remain in ProviderService, before dispatch and around this handler respectively.
  */
 import { generateRequestId } from '@/core/id';
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { analytics } from '@/platform/fathom';
 import { rememberSuccessfulBroadcast } from '@/platform/provider/recentBroadcasts';
@@ -101,7 +102,7 @@ export async function broadcastProviderTransaction(
   }
 
   // Track successful broadcast
-  await analytics.track('transaction_broadcasted');
+  await analytics.track('transaction_broadcasted', undefined, providerMethodPath('xcp_broadcastTransaction'));
 
   return result;
 }

@@ -5,6 +5,7 @@
  */
 
 import { generateRequestId } from '@/core/id';
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { supportsPairedContinuity } from '@/core/requestIdentity';
 import { APPROVAL_WINDOW_FAILED_MESSAGE, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { getSessionGeneration } from '@/platform/auth/sessionManager';
@@ -49,6 +50,7 @@ function awaitSignApproval<T>(opts: {
   expiresAt: number;
   eventPrefix: SignFlowEventPrefix;
   analyticsEvent: string;
+  analyticsPath: string;
   cancelMessage: string;
   timeoutMessage: string;
   mapResult: (flow: CompletedSignFlow) => T;
@@ -94,7 +96,7 @@ function awaitSignApproval<T>(opts: {
         const result = opts.mapResult(flow);
         settled = true;
         cleanup();
-        void analytics.track(opts.analyticsEvent);
+        void analytics.track(opts.analyticsEvent, undefined, opts.analyticsPath);
         resolve(result);
       } catch (error) {
         handleFailure(error);
@@ -206,12 +208,13 @@ export async function runSignFlow<K extends SignFlowKind, T>(args: {
   const authorizeDelivery = (completed: CompletedSignFlow) =>
     assertSignDeliveryAuthorized(completed, args.pairedAddresses ?? false, sessionGeneration,
       supportsPairedContinuity(completed.kind));
+  const analyticsPath = providerMethodPath(args.method);
   if (flow.status === 'completed') {
     const assertDelivery = await authorizeDelivery(flow);
     assertDelivery();
-    void analytics.track(args.approval.analyticsEvent);
+    void analytics.track(args.approval.analyticsEvent, undefined, analyticsPath);
     return mapResult(flow);
   }
-  return awaitSignApproval({ ...args.approval, eventPrefix, mapResult, authorizeDelivery, requestId: flow.id,
+  return awaitSignApproval({ ...args.approval, analyticsPath, eventPrefix, mapResult, authorizeDelivery, requestId: flow.id,
     expiresAt: flow.timestamp + SIGN_FLOW_TTL_MS });
 }

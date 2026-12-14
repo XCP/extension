@@ -11,6 +11,7 @@
  * by answering anyone; see registerCompletionHandler.
  */
 
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { APPROVAL_WINDOW_FAILED_MESSAGE, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { analytics } from '@/platform/fathom';
 import { openPopupWindow, type PopupWindow, reusePopupWindow } from '@/platform/popup';
@@ -365,7 +366,7 @@ export class ApprovalService {
     approved: boolean
   ): Promise<void> {
     const eventName = approved ? 'request_approved' : 'request_rejected';
-    await analytics.track(eventName);
+    await analytics.track(eventName, undefined, providerMethodPath(options.method));
   }
 
   private async resumePendingApproval(): Promise<void> {
