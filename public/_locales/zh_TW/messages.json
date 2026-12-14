@@ -3000,10 +3000,16 @@
     "message": "匯入錢包"
   },
   "keychain_storage_error_corrupt_body": {
-    "message": "儲存的錢包資料似乎已損壞。為保護現有資料，已阻止建立新錢包。請在下方重試，或重新安裝擴充功能並使用您保存的助記詞還原錢包。"
+    "message": "儲存的錢包資料似乎已損壞。為保護現有資料，已阻止建立新錢包。請在下方重試。如果仍無法解決，請重置錢包並使用您的助記詞還原。"
   },
   "keychain_storage_error_corrupt_title": {
     "message": "無法開啟錢包資料"
+  },
+  "keychain_storage_error_reset_confirm": {
+    "message": "這將清除此瀏覽器中儲存的錢包資料。之後，請使用每個錢包的助記詞或私鑰還原。只有在您持有它們時才繼續。"
+  },
+  "keychain_storage_error_reset_failed": {
+    "message": "無法重置錢包資料。請重試。"
   },
   "keychain_storage_error_unreadable_body": {
     "message": "無法讀取瀏覽器儲存空間。您現有的錢包資料未被修改，請重試。"

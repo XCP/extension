@@ -97,7 +97,7 @@ const ZeldParkPage = lazyPage(() => import('@/pages/zeld/park'));
 const ZeldSendPage = lazyPage(() => import('@/pages/zeld/send'));
 
 export default function App() {
-  const { keychainExists, keychainLocked, keychainStorageError, isLoading, refreshWalletState } = useWallet();
+  const { keychainExists, keychainLocked, keychainStorageError, isLoading, refreshWalletState, resetCorruptKeychain } = useWallet();
   const location = useLocation();
 
   useEffect(() => {
@@ -121,6 +121,7 @@ export default function App() {
         <KeychainStorageErrorPage
           kind={keychainStorageError}
           onRetry={refreshWalletState}
+          onReset={resetCorruptKeychain}
         />
       </ErrorBoundary>
     );

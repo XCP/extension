@@ -51,6 +51,7 @@ import {
   assertNoKeychainRecord,
   deleteKeychain,
   getKeychainRecord,
+  readKeychainStorageStatus,
   saveKeychainRecord,
 } from '@/platform/storage/walletStorage';
 import { assertTrezorSuiteAccess } from '@/platform/suiteAccess';
@@ -1657,6 +1658,31 @@ export class WalletManager {
       this.revokeInMemory((draft) => {
         draft.settings = { ...draft.settings, connectedWebsites: [], providerCapabilities: {} };
       });
+    }
+    await this.mutationStep(deleteKeychain());
+    await this.lockKeychain();
+
+    this.clearDerivedAddressCaches();
+    this.wallets = [];
+    this.keychain = null;
+    this.activeWalletId = null;
+    await emitVaultSessionSignal('reset');
+  }
+
+  /**
+   * Erases a stored keychain record that fails validation, so the user can restore from the recovery
+   * phrase. It needs no password, because a corrupt record cannot check one; storage is read again
+   * here and anything but a corrupt record is refused, so this can never erase a readable vault or
+   * one that merely could not be read this time.
+   */
+  public async resetCorruptKeychain(): Promise<void> {
+    return this.mutateVault(() => this.resetCorruptKeychainInternal());
+  }
+
+  private async resetCorruptKeychainInternal(): Promise<void> {
+    const status = await this.mutationStep(readKeychainStorageStatus());
+    if (status.state !== 'corrupt') {
+      throw new Error('Stored wallet data is not corrupt, so it can only be reset with the password');
     }
     await this.mutationStep(deleteKeychain());
     await this.lockKeychain();

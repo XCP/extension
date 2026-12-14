@@ -3000,10 +3000,16 @@
     "message": "导入钱包"
   },
   "keychain_storage_error_corrupt_body": {
-    "message": "存储的钱包数据似乎已损坏。为保护现有数据，已阻止创建新钱包。请在下方重试，或重新安装扩展程序并使用您保存的助记词恢复钱包。"
+    "message": "存储的钱包数据似乎已损坏。为保护现有数据，已阻止创建新钱包。请在下方重试。如果仍无法解决，请重置钱包并使用您的助记词恢复。"
   },
   "keychain_storage_error_corrupt_title": {
     "message": "无法打开钱包数据"
+  },
+  "keychain_storage_error_reset_confirm": {
+    "message": "这将清除此浏览器中存储的钱包数据。之后，请使用每个钱包的助记词或私钥恢复。只有在您持有它们时才继续。"
+  },
+  "keychain_storage_error_reset_failed": {
+    "message": "无法重置钱包数据。请重试。"
   },
   "keychain_storage_error_unreadable_body": {
     "message": "无法读取浏览器存储。您现有的钱包数据未被修改，请重试。"

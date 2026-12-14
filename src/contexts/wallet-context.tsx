@@ -181,6 +181,8 @@ interface WalletContextType {
   removeWallet: (walletId: string) => Promise<void>;
   /** Reset all wallets (factory reset) */
   resetKeychain: (password: string) => Promise<void>;
+  /** Erase stored wallet data that failed validation, then re-read storage */
+  resetCorruptKeychain: () => Promise<void>;
 
   // ─── Secrets (require unlock and the password) ─────────────────────────────
   /**
@@ -675,6 +677,11 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         isLoading: false,
         hardwareOperationInProgress: false,
       });
+    },
+    resetCorruptKeychain: async () => {
+      await walletService.resetCorruptKeychain();
+      // Storage decides where the surface goes next (onboarding once the record is gone).
+      await refreshWalletState();
     },
     revealSecret: walletService.revealSecret,
     setLastActiveTime,
