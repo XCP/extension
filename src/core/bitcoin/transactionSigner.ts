@@ -91,6 +91,19 @@ interface TransactionInputData {
 }
 
 /**
+ * A fetched parent is the transaction the input spends only if it hashes to the input's txid. A
+ * source answering with other bytes would otherwise set the amount and script the signature
+ * commits to. For a legacy input the signing library checks this too (`nonWitnessUtxo: wrong
+ * txid`); checking here keeps the rule independent of that, and covers the SegWit fallback, where
+ * nothing else does.
+ */
+function assertParentIs(parent: { id: string }, txidHex: string): void {
+  if (parent.id !== txidHex.toLowerCase()) {
+    throw new ValidationError('INVALID_TRANSACTION', `Previous transaction data does not match input txid ${txidHex}`);
+  }
+}
+
+/**
  * Sign a Bitcoin transaction.
  *
  * For SegWit transactions, can optionally use API-provided input data (inputValues + lockScripts)
@@ -248,6 +261,7 @@ export async function signTransaction(
           });
         }
         const prevTx = parseConsensusTransaction(rawPrevTx);
+        assertParentIs(prevTx, txidHex);
         const prevOutput = prevTx.getOutput(input.index);
         if (!prevOutput) {
           throw new UtxoError('UTXO_NOT_FOUND', `Output not found in previous transaction: ${txidHex}:${input.index}`, {
@@ -298,6 +312,7 @@ export async function signTransaction(
           });
         }
         const prevTx = parseConsensusTransaction(rawPrevTx);
+        assertParentIs(prevTx, txidHex);
         const prevOutput = prevTx.getOutput(input.index);
         if (!prevOutput) {
           throw new UtxoError('UTXO_NOT_FOUND', `Output not found in previous transaction: ${txidHex}:${input.index}`, {
