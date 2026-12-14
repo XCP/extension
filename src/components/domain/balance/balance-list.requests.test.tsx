@@ -89,7 +89,7 @@ describe('request budget for the home balance list', () => {
     // Let anything the list would still ask for go out.
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    const counterparty = sent.filter((request) => request.startsWith('api.counterparty.io'));
+    const counterparty = sent.filter((request) => request.split('/')[0] === 'api.counterparty.io');
     // BTC balance, ZELD balance, pending ledger events, and one page of balances that also answers
     // every pinned asset: no per-asset reads and no second page.
     expect(counterparty, JSON.stringify(sent)).toHaveLength(2);
