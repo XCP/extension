@@ -349,6 +349,23 @@ export class WalletManager {
     return this.wallets;
   }
 
+  /**
+   * The stored public key of an address this wallet has loaded — any wallet's derived addresses,
+   * plus the paired Legacy/SegWit signers derived so far — or null. Synchronous and read-only, for
+   * `setSourcePubkeyProvider`: a dApp review checks each data output's recovery key against it.
+   */
+  public findAddressPubkey(address: string): string | null {
+    for (const wallet of this.wallets) {
+      for (const entry of wallet.addresses) {
+        if (entry.address === address) return entry.pubKey || null;
+      }
+    }
+    for (const entry of this.pairedAddressMemo.values()) {
+      if (entry.address === address) return entry.pubKey || null;
+    }
+    return null;
+  }
+
   public getActiveWallet(): Wallet | undefined {
     if (!this.activeWalletId) return undefined;
     return this.getWalletById(this.activeWalletId);

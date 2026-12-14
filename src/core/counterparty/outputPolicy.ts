@@ -5,8 +5,9 @@
  * unchecked, so a response can add an output nothing compares against. This inverts that. Every
  * output must be *positively explained* as one of:
  *
- *   - the Counterparty data output (OP_RETURN, or a bare-multisig data carrier),
- *   - an address the user asked to pay,
+ *   - the Counterparty data output, exactly as core writes one: an OP_RETURN carrying 0 sats, or a
+ *     bare-multisig carrier at core's dust whose data keys are pinned to the message,
+ *   - an output the request asks core to create (`requestedOutputs`),
  *   - change returning to an address the signer controls.
  *
  * Anything left over rejects the transaction. A new protocol field, an extra recipient, or an
@@ -29,11 +30,11 @@
  * |---|---|---|
  * | broadcast, cancel, destroy, detach, dividend, fairmint, fairminter, order, pooldeposit, poolwithdraw, sweep, enhanced send | none — core returns `[]` | nothing to explain |
  * | send (BTC), mpma | the payee(s) | named in the request; comma-separated lists are split |
- * | issuance with `transfer_destination` | the new owner | named in the request, and required to be the only output ahead of the data output (`checkPositionalDestination`) |
- * | dispenser | none, or `open_address` | named in the request when used |
+ * | issuance with `transfer_destination` | the new owner, at core's dust | pinned to `coreDustSize`, and required to be the only output ahead of the data output (`checkPositionalDestination`) |
+ * | dispenser | none (`open_address` travels in the payload); an oracle fee to `oracle_address` | the wallet composes no oracle dispensers, so an oracle fee is refused |
  * | dispense | the dispenser being paid | named in the request as `dispenser` |
  * | attach | a new UTXO at the source's own address | recognized as change |
- * | move (utxo) | the destination, or the source address when none is given | named in the request, else change |
+ * | move (utxo) | the destination, or the source address when none is given | requested, amount held by `assertMoveOutputs`; else change |
  * | burn | the protocol's unspendable address | supplied by the caller as a constant, with the amount pinned |
  * | btcpay | the BTC side of the order match | read from the match and pinned (`btcpayPayment.ts`) |
  *
@@ -42,21 +43,24 @@
  * feed address as an intended destination.
  *
  * **Known limitation — presence is not checked.** BitGo's equivalent also asserts that every
- * intended recipient output is *present*, so a response cannot quietly drop one. This does not,
- * because callers pass destinations generously (every address the request mentions, whatever field
- * it came from) so that addresses which legitimately live in the message body rather than in an
- * output — an oracle or dispenser's open address — do not read as missing payments. Requiring
- * presence needs per-compose-type knowledge of which addresses become outputs; until then a dropped
- * destination is caught only by the fee bound and by the user reading the review screen. Omission
- * costs the user nothing directly (the value stays in change), unlike an added recipient, which is
- * why the added-recipient half is the half enforced here.
+ * intended recipient output is *present*, so a response cannot quietly drop one. This does not: a
+ * dropped destination is caught only by the fee bound, by byte equality where the message names the
+ * recipient, and by the user reading the review screen. Omission costs the user nothing directly
+ * (the value stays in change), unlike an added recipient, which is why the added-recipient half is
+ * the half enforced here.
  */
 
 import { bytesToHex } from '@noble/hashes/utils.js';
 import type { Transaction } from '@scure/btc-signer';
 import { decodeAddressFromScript, normalizeAddressForComparison } from '@/core/bitcoin/address';
 import { parseTransactionForSigning } from '@/core/bitcoin/rawTransaction';
-import { bareMultisigRecoveryPubkey, isBareMultisigDataOutput } from '@/core/counterparty/unpack/multisig';
+import { getWitnessVersion, packAddress } from '@/core/counterparty/unpack/address';
+import {
+  bareMultisigRecoveryPubkey,
+  CORE_MULTISIG_DATA_OUTPUT_SATS,
+  isBareMultisigDataOutput,
+  isCanonicalMultisigDataOutput,
+} from '@/core/counterparty/unpack/multisig';
 import { toSafeInteger } from '@/core/numeric';
 
 /** An output the user's request accounts for. */
@@ -141,6 +145,73 @@ function attachedBtcTo(params: Record<string, unknown>, address: string): number
     const value = toSafeInteger(sats.trim());
     return value !== undefined && value >= 0 ? [value] : [];
   });
+}
+
+/**
+ * What core pays an output it creates without a stated amount: `dust_size` in its composer, 330
+ * sats to a witness v0/v1 address and 546 to anything else. The wallet never overrides either
+ * through `regular_dust_size` or `segwit_dust_size`.
+ */
+export function coreDustSize(address: string): number | undefined {
+  try {
+    const version = getWitnessVersion(packAddress(address));
+    return version === 0 || version === 1 ? 330 : 546;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The outputs a compose request asks core to create, by compose type: what core's
+ * `compose()` returns as destinations for that type (see the audit table above), plus each
+ * `more_outputs` entry at the amount it states.
+ *
+ * This replaces explaining an output by any address the request happened to mention. A memo, a
+ * description, a dispenser's open address or a detach's destination is text in the message, not a
+ * payment, and naming an address there must not let the composer pay it — let alone pay it any
+ * amount. A field missing from this list makes a legitimate output read as unexplained, which
+ * rejects the transaction: the failure mode is a blocked compose, never a silent payment.
+ *
+ * Amounts left open here are pinned by `pinnedDestinations`, or checked elsewhere (a move's
+ * output by `assertMoveOutputs`).
+ */
+export function requestedOutputs(composeType: string, params: Record<string, unknown>): IntendedDestination[] {
+  const outputs: IntendedDestination[] = [];
+  const named = (value: unknown) => {
+    if (typeof value === 'string' && value) outputs.push({ address: value });
+  };
+
+  switch (composeType) {
+    case 'send':
+    case 'mpma':
+    case 'sweep':
+      for (const address of requestedDestinations(params)) outputs.push({ address });
+      break;
+    case 'dispense':
+      named(params.dispenser);
+      break;
+    case 'move':
+      named(params.destination);
+      break;
+    case 'issuance': {
+      // The new owner receives core's dust, and only that: the amount is not the request's to set.
+      const owner = params.transfer_destination;
+      if (typeof owner === 'string' && owner) {
+        const value = coreDustSize(owner);
+        if (value !== undefined) outputs.push({ address: owner, value });
+      }
+      break;
+    }
+  }
+
+  if (typeof params.more_outputs === 'string' && params.more_outputs) {
+    for (const entry of params.more_outputs.split(',')) {
+      const [sats, address] = entry.split(':').map(part => part.trim());
+      const value = toSafeInteger(sats);
+      if (address && value !== undefined && value >= 0) outputs.push({ address, value });
+    }
+  }
+  return outputs;
 }
 
 /**
@@ -304,6 +375,9 @@ export function checkOutputPolicy(input: OutputPolicyInput): OutputPolicyResult 
   }));
 
   const unexplained: UnexplainedOutput[] = [];
+  // Multisig data is obfuscated with the first input's txid, so that is what reads it.
+  const firstTxid = tx.inputsLength > 0 ? tx.getInput(0).txid : undefined;
+  const firstInputTxid = firstTxid ? bytesToHex(firstTxid) : null;
 
   for (let index = 0; index < tx.outputsLength; index += 1) {
     const output = tx.getOutput(index);
@@ -319,6 +393,20 @@ export function checkOutputPolicy(input: OutputPolicyInput): OutputPolicyResult 
     // Data outputs carry the Counterparty message, not value — but their recovery slot is still
     // checkable when the request pinned it (see `expectedRecoveryPubkey`).
     if (isDataOutput(script, scriptHex)) {
+      // Only what core writes counts as a data output. Its shape alone is not enough: an OP_RETURN
+      // with value burns it, and a 1-of-3 multisig is spendable by any one of its keys, so a data
+      // key that is really somebody's key, or value above core's dust, is a payment in disguise.
+      // Core emits OP_RETURN at 0 and multisig at its fixed dust, with every data byte pinned to
+      // the message (`isCanonicalMultisigDataOutput`).
+      const isCoreDataOutput = script[0] === 0x6a
+        ? value === 0
+        : value <= CORE_MULTISIG_DATA_OUTPUT_SATS
+          && firstInputTxid !== null
+          && isCanonicalMultisigDataOutput(scriptHex, firstInputTxid);
+      if (!isCoreDataOutput) {
+        unexplained.push({ index, address: null, value });
+        continue;
+      }
       if (input.expectedRecoveryPubkey) {
         const embedded = bareMultisigRecoveryPubkey(scriptHex);
         if (embedded !== null && embedded !== input.expectedRecoveryPubkey.toLowerCase()) {

@@ -44,6 +44,7 @@ import {
   type IntendedDestination,
   pinnedDestinations,
   pinnedQuantity,
+  requestedOutputs,
   withPinnedDestinations,
 } from "@/core/counterparty/outputPolicy";
 import { composesAsMpma, type PackRules, packComposeMessage } from "@/core/counterparty/pack/messages";
@@ -51,7 +52,6 @@ import { getSourcePubkey } from "@/core/counterparty/sourcePubkey";
 import { chooseComposeEncoding, composeWithEncoding, readRevealShape, signsTaprootReveals } from "@/core/counterparty/taprootEncoding";
 import { fetchInputValues } from "@/core/counterparty/transaction";
 import { unpackCounterpartyMessage } from "@/core/counterparty/unpack";
-import { packAddress } from "@/core/counterparty/unpack/address";
 import { bytesToHex } from "@/core/counterparty/unpack/binary";
 import { extractCounterpartyPayload } from "@/core/counterparty/unpack/opReturn";
 import { verifyTransaction } from "@/core/counterparty/unpack/verify";
@@ -85,29 +85,6 @@ const BURN_ADDRESSES = ['1CounterpartyXXXXXXXXXXXXXXXUWLpVr', 'mvCounterpartyXXX
 type InternalComposerState<T> = Omit<ComposerState<T>, 'error'> & {
   error: string | ComposeVerificationError | null;
 };
-
-/**
- * Every Bitcoin address named anywhere in the request, regardless of field. The property being
- * enforced is that no output pays an address the request never named, so which field an address
- * came from does not matter and per-type destination fields need not be enumerated.
- */
-function addressesNamedIn(params: Record<string, unknown>): string[] {
-  const addresses: string[] = [];
-  for (const value of Object.values(params)) {
-    if (typeof value !== 'string') continue;
-    // Addresses arrive bare, comma-separated (multi-destination sends), or packed alongside a value
-    // (`more_outputs` is "sats:address"), so split on every separator the forms use.
-    for (const candidate of value.split(/[,:\s]+/).map(part => part.trim()).filter(Boolean)) {
-      try {
-        packAddress(candidate);
-        addresses.push(candidate);
-      } catch {
-        // Not an address; ignore.
-      }
-    }
-  }
-  return addresses;
-}
 
 /**
  * A fresh composer state — the single definition every reset path uses. A function rather than a
@@ -491,8 +468,7 @@ export function ComposerProvider<T>({
       // change to one of our own addresses. Anything else rejects the transaction, so a response
       // that adds a recipient fails closed even though no field-level check covers it (see `unpack/verify.ts`).
       if (activeAddress) {
-        const intendedDestinations: IntendedDestination[] =
-          addressesNamedIn(dataForApi).map(address => ({ address }));
+        const intendedDestinations: IntendedDestination[] = requestedOutputs(composeType, dataForApi);
         // A BTCPay pays an address the request never names — it comes from the order match — so
         // this used to skip output accounting altogether, and an added output went unexamined. The
         // match decides both the payee and the amount (`messages/btcpay.py`), so the wallet reads

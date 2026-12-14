@@ -15,8 +15,12 @@ import {
   checkOutputPolicy,
   pinnedDestinations,
   pinnedQuantity,
+  requestedOutputs,
   withPinnedDestinations,
 } from '../outputPolicy';
+import { arc4 } from '../unpack/binary';
+import { COUNTERPARTY_PREFIX_HEX } from '../unpack/messageTypes';
+import { decodeMultisigChunk } from '../unpack/multisig';
 
 const OWNER_KEY = hexToBytes('11'.repeat(32));
 const OWNER_PUBKEY = secp256k1.getPublicKey(OWNER_KEY, true);
@@ -24,6 +28,47 @@ const OWNER = encodeAddress(OWNER_PUBKEY, AddressFormat.P2WPKH);
 
 const RECIPIENT = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 const STRANGER = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+
+/** Display-order txid of the single input every hand-built transaction below spends. */
+const FIRST_INPUT_TXID = '33'.repeat(32);
+/** A short message chunk: it fits in the first data key, as a final chunk often does. */
+const MESSAGE_CHUNK = hexToBytes('0200000000000000010000000005f5e100');
+/** An OP_RETURN data output; its contents do not matter to the accounting. */
+const OP_RETURN_SCRIPT = '6a04deadbeef';
+
+/**
+ * The fake public key core makes from 31 data bytes (`make_valid_pubkey`): a sign byte, the data,
+ * and a nonce byte chosen so the result lies on the curve.
+ */
+function fakePubkey(data: Uint8Array): Uint8Array {
+  for (let nonce = 0; nonce < 256; nonce += 1) {
+    const candidate = new Uint8Array([0x02, ...data, nonce]);
+    try {
+      secp256k1.Point.fromHex(bytesToHex(candidate));
+      return candidate;
+    } catch {
+      // Not on the curve; try the next nonce.
+    }
+  }
+  throw new Error('no nonce puts these bytes on the curve');
+}
+
+/** One bare-multisig data output exactly as core's composer writes it (`data_to_pubkey_pairs`). */
+function coreMultisigScript(chunk: Uint8Array, recoveryPubkey: Uint8Array): string {
+  const content = new Uint8Array([...hexToBytes(COUNTERPARTY_PREFIX_HEX), ...chunk]);
+  const plain = new Uint8Array(62);
+  plain[0] = content.length;
+  plain.set(content, 1);
+  const obfuscated = arc4(hexToBytes(FIRST_INPUT_TXID), plain);
+  return bytesToHex(new Uint8Array([
+    0x51,
+    0x21, ...fakePubkey(obfuscated.slice(0, 31)),
+    0x21, ...fakePubkey(obfuscated.slice(31, 62)),
+    0x21, ...recoveryPubkey,
+    0x53,
+    0xae,
+  ]));
+}
 
 /** Build a raw transaction with the given outputs, plus an optional OP_RETURN data output. */
 function rawTxWith(
@@ -146,21 +191,9 @@ describe('checkOutputPolicy', () => {
 
   it('treats a bare-multisig data output as data, not as a payment', () => {
     // Counterparty's multisig encoding carries the message in 1-of-3 outputs; those are data.
-    // The data-carrying "pubkeys" must still be valid curve points — core nudges them onto the
-    // curve with a nonce byte — because script parsers reject a multisig script otherwise.
-    const dataPubkeyA = secp256k1.getPublicKey(hexToBytes('22'.repeat(32)), true);
-    const dataPubkeyB = secp256k1.getPublicKey(hexToBytes('44'.repeat(32)), true);
-    const dataScript = new Uint8Array([
-      0x51,
-      0x21, ...dataPubkeyA,
-      0x21, ...dataPubkeyB,
-      0x21, ...OWNER_PUBKEY,
-      0x53,
-      0xae,
-    ]);
     const result = checkOutputPolicy({
       rawTransaction: rawTxWithScripts([
-        { scriptHex: bytesToHex(dataScript), value: 546n },
+        { scriptHex: coreMultisigScript(MESSAGE_CHUNK, OWNER_PUBKEY), value: 1000n },
         { scriptHex: bytesToHex(p2wpkh(OWNER_PUBKEY).script), value: 190_000n },
       ]),
       ownAddresses: [OWNER],
@@ -171,17 +204,11 @@ describe('checkOutputPolicy', () => {
   });
 
   describe('recovery key in data outputs', () => {
-    const dataPubkeyA = secp256k1.getPublicKey(hexToBytes('22'.repeat(32)), true);
-    const dataPubkeyB = secp256k1.getPublicKey(hexToBytes('44'.repeat(32)), true);
     const strangerPubkey = secp256k1.getPublicKey(hexToBytes('55'.repeat(32)), true);
-
-    const dataScriptWithRecoveryKey = (recovery: Uint8Array) => new Uint8Array([
-      0x51, 0x21, ...dataPubkeyA, 0x21, ...dataPubkeyB, 0x21, ...recovery, 0x53, 0xae,
-    ]);
 
     const policyInput = (recovery: Uint8Array, expected?: string) => ({
       rawTransaction: rawTxWithScripts([
-        { scriptHex: bytesToHex(dataScriptWithRecoveryKey(recovery)), value: 546n },
+        { scriptHex: coreMultisigScript(MESSAGE_CHUNK, recovery), value: 1000n },
         { scriptHex: bytesToHex(p2wpkh(OWNER_PUBKEY).script), value: 190_000n },
       ]),
       ownAddresses: [OWNER],
@@ -218,6 +245,68 @@ describe('checkOutputPolicy', () => {
     it('checks nothing when the request sent no key', () => {
       const result = checkOutputPolicy(policyInput(strangerPubkey, undefined));
       expect(result.ok).toBe(true);
+    });
+  });
+
+  /**
+   * Data outputs are exempt from destination accounting, so the exemption has to be exactly as wide
+   * as what core writes: an OP_RETURN at 0 sats, and a 1-of-3 multisig at core's dust whose two data
+   * keys decrypt to the message and zero padding. Anything wider is a payment the accounting skips.
+   */
+  describe('data outputs that carry value', () => {
+    const attackerPubkey = secp256k1.getPublicKey(hexToBytes('66'.repeat(32)), true);
+    const change = { scriptHex: bytesToHex(p2wpkh(OWNER_PUBKEY).script), value: 100_000n };
+    const policy = (outputs: Array<{ scriptHex: string; value: bigint }>) => checkOutputPolicy({
+      rawTransaction: rawTxWithScripts(outputs),
+      ownAddresses: [OWNER],
+      intendedDestinations: [],
+      expectedRecoveryPubkey: bytesToHex(OWNER_PUBKEY),
+    });
+
+    it('rejects an OP_RETURN that burns value', () => {
+      const result = policy([{ scriptHex: OP_RETURN_SCRIPT, value: 50_000n }, change]);
+
+      expect(result.ok).toBe(false);
+      expect(result.unexplained).toEqual([{ index: 0, address: null, value: 50_000 }]);
+    });
+
+    it('accepts the zero-value OP_RETURN core writes', () => {
+      expect(policy([{ scriptHex: OP_RETURN_SCRIPT, value: 0n }, change]).ok).toBe(true);
+    });
+
+    it('rejects a core-shaped data output carrying more than core\'s dust', () => {
+      const result = policy([
+        { scriptHex: coreMultisigScript(MESSAGE_CHUNK, OWNER_PUBKEY), value: 1_000_000n },
+        change,
+      ]);
+
+      expect(result.ok).toBe(false);
+      expect(result.unexplained).toEqual([{ index: 0, address: null, value: 1_000_000 }]);
+    });
+
+    it('rejects a multisig whose first data key is a real key', () => {
+      const script = new Uint8Array([
+        0x51, 0x21, ...attackerPubkey, 0x21, ...attackerPubkey, 0x21, ...OWNER_PUBKEY, 0x53, 0xae,
+      ]);
+      const result = policy([{ scriptHex: bytesToHex(script), value: 1000n }, change]);
+
+      expect(result.ok).toBe(false);
+      expect(result.unexplained[0]!.index).toBe(0);
+    });
+
+    // A short final chunk fits wholly in the first data key, so its message still decodes when the
+    // second key is replaced: only the zero padding core writes pins that key.
+    it('rejects a short chunk whose second data key is a real key', () => {
+      const honest = hexToBytes(coreMultisigScript(MESSAGE_CHUNK, OWNER_PUBKEY));
+      const tampered = new Uint8Array(honest);
+      tampered.set(attackerPubkey, 36);
+      const scriptHex = bytesToHex(tampered);
+
+      expect(decodeMultisigChunk(scriptHex, FIRST_INPUT_TXID)).toBe(bytesToHex(MESSAGE_CHUNK));
+      const result = policy([{ scriptHex, value: 1000n }, change]);
+
+      expect(result.ok).toBe(false);
+      expect(result.unexplained[0]!.index).toBe(0);
     });
   });
 
@@ -558,3 +647,60 @@ describe('pinnedDestinations, where the recipient travels in the payload', () =>
     expect(merged).toEqual([{ address: RECIPIENT, value: 40_000 }]);
   });
 });
+
+describe('requestedOutputs', () => {
+  const SEGWIT = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+  const TAPROOT = 'bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297';
+  const LEGACY = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+
+  it('pins a new owner to the dust core pays it, by address type', () => {
+    expect(requestedOutputs('issuance', { transfer_destination: LEGACY })).toEqual([{ address: LEGACY, value: 546 }]);
+    expect(requestedOutputs('issuance', { transfer_destination: SEGWIT })).toEqual([{ address: SEGWIT, value: 330 }]);
+    expect(requestedOutputs('issuance', { transfer_destination: TAPROOT })).toEqual([{ address: TAPROOT, value: 330 }]);
+  });
+
+  it.each([
+    ['a memo', 'send', { asset: 'XCP', destination: SEGWIT, memo: LEGACY }],
+    ['a description', 'issuance', { asset: 'A', description: `see ${LEGACY}` }],
+    ['a dispenser\'s open address', 'dispenser', { open_address: LEGACY }],
+    ['a dispenser\'s oracle address', 'dispenser', { oracle_address: LEGACY }],
+    ['a detach destination', 'detach', { destination: LEGACY }],
+    ['a broadcast\'s text', 'broadcast', { text: LEGACY }],
+  ])('does not take an address in %s as an output', (_label, composeType, params) => {
+    expect(requestedOutputs(composeType, params).map(output => output.address)).not.toContain(LEGACY);
+  });
+
+  it('takes each more_outputs entry at the amount it states', () => {
+    expect(requestedOutputs('send', { destination: SEGWIT, more_outputs: `600:${SEGWIT},700:${LEGACY}` }))
+      .toEqual([{ address: SEGWIT }, { address: SEGWIT, value: 600 }, { address: LEGACY, value: 700 }]);
+  });
+
+  it('takes the payee of a dispense, every recipient of a send, and a move\'s destination', () => {
+    expect(requestedOutputs('dispense', { dispenser: LEGACY })).toEqual([{ address: LEGACY }]);
+    expect(requestedOutputs('mpma', { destinations: `${LEGACY}, ${SEGWIT}` }))
+      .toEqual([{ address: LEGACY }, { address: SEGWIT }]);
+    expect(requestedOutputs('move', { destination: SEGWIT })).toEqual([{ address: SEGWIT }]);
+  });
+
+  it('refuses an ownership transfer that pays the new owner more than dust', () => {
+    const result = checkOutputPolicy({
+      rawTransaction: orderedTx([{ address: RECIPIENT, value: 50_000n }, 'data', { address: OWNER, value: 900_000n }]),
+      ownAddresses: [OWNER],
+      intendedDestinations: requestedOutputs('issuance', { transfer_destination: RECIPIENT }),
+      positionalDestination: RECIPIENT,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.unexplained).toEqual([{ index: 0, address: RECIPIENT, value: 50_000 }]);
+  });
+
+  it('accepts an ownership transfer paying the new owner core\'s dust', () => {
+    const result = checkOutputPolicy({
+      rawTransaction: orderedTx([{ address: RECIPIENT, value: 330n }, 'data', { address: OWNER, value: 900_000n }]),
+      ownAddresses: [OWNER],
+      intendedDestinations: requestedOutputs('issuance', { transfer_destination: RECIPIENT }),
+      positionalDestination: RECIPIENT,
+    });
+    expect(result.ok).toBe(true);
+  });
+});
+

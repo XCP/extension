@@ -383,6 +383,7 @@ export async function analyzeSignRequest(
   const safety = analyzeTransactionSafety(messageType, outputs, signerAddresses, {
     verifiedCommit,
     plainBitcoinPayment: signingPurpose === 'bitcoin-payment',
+    firstInputTxid: inputs[0]?.txid,
   });
 
   if (commitRefusal) {
