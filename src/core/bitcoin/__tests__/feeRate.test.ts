@@ -41,7 +41,7 @@ describe('Fee Rate Utilities', () => {
       expect(feeRates).toEqual(mockFeeRates);
       expect(apiClient.get).toHaveBeenCalledWith(
         'https://mempool.space/api/v1/fees/precise',
-        { retries: 0, reportStatus: false }
+        { retries: 0, reportStatus: false, timeout: 5000 }
       );
     });
 
@@ -182,7 +182,7 @@ describe('Fee Rate Utilities', () => {
       expect(feeRates).toEqual(mockFeeRates);
       expect(apiClient.get).toHaveBeenCalledWith(
         'https://blockstream.info/api/fee-estimates',
-        { retries: 0, reportStatus: false }
+        { retries: 0, reportStatus: false, timeout: 5000 }
       );
     });
 
@@ -474,6 +474,32 @@ describe('Fee Rate Utilities', () => {
         halfHourFee: 12,
         hourFee: 8,
       });
+    });
+
+    it('uses sticky Esplora failover to skip a failing primary mirror on subsequent calls', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(1_700_000_000_000);
+        vi.mocked(apiClient.get)
+          .mockRejectedValueOnce(new Error('mempool.space 503'))
+          .mockResolvedValueOnce(okResponse({ '2': 15, '3': 10, '6': 5 }));
+
+        expect(await getFeeRates()).toEqual({ fastestFee: 15, halfHourFee: 10, hourFee: 5 });
+
+        // Expire the 30s fee cache while mempool.space is still inside its 60s Esplora cooldown.
+        vi.setSystemTime(1_700_000_035_000);
+        vi.mocked(apiClient.get).mockClear();
+        vi.mocked(apiClient.get).mockResolvedValueOnce(okResponse({ '2': 22, '3': 14, '6': 7 }));
+
+        expect(await getFeeRates()).toEqual({ fastestFee: 22, halfHourFee: 14, hourFee: 7 });
+        expect(apiClient.get).toHaveBeenCalledTimes(1);
+        expect(apiClient.get).toHaveBeenCalledWith(
+          'https://blockstream.info/api/fee-estimates',
+          { retries: 0, reportStatus: false, timeout: 5000 },
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

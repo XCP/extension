@@ -181,10 +181,14 @@ export const useSearchQuery = (initialQuery: string = "", options?: UseSearchQue
             return;
           } catch (err) {
             if (controller.signal.aborted) return;
-            // A long rate-limit window should be shown to the user instead of
-            // keeping search pending or retrying earlier than the server allows.
+            // Deterministic client errors (non-429 4xx) and malformed payloads will not self-heal
+            // on retry; a long rate-limit window should likewise surface immediately.
+            const nonRetryableHttp =
+              err instanceof SearchHttpError && err.status >= 400 && err.status < 500 && err.status !== 429;
+            const nonRetryableSchema =
+              err instanceof SearchResponseError && err.reason === 'invalid_response';
             const serverDelay = err instanceof SearchHttpError ? err.retryAfterMs : 0;
-            if (attempt === maxRetries || serverDelay > 60_000) throw err;
+            if (nonRetryableHttp || nonRetryableSchema || attempt === maxRetries || serverDelay > 60_000) throw err;
             await waitForRetry(Math.max(retryDelayMs, serverDelay), controller.signal);
           }
         }

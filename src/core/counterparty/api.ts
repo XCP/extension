@@ -41,7 +41,7 @@ const UTXO_PROBE_CACHE_TTL_MS = 5 * 60_000; // 5 minutes
  * answered a few at a time, and a node that says 429 is obeyed by everyone until its Retry-After
  * passes. See `requestGate.ts` for why.
  */
-const requestGate = new RequestGate();
+const requestGate = new RequestGate({ maxServerCooldownMs: 60_000 });
 
 /** A 429 from the API client, with the wait the node asked for when it said. */
 function rateLimitRefusal(error: unknown): RateLimitRefusal | null {

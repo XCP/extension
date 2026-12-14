@@ -54,25 +54,32 @@ export async function validateCounterpartyApi(url: string): Promise<ApiValidatio
     };
   }
 
-  // Create abort controller for timeout
+  // Create abort controller for timeout covering both headers and JSON body receipt
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      controller.abort();
+      reject(new DOMException('Connection timeout', 'AbortError'));
+    }, 5000);
+  });
 
   try {
     // Test the API endpoint
-    const response = await fetch(`${url}/v2`, {
-      method: 'GET',
-      // No Content-Type: the GET has no body, and declaring one would add a CORS preflight.
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
+    const response = await Promise.race([
+      fetch(`${url}/v2`, {
+        method: 'GET',
+        // No Content-Type: the GET has no body, and declaring one would add a CORS preflight.
+        signal: controller.signal,
+      }),
+      timeoutPromise,
+    ]);
 
     if (!response.ok) {
       return { isValid: false, error: `API returned error: ${response.status}`, diagnostic: { code: 'http_error', status: response.status } };
     }
 
-    const data = await response.json();
+    const data = await Promise.race([response.json(), timeoutPromise]);
 
     // Check for required fields
     if (!data?.result) {
@@ -107,8 +114,6 @@ export async function validateCounterpartyApi(url: string): Promise<ApiValidatio
       }
     };
   } catch (error) {
-    clearTimeout(timeoutId);
-
     if (error instanceof DOMException && error.name === 'AbortError') {
       return { isValid: false, error: "Connection timeout - API not reachable", diagnostic: { code: 'timeout' } };
     }
@@ -116,5 +121,7 @@ export async function validateCounterpartyApi(url: string): Promise<ApiValidatio
       return { isValid: false, error: "Cannot connect to API - check URL and CORS settings", diagnostic: { code: 'connection_failed' } };
     }
     return { isValid: false, error: "Failed to validate API", diagnostic: { code: 'validation_failed' } };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

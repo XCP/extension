@@ -118,6 +118,7 @@ describe("ConsolidationApiService", () => {
         service_fee_sats: 200,
         output_value_sats: 124_700,
       },
+      { retries: 0, reportStatus: false },
     );
   });
 
@@ -140,6 +141,7 @@ describe("ConsolidationApiService", () => {
       expect.objectContaining({
         include_protected_stamps: true,
       }),
+      { retries: 0, reportStatus: false },
     );
   });
 
@@ -226,5 +228,71 @@ describe("chain truth over tracker word", () => {
 
     vi.mocked(apiClient.get).mockRejectedValue(new Error("HTTP 500"));
     expect(await service.chainVerifiedPendingCount(page.address)).toBeNull();
+  });
+
+  it("disables apiClient retries on reportConsolidation and suppresses status banners on optional probes", async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { status: "pending", txid: "cd".repeat(32), inputs: 1 },
+      status: 201,
+      statusText: "Created",
+      headers: {},
+    });
+    statusResponses([]);
+    const service = new ConsolidationApiService();
+
+    await service.reportConsolidation(page.address, {
+      raw_transaction_hex: "01000000",
+      network_fee: 100,
+      service_fee: 200,
+      output_amount: 124_700,
+      include_protected_stamps: false,
+    });
+    expect(apiClient.post).toHaveBeenCalledWith(
+      `https://api.xcp.io/addresses/${page.address}/recoveries`,
+      expect.any(Object),
+      { retries: 0, reportStatus: false },
+    );
+
+    await service.chainVerifiedPendingCount(page.address);
+    expect(apiClient.get).toHaveBeenCalledWith(
+      `https://api.xcp.io/addresses/${page.address}/recoveries`,
+      { reportStatus: false },
+    );
+  });
+
+  it("caps fetchAllBatches concurrent page requests to 4 while preserving page order", async () => {
+    let active = 0;
+    let peak = 0;
+    vi.mocked(apiClient.get).mockImplementation(async (_url, config) => {
+      const pageNum = Number((config as { params?: { page?: number } })?.params?.page ?? 1);
+      if (pageNum === 1) {
+        return {
+          data: {
+            ...page,
+            summary: { ...page.summary, pages: 10, current_page: 1 },
+          },
+          status: 200,
+          statusText: "OK",
+          headers: {},
+        } as never;
+      }
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      active -= 1;
+      return {
+        data: {
+          ...page,
+          summary: { ...page.summary, pages: 10, current_page: pageNum },
+        },
+        status: 200,
+        statusText: "OK",
+        headers: {},
+      } as never;
+    });
+
+    const batches = await new ConsolidationApiService().fetchAllBatches(page.address);
+    expect(batches.map((b) => b.summary.current_batch)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(peak).toBeLessThanOrEqual(4);
   });
 });

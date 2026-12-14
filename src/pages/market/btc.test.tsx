@@ -6,8 +6,9 @@ import { useMarketPrices } from '@/hooks/useMarketPrices';
 import BtcPricePage from './btc';
 
 const preferences = vi.hoisted(() => ({ fiat: 'usd' as FiatCurrency }));
+const setHeaderProps = vi.hoisted(() => vi.fn());
 vi.mock('@/contexts/settings-context', () => ({ useSettings: () => ({ settings: preferences }) }));
-vi.mock('@/contexts/header-context', () => ({ useHeader: () => ({ setHeaderProps: vi.fn() }) }));
+vi.mock('@/contexts/header-context', () => ({ useHeader: () => ({ setHeaderProps }) }));
 vi.mock('@/hooks/useFeeRates', () => ({ useFeeRates: () => ({ feeRates: null }) }));
 vi.mock('@/hooks/useMarketPrices', () => ({ useMarketPrices: vi.fn(() => ({ btc: 100000, xcp: 2 })) }));
 vi.mock('@/core/bitcoin/price', async (original) => ({
@@ -82,4 +83,21 @@ it('keeps the chart loading until the latest range request resolves', async () =
   expect(screen.getByTestId('history')).toHaveTextContent('loading');
   await act(async () => { resolveOneHour([{ timestamp: 1, price: 1 }]); });
   expect(screen.getByTestId('history')).toHaveTextContent('USD 1');
+});
+
+it('bypasses the BTC price cache when the header refresh button is triggered', async () => {
+  vi.mocked(getBtc24hStats).mockResolvedValue({ price: 100000, change24h: 0 });
+  vi.mocked(getBtcPriceHistory).mockResolvedValue([{ timestamp: 1, price: 100000 }]);
+  render(<MemoryRouter><BtcPricePage /></MemoryRouter>);
+  await waitFor(() => expect(screen.getByTestId('history')).toHaveTextContent('USD 100000'));
+
+  const lastHeaderCall = setHeaderProps.mock.calls.findLast((args) => args[0] !== null);
+  const onRefresh = lastHeaderCall?.[0]?.rightButton?.onClick as (() => void) | undefined;
+  expect(onRefresh).toBeDefined();
+
+  await act(async () => { onRefresh?.(); });
+  await waitFor(() => {
+    expect(getBtc24hStats).toHaveBeenLastCalledWith('usd', true);
+    expect(getBtcPriceHistory).toHaveBeenLastCalledWith('24h', 'usd', true);
+  });
 });

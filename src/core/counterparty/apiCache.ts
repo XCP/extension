@@ -36,14 +36,14 @@ export function setApiCacheBacking(backing: ApiCacheBacking | null): void {
   cacheBacking = backing;
 }
 
-function getFromMemory<T>(key: string): T | null {
+function getEntryFromMemory<T>(key: string): ApiCacheEntry<T> | null {
   const entry = memoryCache.get(key);
   if (!entry) return null;
   if (Date.now() - entry.timestamp > entry.ttlMs) {
     memoryCache.delete(key);
     return null;
   }
-  return entry.data as T;
+  return entry as ApiCacheEntry<T>;
 }
 
 function setInMemory<T>(key: string, entry: ApiCacheEntry<T>): void {
@@ -57,17 +57,25 @@ function setInMemory<T>(key: string, entry: ApiCacheEntry<T>): void {
   memoryCache.set(key, entry);
 }
 
-export async function getCachedApiValue<T>(
+export async function getCachedApiEntry<T>(
   key: string,
   options?: { persist?: boolean },
-): Promise<T | null> {
-  const inMem = getFromMemory<T>(key);
+): Promise<ApiCacheEntry<T> | null> {
+  const inMem = getEntryFromMemory<T>(key);
   if (inMem !== null) return inMem;
   if (options?.persist === false || !cacheBacking) return null;
   const persisted = await cacheBacking.get<T>(key);
   if (!persisted || Date.now() - persisted.timestamp > persisted.ttlMs) return null;
   setInMemory(key, persisted);
-  return persisted.data;
+  return persisted;
+}
+
+export async function getCachedApiValue<T>(
+  key: string,
+  options?: { persist?: boolean },
+): Promise<T | null> {
+  const entry = await getCachedApiEntry<T>(key, options);
+  return entry ? entry.data : null;
 }
 
 export function setCachedApiValue<T>(

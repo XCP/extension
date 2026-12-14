@@ -268,10 +268,12 @@ async function fetchHistoryFromCoinGecko(range: TimeRange, currency: FiatCurrenc
     });
   }
 
-  let prices: PricePoint[] = data.prices.map(([timestamp, price]: [number, number]) => ({
-    timestamp,
-    price,
-  }));
+  let prices: PricePoint[] = data.prices
+    .map(([timestamp, price]: [number, number]) => ({
+      timestamp,
+      price,
+    }))
+    .filter((point) => Number.isFinite(point.timestamp) && isUsablePrice(point.price));
 
   // For 1h range, filter to last hour only
   if (range === '1h') {
@@ -300,10 +302,12 @@ async function fetchHistoryFromCoinCap(range: TimeRange): Promise<PricePoint[]> 
     });
   }
 
-  return data.data.map((point: { time: number; priceUsd: string }) => ({
-    timestamp: point.time,
-    price: toFiniteNumber(point.priceUsd) ?? Number.NaN,
-  }));
+  return data.data
+    .map((point: { time: number; priceUsd: string }) => ({
+      timestamp: point.time,
+      price: toFiniteNumber(point.priceUsd),
+    }))
+    .filter((point): point is PricePoint => Number.isFinite(point.timestamp) && isUsablePrice(point.price));
 }
 
 /**
@@ -339,21 +343,27 @@ async function fetchStatsFromCoinCap(): Promise<BtcStats> {
  * @param currency - Fiat currency for prices (default: usd)
  * @returns Array of price points
  */
-export async function getBtcPriceHistory(range: TimeRange, currency: FiatCurrency = 'usd'): Promise<PricePoint[]> {
+export async function getBtcPriceHistory(
+  range: TimeRange,
+  currency: FiatCurrency = 'usd',
+  forceRefresh = false,
+): Promise<PricePoint[]> {
   const cacheKey = getCacheKey(range, currency);
 
-  // Return cached data if still valid
-  const cached = priceHistoryCache.get(cacheKey);
-  if (cached !== null) {
-    console.log(`[BTC Price] Using cached ${range} data for ${currency}`);
-    return cached;
-  }
+  // Return cached data if still valid (unless caller explicitly requested a refresh)
+  if (!forceRefresh) {
+    const cached = priceHistoryCache.get(cacheKey);
+    if (cached !== null) {
+      console.log(`[BTC Price] Using cached ${range} data for ${currency}`);
+      return cached;
+    }
 
-  // Deduplicate concurrent requests - share the same promise
-  const inflight = inflightHistory.get(cacheKey);
-  if (inflight) {
-    console.log(`[BTC Price] Joining inflight request for ${cacheKey}`);
-    return inflight;
+    // Deduplicate concurrent requests - share the same promise
+    const inflight = inflightHistory.get(cacheKey);
+    if (inflight) {
+      console.log(`[BTC Price] Joining inflight request for ${cacheKey}`);
+      return inflight;
+    }
   }
 
   console.log(`[BTC Price] Fetching ${range} data for ${currency}`);
@@ -397,7 +407,9 @@ export async function getBtcPriceHistory(range: TimeRange, currency: FiatCurrenc
   try {
     return await fetchPromise;
   } finally {
-    inflightHistory.delete(cacheKey);
+    if (inflightHistory.get(cacheKey) === fetchPromise) {
+      inflightHistory.delete(cacheKey);
+    }
   }
 }
 
@@ -406,23 +418,29 @@ export async function getBtcPriceHistory(range: TimeRange, currency: FiatCurrenc
  * Cached current quotes are usable only within the 10 minute TTL. Expired
  * statistics cannot be reused as spot prices or cross-currency conversion rates.
  * @param currency - Fiat currency for prices (default: usd)
+ * @param forceRefresh - Bypass fresh cache to request a live quote
  * @returns Fresh BTC stats including price and change percentage, or null if unavailable
  */
-export async function getBtc24hStats(currency: FiatCurrency = 'usd'): Promise<BtcStats | null> {
+export async function getBtc24hStats(
+  currency: FiatCurrency = 'usd',
+  forceRefresh = false,
+): Promise<BtcStats | null> {
   const cacheKey = `stats-${currency}`;
 
-  // Return cached data if still valid
-  const cached = statsCache.get(cacheKey);
-  if (cached !== null) {
-    console.log(`[BTC Price] Using cached stats for ${currency}`);
-    return cached;
-  }
+  // Return cached data if still valid (unless caller explicitly requested a refresh)
+  if (!forceRefresh) {
+    const cached = statsCache.get(cacheKey);
+    if (cached !== null) {
+      console.log(`[BTC Price] Using cached stats for ${currency}`);
+      return cached;
+    }
 
-  // Deduplicate concurrent requests - share the same promise
-  const inflight = inflightStats.get(cacheKey);
-  if (inflight) {
-    console.log(`[BTC Price] Joining inflight stats request for ${cacheKey}`);
-    return inflight;
+    // Deduplicate concurrent requests - share the same promise
+    const inflight = inflightStats.get(cacheKey);
+    if (inflight) {
+      console.log(`[BTC Price] Joining inflight stats request for ${cacheKey}`);
+      return inflight;
+    }
   }
 
   // Create and track the fetch promise
@@ -475,6 +493,8 @@ export async function getBtc24hStats(currency: FiatCurrency = 'usd'): Promise<Bt
   try {
     return await fetchPromise;
   } finally {
-    inflightStats.delete(cacheKey);
+    if (inflightStats.get(cacheKey) === fetchPromise) {
+      inflightStats.delete(cacheKey);
+    }
   }
 }

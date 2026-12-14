@@ -138,4 +138,27 @@ describe('validateCounterpartyApi', () => {
     expect(await validateCounterpartyApi('https://api.example.com')).toEqual({ isValid: false, error, diagnostic: { code } });
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
+
+  it('times out when headers arrive promptly but response.json() stalls', async () => {
+    vi.useFakeTimers();
+    try {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => new Promise(() => {}),
+      } as unknown as Response);
+
+      const pending = validateCounterpartyApi('https://api.example.com');
+      await vi.advanceTimersByTimeAsync(5_000);
+      const result = await pending;
+
+      expect(result).toEqual({
+        isValid: false,
+        error: 'Connection timeout - API not reachable',
+        diagnostic: { code: 'timeout' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

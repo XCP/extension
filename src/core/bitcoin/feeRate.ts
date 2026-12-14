@@ -1,5 +1,12 @@
 import { CacheTTL, TTLCache } from '@/core/api/cache';
 import { apiClient } from '@/core/api/client';
+import {
+  ESPLORA_FALLBACK_TIMEOUT_MS,
+  orderedEsploraBases,
+  recordEsploraFailure,
+  recordEsploraSuccess,
+  TRUSTED_ESPLORA_BASES,
+} from '@/core/bitcoin/esplora';
 import { DataFetchError } from '@/core/errors';
 import { maximum, toBigNumber, toNumber } from '@/core/numeric';
 import { MAX_FEE_RATE } from '@/core/validation/fee';
@@ -60,7 +67,11 @@ let inflightRequest: Promise<FeeRates> | null = null;
  * }
  */
 export async function fetchFromMempoolSpace(): Promise<FeeRates> {
-  const response = await apiClient.get<Record<string, number>>('https://mempool.space/api/v1/fees/precise', { retries: 0, reportStatus: false });
+  const response = await apiClient.get<Record<string, number>>('https://mempool.space/api/v1/fees/precise', {
+    retries: 0,
+    reportStatus: false,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+  });
   const data = response.data;
   if (
     !data || typeof data !== 'object' ||
@@ -89,7 +100,11 @@ export async function fetchFromMempoolSpace(): Promise<FeeRates> {
  *   - hourFee: confirmation within 6 blocks (data["6"])
  */
 export async function fetchFromBlockstream(): Promise<FeeRates> {
-  const response = await apiClient.get<Record<string, number>>('https://blockstream.info/api/fee-estimates', { retries: 0, reportStatus: false });
+  const response = await apiClient.get<Record<string, number>>('https://blockstream.info/api/fee-estimates', {
+    retries: 0,
+    reportStatus: false,
+    timeout: ESPLORA_FALLBACK_TIMEOUT_MS,
+  });
   const data = response.data;
   const fastestFee = data && typeof data === 'object' ? data["2"] : undefined;
   const halfHourFee = data && typeof data === 'object' ? data["3"] : undefined;
@@ -110,18 +125,19 @@ export async function fetchFromBlockstream(): Promise<FeeRates> {
   };
 }
 
-// Ordered list of fee rate fetchers.
-const feeRateFetchers: Array<() => Promise<FeeRates>> = [
-  fetchFromMempoolSpace,
-  fetchFromBlockstream,
-];
+const FEE_RATE_FETCHERS_BY_BASE: Record<string, () => Promise<FeeRates>> = {
+  'https://mempool.space/api': fetchFromMempoolSpace,
+  'https://blockstream.info/api': fetchFromBlockstream,
+};
 
 /**
- * Internal fetch function with fallbacks.
- * Tries each fetcher sequentially until one succeeds.
+ * Internal fetch function with sticky Esplora failover.
+ * Prefers healthy mirrors first and cools down failing hosts across requests.
  */
 async function fetchFeeRatesWithFallback(): Promise<FeeRates> {
-  for (const fetcher of feeRateFetchers) {
+  for (const base of orderedEsploraBases(TRUSTED_ESPLORA_BASES)) {
+    const fetcher = FEE_RATE_FETCHERS_BY_BASE[base];
+    if (!fetcher) continue;
     try {
       const rates = await fetcher();
       // Check that the returned rates are valid.
@@ -130,9 +146,11 @@ async function fetchFeeRatesWithFallback(): Promise<FeeRates> {
         isValidQuotedRate(rates.halfHourFee) &&
         isValidQuotedRate(rates.hourFee)
       ) {
+        recordEsploraSuccess(base);
         return rates;
       }
     } catch (error) {
+      recordEsploraFailure(base, error);
       console.error(error);
       continue;
     }

@@ -573,4 +573,37 @@ describe("useSearchQuery", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
     },
   );
+
+  it.each([400, 404])('does not retry deterministic HTTP %i client errors', async (status) => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status,
+      headers: new Headers(),
+    } as Response);
+
+    const { result } = renderHook(() => useSearchQuery('BAD', { debounceMs: 10, maxRetries: 2, retryDelayMs: 50 }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.error).toBe('Search failed. Please try again.');
+  });
+
+  it('does not retry invalid_response payloads', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ unexpected: true }),
+    } as Response);
+
+    const { result } = renderHook(() => useSearchQuery('BADSHAPE', { debounceMs: 10, maxRetries: 2, retryDelayMs: 50 }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.current.isSearching).toBe(false);
+    expect(result.current.error).toBeTruthy();
+  });
 });

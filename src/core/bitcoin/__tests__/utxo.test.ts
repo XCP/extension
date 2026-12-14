@@ -648,6 +648,22 @@ describe('UTXO Utilities', () => {
       expect(result).toBeNull();
     });
 
+    it('does not cache unconfirmed transactions in the 10-minute tx cache', async () => {
+      const unconfirmedStatus = { confirmed: false };
+      counterpartyAnswers(ok({ result: { ...mockBtcTx } }));
+      mempoolAnswers(ok(unconfirmedStatus));
+
+      const first = await fetchBitcoinTransaction(mockTxid);
+      expect(first?.status?.confirmed).toBe(false);
+
+      // Next lookup must re-query and observe confirmation instead of returning cached unconfirmed.
+      counterpartyAnswers(ok({ result: { ...mockBtcTx } }));
+      mempoolAnswers(ok(mockStatus));
+
+      const second = await fetchBitcoinTransaction(mockTxid);
+      expect(second?.status?.confirmed).toBe(true);
+    });
+
     it('uses settings for API base URL', async () => {
       mockGetSettings.mockReturnValue({
         counterpartyApiBase: 'https://custom-api.example.com',

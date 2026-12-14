@@ -340,7 +340,7 @@ export async function fetchBitcoinTransaction(txid: string): Promise<BitcoinTran
         return null;
       }
     },
-    // Only cache non-null results
-    (result) => result !== null
+    // Only cache confirmed transactions (unconfirmed status can change at the next block)
+    (result) => result !== null && result.status?.confirmed === true
   );
 }
