@@ -25,8 +25,13 @@ let currentStatus: ApiStatusEvent = { type: null };
  * Emit an API status event to all subscribers.
  */
 export function emitApiStatus(event: ApiStatusEvent): void {
-  // Avoid duplicate emissions of the same status
-  if (currentStatus.type === event.type && currentStatus.statusCode === event.statusCode) {
+  // Avoid duplicate emissions of the exact same status event
+  if (
+    currentStatus.type === event.type
+    && currentStatus.statusCode === event.statusCode
+    && currentStatus.message === event.message
+    && currentStatus.retryAfter === event.retryAfter
+  ) {
     return;
   }
   currentStatus = event;

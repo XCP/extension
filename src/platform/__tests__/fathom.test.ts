@@ -525,4 +525,47 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
       Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });
     }
   });
+
+  it('does not block callers and aborts stalled fetch fallback when sendBeacon is unavailable', async () => {
+    vi.useFakeTimers();
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    const { DEFAULT_SETTINGS, setSettingsProvider } = await import('@/core/settings');
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, analyticsAllowed: true }));
+    const originalSendBeacon = Object.getOwnPropertyDescriptor(navigator, 'sendBeacon');
+    Object.defineProperty(navigator, 'sendBeacon', { value: undefined, configurable: true });
+    const originalId = fakeBrowser.runtime.id;
+    Object.defineProperty(fakeBrowser.runtime, 'id', { value: 'a'.repeat(32), configurable: true });
+
+    let capturedSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
+      capturedSignal = init?.signal ?? undefined;
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      let resolved = false;
+      const trackPromise = analytics.track('transaction_broadcasted').then(() => { resolved = true; });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(resolved).toBe(true);
+      await trackPromise;
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(capturedSignal).toBeDefined();
+      expect(capturedSignal?.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(capturedSignal?.aborted).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      if (originalSendBeacon) {
+        Object.defineProperty(navigator, 'sendBeacon', originalSendBeacon);
+      } else {
+        Object.defineProperty(navigator, 'sendBeacon', { value: undefined, configurable: true });
+      }
+      Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });
+      vi.useRealTimers();
+    }
+  });
 });

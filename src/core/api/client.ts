@@ -5,7 +5,8 @@
  */
 
 import { parseJsonLossless } from '@/core/api/losslessJson';
-import { emitApiStatus, getStatusTypeFromCode } from '@/core/api/status';
+import { clearApiStatus, emitApiStatus, getStatusTypeFromCode } from '@/core/api/status';
+import { getCounterpartyApiBase } from '@/core/settings';
 
 /**
  * Response wrapper to match axios response shape
@@ -176,7 +177,7 @@ function parseRetryAfter(value: string | null, now: number): number | undefined 
  */
 async function fetchWithTimeout<T>(
   url: string,
-  { reportStatus = true, ...options }: RequestInit & { timeout?: number; reportStatus?: boolean },
+  options: RequestInit & { timeout?: number },
   externalSignal?: AbortSignal
 ): Promise<ApiResponse<T>> {
   const timeout = options.timeout || API_TIMEOUTS.DEFAULT;
@@ -201,18 +202,24 @@ async function fetchWithTimeout<T>(
     let data: T;
 
     if (contentType?.includes('application/json')) {
+      const body = await response.text();
+      combinedSignal.throwIfAborted();
       try {
         // Not response.json(): JSON.parse rounds any integer above 2^53-1 while parsing, so a
         // 64-bit Counterparty quantity loses digits before application code sees it and no
         // BigNumber discipline downstream can recover them. Oversized integers arrive as strings,
         // which numeric.ts handles exactly. See losslessJson.ts.
-        const body = await response.text();
-        combinedSignal.throwIfAborted();
         data = parseJsonLossless<T>(body);
       } catch {
         combinedSignal.throwIfAborted();
-        // Wrap JSON parse errors with generic message to avoid leaking response details
-        throw createApiError('Failed to parse API response as JSON', 'NETWORK_ERROR');
+        if (!response.ok) {
+          // Preserve HTTP error status (e.g. a 502 gateway HTML page mislabeled as JSON) instead
+          // of masking it as a transport NETWORK_ERROR.
+          data = body as T;
+        } else {
+          // Wrap JSON parse errors with generic message to avoid leaking response details
+          throw createApiError('Failed to parse API response as JSON', 'NETWORK_ERROR');
+        }
       }
     } else {
       // For non-JSON responses, return text as-is
@@ -225,18 +232,6 @@ async function fetchWithTimeout<T>(
     // Check for HTTP errors
     if (!response.ok) {
       const retryAfter = parseRetryAfter(response.headers.get('Retry-After'), Date.now());
-      // Emit API status for rate limiting or server errors
-      const statusType = getStatusTypeFromCode(response.status);
-      if (statusType && reportStatus) {
-        emitApiStatus({
-          type: statusType,
-          statusCode: response.status,
-          message: response.status === 429
-            ? 'API rate limited. Requests may be slow.'
-            : `API error (${response.status}). Some features may be unavailable.`,
-          retryAfter,
-        });
-      }
       throw createApiError(
         `Request failed with status ${response.status}`,
         'HTTP_ERROR',
@@ -342,6 +337,57 @@ export async function withRetry<T>(
 }
 
 /**
+ * Only traffic targeting the configured primary Counterparty backend may raise or clear the
+ * app-wide API status banner. Explorer, relay, price, and auxiliary hosts degrade independently
+ * and must neither raise a primary-backend outage banner nor clear one while the primary is down.
+ */
+function isPrimaryCounterpartyUrl(url: string): boolean {
+  try {
+    return new URL(url).origin === new URL(getCounterpartyApiBase()).origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Run a request with retry logic and report global API status only on final outcome:
+ * - Report (emit or clear) only for requests targeting the configured primary Counterparty host
+ *   that have not opted out via `reportStatus: false`.
+ * - Defer banner emission until retries exhaust so transient 5xx attempts that recover
+ *   transparently never raise a stale alert.
+ * - Clear an active banner when a primary reporting request succeeds again.
+ */
+async function executeRequest<T>(
+  url: string,
+  requestFn: () => Promise<ApiResponse<T>>,
+  config?: Pick<RequestConfig, 'retries' | 'retryOnTimeout' | 'reportStatus'>
+): Promise<ApiResponse<T>> {
+  const shouldReport = config?.reportStatus !== false && isPrimaryCounterpartyUrl(url);
+  try {
+    const response = await withRetry(requestFn, config?.retries, config?.retryOnTimeout);
+    if (shouldReport) {
+      clearApiStatus();
+    }
+    return response;
+  } catch (error) {
+    if (shouldReport && isApiError(error) && error.status !== undefined) {
+      const statusType = getStatusTypeFromCode(error.status);
+      if (statusType) {
+        emitApiStatus({
+          type: statusType,
+          statusCode: error.status,
+          message: error.status === 429
+            ? 'API rate limited. Requests may be slow.'
+            : `API error (${error.status}). Some features may be unavailable.`,
+          retryAfter: error.retryAfter,
+        });
+      }
+    }
+    throw error;
+  }
+}
+
+/**
  * Unified smart client that automatically selects appropriate timeouts
  * based on URL patterns and provides built-in retry logic
  */
@@ -353,13 +399,12 @@ export const apiClient = {
     const timeout = config?.timeout || getTimeoutForUrl(url);
     const fullUrl = buildUrl(url, config?.params);
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(fullUrl, () => fetchWithTimeout<T>(fullUrl, {
       method: 'GET',
       cache: config?.cache,
       headers: config?.headers ? { ...config.headers } : undefined,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -389,13 +434,12 @@ export const apiClient = {
       ? otherHeaders
       : { 'Content-Type': contentType, ...otherHeaders };
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(fullUrl, () => fetchWithTimeout<T>(fullUrl, {
       method: 'POST',
       headers,
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -408,7 +452,7 @@ export const apiClient = {
     // Use explicit null/undefined check to allow falsy values like 0, "", false
     const body = data !== null && data !== undefined ? JSON.stringify(data) : undefined;
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(fullUrl, () => fetchWithTimeout<T>(fullUrl, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -416,8 +460,7 @@ export const apiClient = {
       },
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -427,12 +470,11 @@ export const apiClient = {
     const timeout = config?.timeout || getTimeoutForUrl(url);
     const fullUrl = buildUrl(url, config?.params);
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(fullUrl, () => fetchWithTimeout<T>(fullUrl, {
       method: 'DELETE',
       headers: config?.headers ? { ...config.headers } : undefined,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -445,7 +487,7 @@ export const apiClient = {
     // Use explicit null/undefined check to allow falsy values like 0, "", false
     const body = data !== null && data !== undefined ? JSON.stringify(data) : undefined;
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(fullUrl, () => fetchWithTimeout<T>(fullUrl, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -453,7 +495,6 @@ export const apiClient = {
       },
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 };

@@ -55,6 +55,7 @@ vi.mock('@/platform/browser', () => ({
   wereAccountsAnnounced: h.wereAccountsAnnounced,
 }));
 vi.mock('@/platform/storage/keyStorage', () => ({ getCachedKeychainMasterKey: vi.fn(async () => h.cachedKey) }));
+vi.mock('@/platform/storage/broadcastInvalidation', () => ({ signalBroadcastSettled: vi.fn(async () => {}) }));
 vi.mock('@/services/approvalService', () => ({ getApprovalService: () => h.approval, registerApprovalService: vi.fn() }));
 vi.mock('@/services/connectionService', () => ({ getConnectionService: () => h.connection }));
 vi.mock('@/platform/serviceReadiness', () => ({

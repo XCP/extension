@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { asDisplayUnits } from '@/core/numeric';
@@ -21,7 +21,10 @@ vi.mock("@/components/icons", () => ({
   FiChevronDown: ({ className }: any) => (
     <div data-testid="chevron-down" className={className} />
   ),
-  FiCheck: ({ className }: any) => (
+  FaSpinner: ({ className }: any) => (
+    <div data-testid="spinner" className={className} />
+  ),
+  FaCheck: ({ className }: any) => (
     <div data-testid="check-icon" className={className} />
   ),
 }));
@@ -39,6 +42,8 @@ describe("AssetSelectInput", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (global.fetch as any).mockResolvedValue({
+      ok: true,
+      status: 200,
       json: async () => ({
         result: [
           {
@@ -364,5 +369,93 @@ describe("AssetSelectInput", () => {
     // Verify the button still exists and is clickable
     expect(button).toBeInTheDocument();
     expect(button).not.toBeDisabled();
+  });
+
+  it("clears the loading spinner after a 10-second request timeout", async () => {
+    vi.useFakeTimers();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      (global.fetch as any).mockImplementation((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }));
+
+      render(<AssetSelectInput {...defaultProps} />);
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "XCP" } });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(screen.getByTestId("spinner")).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+      expect(screen.getByTestId("chevron-down")).toBeInTheDocument();
+    } finally {
+      consoleError.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the loading spinner when the query is cleared mid-search", async () => {
+    vi.useFakeTimers();
+    try {
+      (global.fetch as any).mockImplementation(() => new Promise(() => {}));
+
+      render(<AssetSelectInput {...defaultProps} />);
+      const input = screen.getByRole("combobox");
+      fireEvent.change(input, { target: { value: "XCP" } });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(screen.getByTestId("spinner")).toBeInTheDocument();
+
+      fireEvent.change(input, { target: { value: "" } });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+      expect(screen.getByTestId("chevron-down")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not abort and fire the first search twice", async () => {
+    vi.useFakeTimers();
+    try {
+      render(<AssetSelectInput {...defaultProps} />);
+      fireEvent.change(screen.getByRole("combobox"), { target: { value: "XCP" } });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats non-OK HTTP responses as failures instead of silently parsing error payloads", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    (global.fetch as any).mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ result: [{ asset: "SHOULD_NOT_SHOW" }] }),
+    });
+
+    render(<AssetSelectInput {...defaultProps} />);
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "XCP" } });
+
+    await waitFor(() => {
+      expect(consoleError).toHaveBeenCalledWith("Failed to fetch assets:", expect.any(Error));
+    });
+    expect(screen.queryByText("SHOULD_NOT_SHOW")).not.toBeInTheDocument();
+    consoleError.mockRestore();
   });
 });

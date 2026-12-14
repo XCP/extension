@@ -218,4 +218,74 @@ describe('ZELD API client', () => {
     expect(isLikelyZeldTxid(TXID)).toBe(true);
     expect(isLikelyZeldTxid('00000f' + '0'.repeat(58))).toBe(false);
   });
+
+  it('bounds indexer requests with a 5s timeout and disables batch retries', async () => {
+    get.mockResolvedValueOnce({ data: [] } as never);
+    await fetchZeldUtxos(ADDRESS);
+    expect(get.mock.calls[0]?.[1]).toMatchObject({ timeout: 5_000, retries: 0, reportStatus: false });
+
+    post.mockResolvedValueOnce({ data: [{ txid: TXID, vout: 0, balance: 0 }] } as never);
+    await fetchZeldOutpointBalances([{ txid: TXID, vout: 0 }]);
+    expect(post.mock.calls[0]?.[2]).toMatchObject({ timeout: 5_000, retries: 0, reportStatus: false });
+
+    get.mockResolvedValueOnce({ data: [] } as never);
+    await fetchZeldRewards(ADDRESS);
+    expect(get.mock.calls[1]?.[1]).toMatchObject({ timeout: 5_000, retries: 0, reportStatus: false });
+  });
+
+  it.each([
+    { label: '429 rate limit', error: Object.assign(new Error('Too Many Requests'), { code: 'HTTP_ERROR', status: 429 }) },
+    { label: 'network error', error: Object.assign(new Error('Network error'), { code: 'NETWORK_ERROR' }) },
+  ])('skips UTXO fallback and enters host cooldown on $label', async ({ error }) => {
+    get.mockRejectedValueOnce(error);
+    await expect(fetchZeldUtxos(ADDRESS)).rejects.toThrow();
+    expect(fetchUTXOs).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+
+    // During cooldown, a second lookup fails fast without hitting the indexer again.
+    await expect(fetchZeldUtxos(ADDRESS)).rejects.toThrow(/unavailable/i);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    // Explicit cache clear (manual refresh) clears the cooldown so recovery works immediately.
+    clearZeldCaches(ADDRESS);
+    get.mockResolvedValueOnce({ data: [] } as never);
+    await expect(fetchZeldUtxos(ADDRESS)).resolves.toEqual([]);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('isolates per-caller aborts when two callers share one in-flight address lookup', async () => {
+    let resolveRead!: (response: never) => void;
+    get.mockImplementationOnce((_url, config) => new Promise((resolve, reject) => {
+      resolveRead = resolve;
+      config?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    }));
+
+    const controllerA = new AbortController();
+    const callerA = fetchZeldUtxos(ADDRESS, controllerA.signal);
+    const callerB = fetchZeldUtxos(ADDRESS);
+
+    controllerA.abort();
+    await expect(callerA).rejects.toMatchObject({ name: 'AbortError' });
+
+    resolveRead({ data: [{ txid: TXID, vout: 0, balance: 50 }] } as never);
+    await expect(callerB).resolves.toEqual([{ txid: TXID, vout: 0, balance: 50n }]);
+  });
+
+  it('starts a fresh request if a same-tick caller arrives right after the sole caller aborts', async () => {
+    get
+      .mockImplementationOnce((_url, config) => new Promise((_resolve, reject) => {
+        config?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      }))
+      .mockResolvedValueOnce({ data: [{ txid: TXID, vout: 0, balance: 75 }] } as never);
+
+    const controller = new AbortController();
+    const first = fetchZeldUtxos(ADDRESS, controller.signal);
+    controller.abort();
+    // Same-tick re-subscription (e.g. React effect cleanup immediately followed by re-run).
+    const second = fetchZeldUtxos(ADDRESS);
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(second).resolves.toEqual([{ txid: TXID, vout: 0, balance: 75n }]);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
 });
