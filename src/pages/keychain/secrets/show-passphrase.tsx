@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { useNavigate, useParams } from "react-router";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { ErrorAlert } from "@/components/ui/error-alert";
 import { PasswordInput } from "@/components/ui/inputs/password-input";
 import { useHeader } from "@/contexts/header-context";
 import { useWallet } from "@/contexts/wallet-context";
+import { isPasswordRateLimitError } from "@/core/encryption/encryption";
 import { useSecretReveal } from "@/hooks/useSecretReveal";
 
 import { t } from '@/i18n';
@@ -21,18 +21,19 @@ export default function ShowPassphrasePage(): ReactElement {
   const navigate = useNavigate();
   const { setHeaderProps } = useHeader();
   const { selectWallet, revealSecret } = useWallet();
-  const { pending } = useFormStatus();
 
   const [passphrase, setPassphrase] = useState("");
 
   const {
     isRevealed: isConfirmed,
+    isPending: pending,
     submissionError,
     clearError,
     passwordInputRef,
     formAction: handleFormAction,
   } = useSecretReveal({
     walletId,
+    onHide: () => setPassphrase(""),
     reveal: async (password) => {
       let mnemonic: string | null;
       try {
@@ -43,6 +44,7 @@ export default function ShowPassphrasePage(): ReactElement {
         await selectWallet(walletId!);
       } catch (err) {
         console.error("Error revealing passphrase:", err);
+        if (isPasswordRateLimitError(err)) throw err;
         throw new Error(t('secrets_show_passphrase_incorrect_password_or_failed_to'));
       }
       // Kept distinct from the failure above: retrieving nothing is not the same
@@ -65,7 +67,13 @@ export default function ShowPassphrasePage(): ReactElement {
       <h2 id="show-passphrase-title" className="sr-only">{t('secrets_show_passphrase_show_recovery_phrase')}</h2>
       {submissionError && <ErrorAlert message={submissionError} onClose={clearError} />}
       {!isConfirmed ? (
-        <form action={handleFormAction} className="flex flex-col items-center justify-center flex-grow">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleFormAction(new FormData(e.currentTarget));
+          }}
+          className="flex flex-col items-center justify-center flex-grow"
+        >
           <Banner
             severity="warning"
             className="max-w-md w-full mb-6"

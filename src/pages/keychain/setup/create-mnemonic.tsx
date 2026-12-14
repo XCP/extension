@@ -8,7 +8,7 @@ import { PasswordInput } from "@/components/ui/inputs/password-input";
 import { useHeader } from "@/contexts/header-context";
 import { useWallet } from "@/contexts/wallet-context";
 import { generateNewMnemonic } from "@/core/bitcoin/privateKey";
-import { MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
+import { isPasswordRateLimitError, MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
 import { t } from '@/i18n';
 import { analytics } from "@/platform/fathom";
 
@@ -43,9 +43,17 @@ function CreateMnemonicPage() {
       }
 
       if (keychainExists) {
-        const isValid = await verifyPassword(password);
-        if (!isValid) {
-          return { error: t('common_password_does_not_match') };
+        try {
+          const isValid = await verifyPassword(password);
+          if (!isValid) {
+            return { error: t('common_password_does_not_match') };
+          }
+        } catch (err) {
+          return {
+            error: isPasswordRateLimitError(err)
+              ? err.message
+              : t('common_password_verification_failed'),
+          };
         }
       } else if (password.length < MIN_PASSWORD_LENGTH) {
         return { error: t('setup_create_mnemonic_password_must_be_at_least', [String(MIN_PASSWORD_LENGTH)]) };
@@ -139,7 +147,9 @@ function CreateMnemonicPage() {
                     <span className="absolute left-2 w-4 text-right mr-2 text-gray-500">
                       {i + 1}.
                     </span>
-                    <span className="font-mono ml-8">{word}</span>
+                    <span className="font-mono ml-8">
+                      {isRecoveryPhraseVisible ? word : "••••••"}
+                    </span>
                   </li>
                 ))}
               </ol>

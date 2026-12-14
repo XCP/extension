@@ -4496,9 +4496,6 @@
   "secrets_show_private_key_copy_private_key": {
     "message": "複製私鑰"
   },
-  "secrets_show_private_key_copy_the_private_key_shown": {
-    "message": "複製此處顯示的私鑰"
-  },
   "secrets_show_private_key_failed_to_reveal_private_key": {
     "message": "顯示私鑰失敗。"
   },

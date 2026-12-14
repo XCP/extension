@@ -5,13 +5,15 @@ const DEFAULT_FEEDBACK_MS = 2000;
 const DEFAULT_AUTO_CLEAR_MS = 30000; // 30 seconds
 
 /**
- * Clipboard copy with visual feedback state and auto-clear.
+ * Clipboard copy with visual feedback state and best-effort auto-clear.
  *
- * Uses navigator.clipboard.writeText. Automatically clears clipboard after a timeout
- * to prevent sensitive data from persisting.
+ * Uses navigator.clipboard.writeText. Automatically clears the clipboard after a timeout
+ * while this extension document remains open (or immediately on in-document React unmount).
+ * Note: MV3 popups terminate their JS timers when the user closes the popup, so auto-clear
+ * cannot run in the background once the popup document itself is destroyed.
  *
  * @param feedbackMs - Duration to show "copied" state (default 2000ms)
- * @param autoClearMs - Duration before clearing clipboard (default 30000ms, 0 to disable)
+ * @param autoClearMs - Duration before clearing clipboard while document is open (default 30000ms, 0 to disable)
  * @returns Object with copy function and state helpers
  *
  * @example
@@ -29,9 +31,9 @@ export function useCopyToClipboard(
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoClearRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Cleanup timeouts on unmount. A pending security auto-clear fires
-  // immediately instead of being cancelled, so navigating away never
-  // leaves the copied value on the clipboard past the timeout.
+  // Cleanup timeouts on in-document unmount. A pending auto-clear fires immediately
+  // while the document is still active, so navigating to another route does not leave
+  // the copied value on the clipboard past the timeout.
   useEffect(() => {
     return () => {
       if (timeoutRef.current) {

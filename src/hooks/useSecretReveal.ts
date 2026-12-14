@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/core/encryption/encryption";
 import { t } from "@/i18n";
+
+const DEFAULT_AUTO_HIDE_MS = 60_000;
 
 interface UseSecretRevealOptions {
   /** The wallet whose secret is being revealed; absent means the route was malformed. */
@@ -13,15 +15,25 @@ interface UseSecretRevealOptions {
    * Supplied by the caller so this hook stays free of context.
    */
   reveal: (password: string) => Promise<boolean>;
+  /**
+   * Called whenever a revealed secret is automatically hidden (tab hidden, window blurred,
+   * timeout elapsed, or unmount) so the page can clear the secret string from state.
+   */
+  onHide?: () => void;
+  /** Maximum time a revealed secret stays on screen before hiding (default 60s, 0 to disable). */
+  autoHideMs?: number;
 }
 
 interface SecretReveal {
   /** True once reveal has resolved true; the caller swaps the form for the secret. */
   isRevealed: boolean;
+  /** True while the password check and secret retrieval are in flight. */
+  isPending: boolean;
   submissionError: string;
   /** For errors the page discovers outside the form, e.g. an unusable wallet. */
   setSubmissionError: (message: string) => void;
   clearError: () => void;
+  hideSecret: () => void;
   passwordInputRef: React.RefObject<HTMLInputElement | null>;
   formAction: (formData: FormData) => Promise<void>;
 }
@@ -34,20 +46,68 @@ interface SecretReveal {
  * only then differ in what they reveal. Keeping that sequence in one place is what
  * stops the two screens from drifting into checking different things. Whether the
  * password is right is decided in the background, by the call that returns the secret.
+ *
+ * Once revealed, the secret is automatically hidden when the document becomes hidden,
+ * the window loses focus, or `autoHideMs` elapses (critical for persistent side panels).
  */
 export function useSecretReveal({
   walletId,
   reveal,
+  onHide,
+  autoHideMs = DEFAULT_AUTO_HIDE_MS,
 }: UseSecretRevealOptions): SecretReveal {
   const [isRevealed, setIsRevealed] = useState(false);
+  const [isPending, setIsPending] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const passwordInputRef = useRef<HTMLInputElement>(null);
-
+  const pendingRef = useRef(false);
+  const onHideRef = useRef(onHide);
   useEffect(() => {
-    passwordInputRef.current?.focus();
+    onHideRef.current = onHide;
+  }, [onHide]);
+
+  const hideSecret = useCallback(() => {
+    setIsRevealed(false);
+    onHideRef.current?.();
   }, []);
 
-  async function formAction(formData: FormData) {
+  useEffect(() => {
+    if (!isRevealed) {
+      passwordInputRef.current?.focus();
+    }
+  }, [isRevealed]);
+
+  useEffect(() => {
+    if (!isRevealed) return;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        hideSecret();
+      }
+    };
+    const handleBlur = () => {
+      hideSecret();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("blur", handleBlur);
+    const timer = autoHideMs > 0 ? setTimeout(hideSecret, autoHideMs) : null;
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("blur", handleBlur);
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [isRevealed, autoHideMs, hideSecret]);
+
+  useEffect(() => {
+    return () => {
+      onHideRef.current?.();
+    };
+  }, []);
+
+  async function formAction(formData: FormData): Promise<void> {
+    if (pendingRef.current) return;
     setSubmissionError("");
 
     const password = formData.get("password") as string;
@@ -64,28 +124,37 @@ export function useSecretReveal({
       return;
     }
 
-    let revealed = false;
+    pendingRef.current = true;
+    setIsPending(true);
     try {
-      revealed = await reveal(password);
-    } catch (err) {
-      // A failed reveal is never a revealed secret, whatever failed.
-      setSubmissionError(
-        err instanceof Error ? err.message : t('secret_reveal_failed')
-      );
-      return;
+      let revealed = false;
+      try {
+        revealed = await reveal(password);
+      } catch (err) {
+        // A failed reveal is never a revealed secret, whatever failed.
+        setSubmissionError(
+          err instanceof Error ? err.message : t('secret_reveal_failed')
+        );
+        return;
+      }
+      if (!revealed) {
+        setSubmissionError(t('secret_reveal_incorrect_password'));
+        return;
+      }
+      setIsRevealed(true);
+    } finally {
+      pendingRef.current = false;
+      setIsPending(false);
     }
-    if (!revealed) {
-      setSubmissionError(t('secret_reveal_incorrect_password'));
-      return;
-    }
-    setIsRevealed(true);
   }
 
   return {
     isRevealed,
+    isPending,
     submissionError,
     setSubmissionError,
     clearError: () => setSubmissionError(""),
+    hideSecret,
     passwordInputRef,
     formAction,
   };
