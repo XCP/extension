@@ -270,6 +270,13 @@ describe('checkOutputPolicy', () => {
       expect(result.unexplained).toEqual([{ index: 0, address: null, value: 50_000 }]);
     });
 
+    it('does not read an amount too large to compare as zero', () => {
+      const result = policy([{ scriptHex: OP_RETURN_SCRIPT, value: 2n ** 60n }, change]);
+
+      expect(result.ok).toBe(false);
+      expect(result.unexplained).toEqual([{ index: 0, address: null, value: Number.MAX_SAFE_INTEGER }]);
+    });
+
     it('accepts the zero-value OP_RETURN core writes', () => {
       expect(policy([{ scriptHex: OP_RETURN_SCRIPT, value: 0n }, change]).ok).toBe(true);
     });
