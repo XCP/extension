@@ -64,7 +64,7 @@ Three things will be true of it:
 
 **In scope**
 
-- Browser extension code (background, content scripts, popup)
+- Browser extension code (background, content scripts, popup, side panel)
 - Key derivation, encryption, and signing logic
 - Provider API and dApp connection handling
 - Session management and auto-lock
@@ -97,8 +97,9 @@ These are known and accepted. Each links to the source comment that explains why
   until the wallet locks, which lets the user switch wallets without re-entering it
   ([walletManager.ts](src/platform/walletManager.ts)).
 - **Some compose values come from the ledger, not the request.** A reissuance's divisibility and
-  description, and a newly created pool's LP asset, cannot be predicted from the request and are
-  checked only for presence ([unpack/verify.ts](src/core/counterparty/unpack/verify.ts)).
+  description, a subasset's server-drawn numeric asset ID, and a newly created pool's LP asset
+  cannot be predicted from the request and are checked only for presence
+  ([unpack/verify.ts](src/core/counterparty/unpack/verify.ts)).
 - **Trezor Connect brings a large dependency tree.** It is accepted for hardware signing and
   reduced by build-time tree shaking ([trezorAdapter.ts](src/platform/hardware/trezorAdapter.ts)).
 

@@ -12,6 +12,18 @@ Self-reported security assessment based on industry checklists.
 
 **Internal reviews** (most recent first; none of these is an independent audit):
 
+- **December 2026:** cross-cutting hardening pass across cryptography, vault durability, MV3
+  boundaries, signing safety, secret-handling UX, and API resilience. Migrated default vault KDF to
+  memory-hard Argon2id with AES-256-GCM header AAD (with round-trip-verified automatic migration of
+  legacy PBKDF2 vaults), enforced PBKDF2/Argon2id parameter bounds, added pre-persist schema
+  validation and fail-closed `KeychainStorageErrorPage`, moved the injected provider to MV3
+  `world: 'MAIN'` with zero `web_accessible_resources`, replaced UI session-storage watchers with
+  non-secret `local:vaultSessionSignal`, enforced txid-verified parent raw transactions and
+  full-output/BTCPay policy verification, added BiDi/control-character message review gating and
+  auto-hiding secret reveal screens, added Core 11.6.0 protocol-upgrade signal handling, and added
+  static and stateful model-based invariant suites (`securityInvariants.test.ts`, `uiBoundary.test.ts`,
+  `boundaryDiscipline.test.ts`, `vaultCrashConsistency.test.ts`, `providerSigningStateMachine.test.ts`,
+  `coinLocksStateMachine.test.ts`).
 - **October 2026:** architecture and behavior review covering signing boundaries, stale async
   results, unlock navigation, offer protections, partial commit/reveal outcomes, and form state
   through transaction review. Fixes were checked with unit and browser regressions. Inscription
@@ -54,7 +66,7 @@ Self-reported security assessment based on industry checklists.
 | Threat | Mitigation |
 |--------|------------|
 | **Disk attacker** (stolen device, malware reading files) | All secrets encrypted at rest with AES-256-GCM |
-| **Brute-force password attack** | PBKDF2 with 600K iterations, rate limiting |
+| **Brute-force password attack** | Memory-hard Argon2id (`m = 32 MiB`, `t = 2`, `p = 1`) with AES-256-GCM header AAD (legacy PBKDF2 600K vaults migrate on unlock), persisted rate limiting |
 | **Malicious dApp** | Origin validation, explicit approval for all signing |
 | **Supply chain attack** | Few direct dependencies ([listed in the README](README.md#dependencies)), exact version pins, npm audit CI |
 | **Memory inspection** (while unlocked) | Auto-lock timeout, session cleared on lock |
@@ -115,10 +127,10 @@ field-enumerated — see the design note in [verify.ts](src/core/counterparty/un
 | ✅ | Use AES-256 for symmetric encryption | AES-256-GCM with authenticated encryption |
 | ✅ | Use authenticated cipher modes (GCM/CCM) | GCM mode with authentication tag |
 | ✅ | Use CSPRNG for all randomness | `crypto.getRandomValues()` for salts, IVs, keys |
-| ✅ | High iteration key derivation | PBKDF2 with 600,000 iterations |
+| ✅ | High iteration key derivation | Memory-hard Argon2id (`m = 32 MiB`, `t = 2`, `p = 1`) via `@noble/hashes/argon2.js` with AES-256-GCM header AAD; legacy PBKDF2-SHA256 (`600,000` iterations) opportunistically migrates to Argon2id on unlock with round-trip verification |
 | ✅ | Use audited crypto libraries | Noble/Scure family (Cure53 audited) |
 | ⚪ | HKDF domain separation | Superseded by the unified keychain ([walletManager.ts](src/platform/walletManager.ts)): one master key, doubly-encrypted wallet secrets |
-| ✅ | Random salt per password | 16-byte random salt at keychain creation and password change |
+| ✅ | Random salt per password | 16-byte random salt at keychain creation, password change, and legacy PBKDF2→Argon2id migration |
 | ✅ | Random IV per encryption | 12-byte random IV for each operation |
 | ✅ | Timing attack mitigation | Random delays (0-10ms) on decryption |
 | ✅ | Key buffers zeroed after use | Password and signing key bytes zeroed in finally blocks |
@@ -128,13 +140,16 @@ field-enumerated — see the design note in [verify.ts](src/core/counterparty/un
 
 ### Input Validation Thresholds
 
-The encryption module enforces minimum security thresholds at the API boundary:
+The encryption module enforces explicit parameter bounds at the API boundary:
 
-| Parameter | Minimum | Rationale |
-|-----------|---------|-----------|
-| Password length | 8 characters | NIST 800-63B guidance |
-| PBKDF2 iterations | 500,000 | Brute-force resistance |
-| Salt size | 16 bytes | 128-bit uniqueness |
+| Parameter | Allowed range | Rationale |
+|-----------|---------------|-----------|
+| Password length | ≥ 8 characters | NIST 800-63B guidance |
+| Argon2id memory (`m`) | 19,456 – 262,144 KiB (default 32,768 KiB) | Memory-hard brute-force resistance while preventing OOM DoS |
+| Argon2id iterations (`t`) | 1 – 16 (default 2) | Bounded work factor |
+| Argon2id parallelism (`p`) | 1 – 4 (default 1) | Bounded work factor |
+| Legacy PBKDF2 iterations | 500,000 – 10,000,000 (legacy default 600,000) | Brute-force floor and CPU-DoS ceiling |
+| Salt size | ≥ 16 bytes | 128-bit uniqueness |
 
 Invalid inputs are rejected with exceptions (fail-closed), not silently accepted. This "pit of success" design ensures developers cannot accidentally weaken security.
 
@@ -146,7 +161,7 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 | ✅ | Absolute timeout | 8-hour maximum session duration |
 | ✅ | Re-auth after browser restart | Session storage cleared on browser close; service worker restarts keep the session by design (see Known Limitations) |
 | ✅ | Rate limiting on unlock | 5 failed attempts per minute, persisted across service worker restarts |
-| ✅ | Secrets never on disk | Decrypted secrets in memory; master key in memory-backed chrome.storage.session |
+| ✅ | Secrets never on disk | Decrypted secrets in memory; master key in memory-backed `chrome.storage.session` (background only; UI surfaces never watch `chrome.storage.session` and instead listen to non-secret `local:vaultSessionSignal`) |
 | ✅ | Logout clears session | `clearAllUnlockedSecrets()` on lock |
 | ⚪ | Cookie security attributes | Not applicable—no cookies used |
 | ⚪ | Session ID entropy | Not applicable—no session tokens |
@@ -166,14 +181,14 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 
 | Status | Item | Implementation |
 |--------|------|----------------|
-| ✅ | Minimal permissions | `sidePanel`, `storage`, `alarms`; optional host access to `https://suite.trezor.io/*`, requested on first Trezor use; `externally_connectable` for `suite.trezor.io` only; content scripts on `https://*/*`, `http://localhost/*` and `http://127.0.0.1/*` |
+| ✅ | Minimal permissions | `sidePanel`, `storage`, `alarms`; `optional_permissions` for `clipboardRead`/`clipboardWrite` (requested on demand to clear imported keys); optional host access to `https://suite.trezor.io/*` requested on first Trezor use; `externally_connectable` for `suite.trezor.io` only; content scripts on `https://*/*`, `http://localhost/*` and `http://127.0.0.1/*`; static `ALLOWED_EXTERNAL_HOSTS` allowlist and no third-party favicon fetches (`securityInvariants.test.ts`) |
 | ✅ | Message origin validation | Background validates sender context |
 | ✅ | CSP enforced | MV3 strict default, no unsafe-eval |
 | ✅ | No hardcoded secrets | Scanned with gitleaks patterns |
 | ✅ | Dependency version pinning | Exact versions in package.json |
 | ✅ | npm audit clean | 0 high/critical in production dependencies; gated in CI |
 | ✅ | Console stripping in prod | Rolldown `minify.compress.dropConsole` removes console.* calls from production builds |
-| ✅ | Content script isolation | Separate injected.js, content.js contexts |
+| ✅ | Content script isolation | Chrome MV3 `world: 'MAIN'` provider script (`injected.content.ts`) + isolated-world bridge (`content.ts`), with zero `web_accessible_resources` (prevents extension fingerprinting) |
 | ✅ | XSS protection | Input sanitization, no innerHTML with user data |
 | ✅ | Clickjacking protection | postMessage origin validation |
 | ⚠️ | Heap inspection resistance | Best-effort clear, JS limitations documented |
@@ -208,7 +223,7 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 
 | Status | Item | Implementation |
 |--------|------|----------------|
-| ✅ | Local message verification | On every compose carrying a Counterparty OP_RETURN, the payload is decrypted (ARC4, first-input-txid key) and the message the request should produce is rebuilt locally and required to match byte for byte — sends, broadcasts, issuances, subasset issuances, ownership transfers, reissuances and MPMA batches. Where a field cannot be predicted from the request (a reissuance's divisibility, a server-drawn subasset asset id, a wallet-stamped broadcast timestamp) it is borrowed from the decoded message and the comparison drops to field level for that type, which is reported as a weaker check rather than presented as byte equality. Verified against a live node by `coreOracle.test.ts` and against real on-chain messages by `onchainRoundTrip.test.ts` (design note in [verify.ts](src/core/counterparty/unpack/verify.ts)) |
+| ✅ | Local message verification | On every compose carrying a Counterparty payload, the payload is decrypted (ARC4, first-input-txid key) and rebuilt locally across all 20 supported compose types (`pack/messages.ts`) — including sends, issuances, sweeps, destroys, cancels, orders, dividends, fairmints, fairminters, dispenses, broadcasts, MPMA batches, attaches/detaches/moves, BTCPay, dispensers, and AMM pool deposits/withdrawals. Fields that cannot be predicted from the request (reissuance divisibility, server-drawn subasset asset ID, bounded broadcast timestamp) are borrowed from the decoded payload and still checked by full-payload byte equality. For non-Taproot transactions, a byte-level encoding mismatch falls back to full semantic verification (`verifyTransaction`), raises an encoding-drift warning, and records `compose_verification_repack_drift`; Taproot envelopes and any semantic mismatch fail closed. Parent raw transactions fetched for input/fee verification are also checked against their txid hash (`utxo.ts`). Verified against a live node by `coreOracle.test.ts` and against real on-chain messages by `onchainRoundTrip.test.ts` (design note in [verify.ts](src/core/counterparty/unpack/verify.ts)) |
 | ✅ | Signed-transaction integrity | The signer rebuilds the transaction rather than signing the parsed bytes, because it needs per-input prevout data the raw bytes do not carry. Version, lock time, per-input txid/index/sequence and per-output script/amount are compared against the parsed source before signing; a difference refuses to sign rather than producing a signature over bytes the user did not review (`transactionSigner.ts`) |
 | ✅ | Display derived from decoded bytes | Amounts, assets, destinations, memos and fees on the compose review and dapp approval screens are decoded from the transaction's own bytes rather than read back from the API's echo of the request, which cannot testify about the API. The fee shown is resolved independently of the compose response. Asset divisibility remains a ledger fact read from `asset_info`, so the decimal point retains that dependency (design note in [verify.ts](src/core/counterparty/unpack/verify.ts)) |
 | ✅ | Address display integrity | Output addresses on dapp approval screens are shown in full rather than abbreviated, so a lookalike address cannot match on a truncated prefix and suffix |
@@ -218,7 +233,7 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 | ✅ | Race condition prevention | Mutex locks, `isComposing`/`isSigning` guards |
 | ✅ | Stale transaction detection | 5-minute timeout on composed transactions |
 | ✅ | Address checksum validation | Base58check (double-SHA256) and Bech32 checksums verified client-side |
-| ✅ | Bitcoin output verification | Deny-by-default accounting: every output must be the Counterparty data output, an address the request names, or change to an address the signer controls — anything else rejects the transaction before the review screen, so an added recipient fails closed without any field-level check covering it. BTCPay is exempt (its payee is derived from the order match, not the request). Verified by `outputPolicy.test.ts` and `composer.test.tsx` (design note in [verify.ts](src/core/counterparty/unpack/verify.ts)) |
+| ✅ | Bitcoin output verification | Deny-by-default accounting: every output must be a canonical Counterparty data output (0-sat OP_RETURN or bare-multisig within Core dust with canonical message bytes and expected recovery pubkey), an address and amount the request names, or change to an address the signer controls — anything else rejects the transaction before the review screen. BTCPay is included: the wallet fetches the order match (`fetchOrderMatch`), pins the exact payee and satoshi amount via `btcPayPayment`, and fails closed if unreadable. Exact-safe-integer bounds are enforced on all compared amounts. Verified by `outputPolicy.test.ts` and `composer.test.tsx` (design note in [verify.ts](src/core/counterparty/unpack/verify.ts)) |
 
 ## Input Validation
 
@@ -236,7 +251,7 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 |--------|------|----------------|
 | ✅ | Full message display | Transaction details shown before signing |
 | ✅ | User-initiated clipboard | Copy only on explicit user action |
-| ✅ | Clipboard auto-clear | 30-second auto-clear (including private key copy); a pending clear fires on navigation |
+| ✅ | Clipboard auto-clear | 30-second auto-clear (including private key copy) with immediate clear on navigation; revealed recovery phrases and private keys also auto-hide on window blur, tab hide, unmount, and after 60 seconds (`useSecretReveal.ts`) |
 | ❌ | Screenshot prevention | Not possible in browser extensions |
 | ⚪ | Custom keyboard blocking | Not applicable—browser extensions |
 | ⚪ | Jailbreak/root detection | Not applicable—desktop browser |
@@ -265,26 +280,34 @@ Invalid inputs are rejected with exceptions (fail-closed), not silently accepted
 | ⚪ | User identification | Not supported—by design |
 
 **Events tracked:** anonymized page views (sanitized paths, above) and these events, taken from
-every `analytics.track` call in `src`:
+every `analytics.track` call in `src` (custom events also carry a sanitized route path `p`, or an
+allowlisted `/provider/<method>` virtual path for background provider events):
 
-- Compose and broadcast: `compose`, `compose_error_<category>`, `broadcast` (with a bucketed fee),
-  `broadcast_error_<category>`
+- Compose and broadcast: `compose`, `compose_error_<category>`, `compose_verification_repack_drift`,
+  `broadcast` (with a bucketed fee), `broadcast_error_<category>`
 - Consolidation: `consolidate` (with a bucketed amount), `consolidate_eligible`,
   `consolidate_ineligible`, `consolidate_fetch_error`, `consolidate_stale_retry`,
   `consolidate_report_failed`, `consolidate_error_<category>`
 - Wallets and addresses: `wallet_created`, `wallet_imported`, `private_key_imported`,
   `gift_card_imported`, `address_switched`, `address_type_switched_header` (the home header
   shortcut), `address_type_switched_settings` (Settings > Address type)
-- Website connections and requests: `connection_request`, `connection_established`,
-  `connection_disconnected`, `request_approved`, `request_rejected`, `message_signed`,
-  `transaction_signed`, `psbt_signed`, `psbt_bundle_signed`, `transaction_broadcasted`,
-  `provider_error`
+- Website connections and requests: `provider_request_<method>` (allowlisted public `xcp_*` RPC
+  names; unrecognized methods collapse to `unknown`), `connection_request`,
+  `connection_established`, `connection_disconnected`, `request_approved`, `request_rejected`,
+  `message_signed`, `transaction_signed`, `psbt_signed`, `bitcoin_psbt_signed`, `psbt_bundle_signed`,
+  `transaction_broadcasted`, `provider_error_<category>` (origins and raw payloads are never sent)
 - Other interface actions: `settings_changed`, `copy_to_clipboard`, `asset_searched`,
   `asset_pinned`, `asset_unpinned`, `buy_bitcoin`, `buy_xcp`, `not_found`
 
-`<category>` is one of `inputs_spent`, `mempool`, `fee`, `signature`, `insufficient_funds`,
-`invalid_params`, `network` or `other` (`classifyTransactionError` in `fathom.ts`); error messages
-are never sent.
+For compose/broadcast/consolidate errors, `<category>` is one of 21 coarse buckets from
+`classifyTransactionError` in `fathom.ts`: `inputs_spent`, `replay`, `mempool`, `verify_outputs`,
+`verify_fee`, `verify_reveal`, `verify_payload`, `fee`, `signature`, `indexing`, `asset_utxo`,
+`sign_key`, `user_rejected`, `hardware`, `wallet_locked`, `insufficient_funds`, `protocol_state`,
+`invalid_params`, `network`, `broadcast_rejected`, or `other`. For `provider_error_<category>`,
+`classifyProviderErrorCategory` adds `revoked`, `identity_changed`, `expired`,
+`verification_failed`, `popup_failed`, `not_connected`, `unsupported_method`, `rate_limited`, and
+`disconnected` before falling back to `classifyTransactionError`. Error messages, dApp origins,
+addresses, and transaction payloads are never sent.
 
 **BTC bucketing:** Amounts are bucketed (dust/micro/tiny/small/medium/large/whale/mega) to understand volume without revealing exact values that could correlate with on-chain data.
 

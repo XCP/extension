@@ -28,28 +28,30 @@ only works in a larger viewport is broken for users.
 
 ### Production-package upgrade check
 
-For the 0.15.0 release, unpack the published 0.14.4 ZIP and the candidate ZIP into separate folders,
-then run:
+Unpack the previous published ZIP and the release-candidate ZIP into separate folders (the spec
+reads each version dynamically from `manifest.json`), then run:
 
 ```powershell
-$env:RELEASE_UPGRADE_FROM = 'C:\path\to\unpacked-0.14.4'
-$env:RELEASE_UPGRADE_TO = 'C:\path\to\unpacked-0.15.0'
+$env:RELEASE_UPGRADE_FROM = 'C:\path\to\unpacked-prev-release'
+$env:RELEASE_UPGRADE_TO = 'C:\path\to\unpacked-candidate-release'
 npx playwright test e2e/tests/release-upgrade.spec.ts --retries=0
 ```
 
 The test creates a disposable browser profile, imports public test keys, seeds an encrypted offer
 record that the old release must read, and replaces the extension at the same path. It checks vault
-preservation, re-unlock, and expiration of pending approvals after restart. External responses are
-mocked. It skips unless both paths are set; CI does not download old releases. This test launches its
-own Chromium context because the ordinary fixtures load only the current build.
+preservation, re-unlock, automatic Argon2id KDF migration on legacy vaults, and expiration of
+pending approvals after restart. External responses are mocked. It skips unless both paths are set;
+CI does not download old releases. This test launches its own Chromium context because the ordinary
+fixtures load only the current build.
 
 ### CI shard timing
 
-CI uses `node scripts/e2e.mjs run 1/6 --workers=1 --retries=1`. It asks Playwright for the
-current file list, then distributes whole files using `e2e/timings.json`. This changes scheduling,
-not coverage: new files get the median recorded duration, and deleted files are ignored. Tests
-still use one worker per runner. Browser profiles have unique directories even when test titles
-share a prefix.
+PR CI uses `node scripts/e2e.mjs run 1/4 --workers=3 --retries=1 --grep-invert @gallery` across 4
+shards (Weekly Tests run 4 shards with `--workers=2 --retries=3` including `@gallery`). The runner
+asks Playwright for the current file list, then distributes whole files using `e2e/timings.json`.
+This changes scheduling, not coverage: new files get the median recorded duration, and deleted files
+are ignored. Local runs in `playwright.config.ts` still default to one worker; browser profiles
+have unique directories even when test titles share a prefix.
 
 Refresh the timing baseline after significant suite changes using a completed, successful full run:
 
@@ -60,11 +62,11 @@ node scripts/e2e.mjs check
 ```
 
 Review and commit the timing file. It is only a scheduling estimate; stale timings cannot remove
-tests from a run. `node scripts/e2e.mjs run 1/6 --list` lists an individual shard.
+tests from a run. `node scripts/e2e.mjs run 1/4 --list` lists an individual shard.
 
 ### Checking test order dependencies
 
-Playwright 1.64 can shuffle a focused run without adding another full CI run. After building,
+Playwright (pinned to 1.66.0) can shuffle a focused run without adding another full CI run. After building,
 pass `--shuffle` to exercise a different order, or supply a seed to reproduce that order:
 
 ```bash
@@ -84,14 +86,15 @@ verify that match for every workflow using the Playwright image.
 
 ## Fixtures
 
-Import `test`, `walletTest` and `expect` from [`e2e/fixtures.ts`](fixtures.ts), never from
+Import `test`, `walletTest`, `sharedWalletTest`, and `expect` from [`e2e/fixtures.ts`](fixtures.ts), never from
 `@playwright/test` directly:
 
 | Fixture | Gives you |
 |---|---|
 | `test` | `extensionContext`, `extensionPage` and `extensionId`: the extension loaded with no wallet, on the unlock or onboarding screen |
-| `walletTest` | `context`, `page` and `extensionId`: a wallet already imported from `TEST_MNEMONIC` with `TEST_PASSWORD`, on the dashboard |
-| `walletTest` + `browserLocale` | The same wallet in a Chromium launched with that UI language (`'ja'`, `'zh-CN'`, `'zh-TW'`, `'zh-HK'`); onboarding is driven with that locale's catalog text |
+| `walletTest` | `context`, `page` and `extensionId`: an unlocked wallet on the dashboard, with `TEST_PASSWORD`. In default English (`browserLocale === 'en'`) it creates a fresh random mnemonic; when `browserLocale !== 'en'`, it imports `TEST_MNEMONIC` |
+| `walletTest` + `browserLocale` | A wallet imported from `TEST_MNEMONIC` in a Chromium launched with that UI language (`'ja'`, `'zh-CN'`, `'zh-TW'`, `'zh-HK'`); onboarding is driven with that locale's catalog text |
+| `sharedWalletTest` | Worker-scoped shared unlocked wallet (`context`, `page`, `extensionId`) reused across read-only/stateless tests in a spec file to avoid repeated onboarding overhead. **Never** use it for tests that mutate keychain state, lock/unlock, change settings, or rely on fresh wallet isolation |
 
 ```typescript
 import { walletTest, expect, navigateTo } from '../fixtures';
@@ -112,9 +115,9 @@ walletTest('dashboard renders in Japanese', async ({ page }) => {
 });
 ```
 
-`fixtures.ts` also exports helpers for the common flows (`createWallet`, `importMnemonic`,
-`importPrivateKey`, `unlockWallet`, `lockWallet`, `navigateTo`, `getCurrentAddress`,
-`grantClipboardPermissions`) and the test credentials (`TEST_PASSWORD`, `TEST_MNEMONIC`,
+`fixtures.ts` also exports helpers for the common flows (`setupWallet`, `createWallet`, `importMnemonic`,
+`importPrivateKey`, `unlockWallet`, `lockWallet`, `navigateTo`, `getCurrentAddress`, `getWalletId`,
+`getPrivateKeyRoute`, `grantClipboardPermissions`, `launchExtension`, `cleanup`) and the test credentials (`TEST_PASSWORD`, `TEST_MNEMONIC`,
 `TEST_PRIVATE_KEY`). Shared selectors are in [`e2e/selectors.ts`](selectors.ts), and test data in
 [`e2e/test-data.ts`](test-data.ts). `sleep()` is deliberately not exported.
 
@@ -136,7 +139,8 @@ Two specs render every approval state as screenshots:
 - [`tests/marketplace-gallery.spec.ts`](tests/marketplace-gallery.spec.ts): marketplace intents,
   plain-Bitcoin payments, linked bundles, and the blocked and retry gates in front of them.
 
-Both write to `test-results/` and accept `XCP_GALLERY_SCENARIOS` to run a subset. They also assert
+Both specs carry `{ tag: '@gallery' }`: PR CI excludes them (`--grep-invert @gallery`) to keep
+per-PR runs fast, and Weekly Tests run them in full. Both write to `test-results/` and accept `XCP_GALLERY_SCENARIOS` to run a subset. They also assert
 layout: no horizontal overflow at 350 and 380px, fact labels on one line, the exception notice and
 the signer's outcome in view before anything is expanded, and misleading text absent. How to read
 the screenshots is in [ARCHITECTURE.md](../ARCHITECTURE.md#approval-screens).
@@ -185,6 +189,8 @@ What each file covers:
 | `review-issuance.test.ts` | issuance, issue more, description, lock, transfer ownership, dividend, destroy, broadcast, sweep | P2WPKH, P2PKH, P2TR |
 | `review-fairminter.test.ts` | fairminter, fairmint | fairmint from all four |
 | `review-taproot.test.ts` | Taproot-encoded broadcast (data and ord envelopes), issuance, MPMA: the wallet signs Core 11.5's unsigned reveal with the source key | P2WPKH; P2TR closed by its internal key and by its output key |
+| `commit-reveal-bundle.test.ts` | Site-supplied `commit-and-reveal` PSBT bundle through provider intake, approval review, and signing against Core 11.5+ | P2WPKH, P2TR |
+| `inscription-forms.test.ts` | Inscription compose forms (issuance, broadcast, and ord/data envelopes) through review and signing against Core 11.5+ | P2WPKH, P2TR |
 
 How it works:
 

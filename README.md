@@ -41,7 +41,7 @@ you never use a Trezor.
 Not yet independently audited. See [AUDIT.md](AUDIT.md) for our self-reported security feature checklist.
 
 **Key protections:**
-- AES-256-GCM encryption with PBKDF2 (600k iterations)
+- AES-256-GCM encryption (with header AAD) and memory-hard Argon2id key derivation (legacy PBKDF2 vaults migrate automatically on unlock)
 - Local transaction verification (detects malicious API responses)
 - Audited crypto libraries ([noble](https://paulmillr.com/noble/) family, Cure53 audited)
 - Minimal permissions, MV3 strict CSP, no remote code
