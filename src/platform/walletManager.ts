@@ -46,6 +46,7 @@ import {
   recordFailedUnlockAttempt,
 } from '@/platform/auth/unlockRateLimiter';
 import { createWriteLock } from '@/platform/storage/mutex';
+import { emitVaultSessionSignal } from '@/platform/storage/sessionSignal';
 import {
   assertNoKeychainRecord,
   deleteKeychain,
@@ -472,6 +473,7 @@ export class WalletManager {
       throw new Error('A wallet with this mnemonic+addressType combination already exists.');
     }
 
+    const createdKeychain = !this.keychain;
     const masterKey = await this.mutationStep(this.getOrCreateKeychain(password));
     const encryptedSecret = await this.mutationStep(encryptWithKey(mnemonic, masterKey));
 
@@ -511,6 +513,9 @@ export class WalletManager {
 
     // Select the newly created wallet
     await this.mutationStep(this.selectWalletInternal(id));
+    if (createdKeychain) {
+      await emitVaultSessionSignal('unlocked');
+    }
 
     return wallet;
   }
@@ -562,6 +567,7 @@ export class WalletManager {
       throw new Error('A wallet with this private key already exists.');
     }
 
+    const createdKeychain = !this.keychain;
     const masterKey = await this.mutationStep(this.getOrCreateKeychain(password));
     const encryptedSecret = await this.mutationStep(encryptWithKey(secretJson, masterKey));
 
@@ -600,6 +606,9 @@ export class WalletManager {
 
     // Select the newly created wallet
     await this.mutationStep(this.selectWalletInternal(id));
+    if (createdKeychain) {
+      await emitVaultSessionSignal('unlocked');
+    }
 
     return wallet;
   }
@@ -948,6 +957,7 @@ export class WalletManager {
     if (walletId) {
       await this.mutationStep(this.selectWalletInternal(walletId));
     }
+    await emitVaultSessionSignal('unlocked');
   }
 
   /**
@@ -1655,6 +1665,7 @@ export class WalletManager {
     this.wallets = [];
     this.keychain = null;
     this.activeWalletId = null;
+    await emitVaultSessionSignal('reset');
   }
 
   public async updatePassword(currentPassword: string, newPassword: string): Promise<void> {

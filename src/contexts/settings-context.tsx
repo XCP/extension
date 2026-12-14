@@ -34,7 +34,7 @@ import {
 import { type AppSettings, DEFAULT_SETTINGS, setSettingsProvider } from "@/core/settings";
 import { withStateLock } from "@/core/wallet/stateLockManager";
 import { analytics } from "@/platform/fathom";
-import { watchKeychainLock } from "@/platform/storage/keyStorage";
+import { watchVaultSessionSignal } from "@/platform/storage/sessionSignal";
 import { watchKeychainRecord } from "@/platform/storage/walletStorage";
 import { getWalletServiceClient } from "@/services/walletServiceClient";
 
@@ -99,10 +99,17 @@ export function SettingsProvider({ children }: { children: ReactNode }): ReactEl
   useEffect(() => {
     loadSettings().catch(logFailedRead);
 
-    // A lock made anywhere removes the master key from session storage. The settings live in the
-    // encrypted keychain, so they reset to defaults. Invalidate pending replies immediately; a
-    // pre-lock read/save must not restore settings.
-    const stopWatchingLock = watchKeychainLock(() => {
+    // Background emits a non-secret local lifecycle signal on lock, unlock, and reset.
+    // Settings live in the encrypted keychain, so lock/reset clears them to defaults immediately
+    // while unlock re-reads the decrypted settings on any open surface.
+    const stopWatchingSession = watchVaultSessionSignal((event) => {
+      if (event === 'unlocked') {
+        withStateLock('settings-lock', async () => {
+          await loadSettings();
+        }).catch(logFailedRead);
+        return;
+      }
+
       generation.current += 1;
       persistedSettings.current = DEFAULT_SETTINGS;
       // This synchronous reset must not wait behind a watcher read: a new unlocked refresh
@@ -122,7 +129,7 @@ export function SettingsProvider({ children }: { children: ReactNode }): ReactEl
     });
 
     return () => {
-      stopWatchingLock();
+      stopWatchingSession();
       stopWatching();
     };
   }, [loadSettings]);

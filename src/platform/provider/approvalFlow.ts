@@ -41,17 +41,13 @@ export async function beginApprovalFlow(
   await approvalFlowStorage.store({ ...request, status: 'pending' });
 }
 
-/** Update an approval's outcome, so a caller that reconnects can see what was decided. */
+/** Update an approval's outcome atomically, so a caller that reconnects can see what was decided. */
 export async function recordApprovalOutcome(
   id: string,
   status: Exclude<ApprovalFlowStatus, 'pending'>,
   result?: ApprovalResult
 ): Promise<void> {
-  const entry = await approvalFlowStorage.get(id);
-  if (!entry) return;
-  // store() appends rather than upserts, so replace the existing entry.
-  await approvalFlowStorage.remove(id);
-  await approvalFlowStorage.store({ ...entry, status, result });
+  await approvalFlowStorage.update(id, (entry) => ({ ...entry, status, result }));
 }
 
 /**

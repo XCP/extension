@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
 import * as sessionManager from '@/platform/auth/sessionManager';
-import { clearCachedKeychainMasterKey, setCachedKeychainMasterKey } from '@/platform/storage/keyStorage';
+import { emitVaultSessionSignal } from '@/platform/storage/sessionSignal';
 import { saveKeychainRecord } from '@/platform/storage/walletStorage';
 import { walletManager } from '@/platform/walletManager';
 import type { Wallet } from '@/types/wallet';
@@ -58,11 +58,11 @@ vi.mock('@/platform/auth/sessionManager', () => ({
   clearUnlockedSecret: vi.fn()
 }));
 
-// The lock watch stays real (it reads fakeBrowser's session storage); it is wrapped only to count
-// subscriptions.
-vi.mock('@/platform/storage/keyStorage', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/platform/storage/keyStorage')>();
-  return { ...actual, watchKeychainLock: vi.fn(actual.watchKeychainLock) };
+// The session signal watch stays real (it reads fakeBrowser's local storage); it is wrapped only
+// to count subscriptions.
+vi.mock('@/platform/storage/sessionSignal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/platform/storage/sessionSignal')>();
+  return { ...actual, watchVaultSessionSignal: vi.fn(actual.watchVaultSessionSignal) };
 });
 
 // Mock keychain status from walletStorage - defaults to true (valid keychain exists)
@@ -96,6 +96,8 @@ const mockWalletService = {
   isKeychainUnlocked: vi.fn().mockResolvedValue(false),
   unlockKeychain: vi.fn().mockResolvedValue(undefined),
   lockKeychain: vi.fn().mockResolvedValue(undefined),
+  expireSessionIfNeeded: vi.fn().mockResolvedValue(false),
+  setHardwareOperationInProgress: vi.fn().mockResolvedValue(undefined),
   setLastActiveTime: vi.fn().mockResolvedValue(undefined),
   createWallet: vi.fn().mockResolvedValue({}),
   createMnemonicWallet: vi.fn().mockResolvedValue({}),
@@ -171,6 +173,8 @@ describe('WalletContext', () => {
     mockWalletService.getLastActiveAddress.mockResolvedValue(null);
     mockWalletService.getSettings.mockResolvedValue({ connectedWebsites: [] });
     mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    mockWalletService.expireSessionIfNeeded.mockResolvedValue(false);
+    mockWalletService.setHardwareOperationInProgress.mockResolvedValue(undefined);
     mockWalletService.selectWallet.mockResolvedValue(undefined);
     mockWalletService.setLastActiveAddress.mockResolvedValue(undefined);
     mockWalletService.emitProviderEvent.mockResolvedValue(undefined);
@@ -237,11 +241,11 @@ describe('WalletContext', () => {
       const { getWalletServiceClient } = await import('@/services/walletServiceClient');
       // A getter that hands out a fresh object each call, as the proxy once did.
       vi.mocked(getWalletServiceClient).mockImplementation(() => ({ ...mockWalletService }) as any);
-      const { watchKeychainLock } = await import('@/platform/storage/keyStorage');
+      const { watchVaultSessionSignal } = await import('@/platform/storage/sessionSignal');
       try {
         const { result, rerender } = renderHook(() => useWallet(), { wrapper: WalletProvider });
         await waitFor(() => { expect(result.current.authState).toBe('LOCKED'); });
-        const subscriptions = vi.mocked(watchKeychainLock).mock.calls.length;
+        const subscriptions = vi.mocked(watchVaultSessionSignal).mock.calls.length;
         const refreshes = mockWalletService.refreshWallets.mock.calls.length;
         const value = result.current;
 
@@ -249,7 +253,7 @@ describe('WalletContext', () => {
         rerender();
         rerender();
 
-        expect(vi.mocked(watchKeychainLock).mock.calls.length).toBe(subscriptions);
+        expect(vi.mocked(watchVaultSessionSignal).mock.calls.length).toBe(subscriptions);
         expect(mockWalletService.refreshWallets.mock.calls.length).toBe(refreshes);
         expect(result.current).toBe(value);
       } finally {
@@ -1050,11 +1054,10 @@ describe('WalletContext — wallets changed in another surface', () => {
   });
 });
 
-describe('WalletContext — keychain locked outside this surface', () => {
+describe('WalletContext — vault session signals from background or another surface', () => {
   /**
-   * The background locks on auto-lock and session expiry, and another surface can lock too. Every
-   * lock removes the master key from session storage, and that removal is the only signal an open
-   * popup or side panel gets; nothing is messaged to it.
+   * The background emits a non-secret local lifecycle signal (`locked`, `unlocked`, `reset`)
+   * without extension pages ever attaching a `storage.session.onChanged` listener.
    */
   const wallet = {
     id: 'wallet1',
@@ -1076,16 +1079,28 @@ describe('WalletContext — keychain locked outside this surface', () => {
     mockWalletService.getActiveWallet.mockResolvedValue(wallet);
     mockWalletService.getActiveAddress.mockResolvedValue(wallet.addresses[0]);
     mockWalletService.getLastActiveAddress.mockResolvedValue(wallet.addresses[0]?.address);
-    await setCachedKeychainMasterKey('master-key');
+    mockWalletService.setHardwareOperationInProgress.mockResolvedValue(undefined);
   });
 
-  it('goes to the locked state when the background removes the master key', async () => {
+  it('registers no chrome.storage.session.onChanged listener on mount', async () => {
+    const sessionWatchSpy = vi.spyOn(fakeBrowser.storage.session.onChanged, 'addListener');
+    const { result, unmount } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+    try {
+      await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
+      expect(sessionWatchSpy).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+      sessionWatchSpy.mockRestore();
+    }
+  });
+
+  it('goes to the locked state when the background emits a locked signal', async () => {
     const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
     await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
     await waitFor(() => expect(result.current.activeWallet?.id).toBe('wallet1'));
 
     await act(async () => {
-      await clearCachedKeychainMasterKey();
+      await emitVaultSessionSignal('locked');
     });
 
     await waitFor(() => expect(result.current.authState).toBe('LOCKED'));
@@ -1105,7 +1120,7 @@ describe('WalletContext — keychain locked outside this surface', () => {
       throw new Error(`Lock timeout for resource: ${key}`);
     });
     await act(async () => {
-      await clearCachedKeychainMasterKey();
+      await emitVaultSessionSignal('locked');
     });
 
     await waitFor(() => expect(result.current.authState).toBe('LOCKED'));
@@ -1114,16 +1129,71 @@ describe('WalletContext — keychain locked outside this surface', () => {
     consoleError.mockRestore();
   });
 
-  it('does not treat the key being written (an unlock) as a lock', async () => {
+  it('transitions a locked surface to unlocked when another surface unlocks', async () => {
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+    await waitFor(() => expect(result.current.authState).toBe('LOCKED'));
+
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(true);
+    await act(async () => {
+      await emitVaultSessionSignal('unlocked');
+    });
+
+    await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
+    expect(result.current.keychainLocked).toBe(false);
+    expect(result.current.activeWallet?.id).toBe('wallet1');
+  });
+
+  it('transitions an open surface to onboarding when a reset signal is backed by absent storage', async () => {
     const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
     await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
 
+    mockKeychainExists.mockResolvedValue(false);
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    mockWalletService.getWallets.mockResolvedValue([]);
     await act(async () => {
-      await setCachedKeychainMasterKey('rotated-key');
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await emitVaultSessionSignal('reset');
     });
 
-    expect(result.current.authState).toBe('UNLOCKED');
+    await waitFor(() => expect(result.current.authState).toBe('ONBOARDING_NEEDED'));
+    expect(result.current.keychainExists).toBe(false);
+    expect(result.current.wallets).toEqual([]);
+    expect(result.current.activeWallet).toBeNull();
+  });
+
+  it('does not route to onboarding on a spoofed reset signal while a keychain record still exists', async () => {
+    const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+    await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
+
+    // Storage still has a valid keychain record (e.g. a compromised content script forged a local reset signal).
+    mockKeychainExists.mockResolvedValue(true);
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    await act(async () => {
+      await emitVaultSessionSignal('reset');
+    });
+
+    await waitFor(() => expect(result.current.authState).toBe('LOCKED'));
+    expect(result.current.keychainExists).toBe(true);
+    expect(result.current.authState).not.toBe('ONBOARDING_NEEDED');
+  });
+
+  it('forwards hardware operation state to the background and releases its lease on unmount', async () => {
+    const { result, unmount } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+    await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
+
+    act(() => {
+      result.current.setHardwareOperationInProgress(true);
+    });
+
+    expect(mockWalletService.setHardwareOperationInProgress).toHaveBeenCalledWith(
+      true,
+      expect.stringMatching(/^surface-/),
+    );
+    const leaseId = mockWalletService.setHardwareOperationInProgress.mock.calls[0]?.[1];
+
+    unmount();
+
+    expect(mockWalletService.setHardwareOperationInProgress).toHaveBeenCalledWith(false, leaseId);
   });
 
   it('surfaces corrupt and unreadable storage states and recovers on retry', async () => {

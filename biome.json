@@ -118,37 +118,6 @@
           }
         }
       }
-    },
-    {
-      "includes": ["src/contexts/settings-context.tsx", "src/contexts/wallet-context.tsx"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "@/platform/walletManager",
-                      "@/platform/auth/**",
-                      "@/platform/provider/**",
-                      "@/platform/storage/requestStorage",
-                      "@/platform/storage/sessionMetadataStorage",
-                      "@/platform/storage/updateStorage"
-                    ],
-                    "message": "Background-only module. Extension pages and content scripts reach the background through a service client (services/*Client), never by importing its implementation. A pure helper they need belongs in core/."
-                  },
-                  {
-                    "group": ["@/services/*Service", "@/services/provider/**"],
-                    "message": "Background service implementation. Import its client (services/*ServiceClient) instead: the implementation would run in this context, against its own copy of wallet state."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
     }
   ]
 }

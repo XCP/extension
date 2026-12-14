@@ -25,7 +25,7 @@ const BOUNDARY_FILES = [
 ] as const;
 
 const REGISTRATION =
-  /chrome\.runtime\.onConnect\.addListener|chrome\.runtime\.onMessage\.addListener|chrome\.runtime\.onInstalled\.addListener|chrome\.alarms\.onAlarm\.addListener/g;
+  /chrome\.runtime\.onConnect\.addListener|chrome\.runtime\.onConnectExternal\.addListener|chrome\.runtime\.onMessage\.addListener|chrome\.runtime\.onMessageExternal\.addListener|chrome\.runtime\.onInstalled\.addListener|chrome\.alarms\.onAlarm\.addListener/g;
 
 interface Door {
   /** Why it waits, or why it must not. */
@@ -109,5 +109,17 @@ describe('background entry points', () => {
     for (const [label, door] of Object.entries(DOORS)) {
       expect(door.reason.length, `${label} needs a reason`).toBeGreaterThan(20);
     }
+  });
+
+  it('catches external runtime listeners (guards against a vacuous pass)', () => {
+    const sample = [
+      'chrome.runtime.onMessageExternal.addListener(() => {});',
+      'chrome.runtime.onConnectExternal.addListener(() => {});',
+    ].join('\n');
+    const matched = [...sample.matchAll(REGISTRATION)].map((m) => m[0]);
+    expect(matched).toEqual([
+      'chrome.runtime.onMessageExternal.addListener',
+      'chrome.runtime.onConnectExternal.addListener',
+    ]);
   });
 });

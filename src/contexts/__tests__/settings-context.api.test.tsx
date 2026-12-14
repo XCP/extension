@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/core/api/client';
 import { clearApiCache, fetchPoolQuote } from '@/core/counterparty/api';
 import { type AppSettings, DEFAULT_SETTINGS, getActiveSettings, setSettingsProvider } from '@/core/settings';
-import { watchKeychainLock } from '@/platform/storage/keyStorage';
+import { watchVaultSessionSignal } from '@/platform/storage/sessionSignal';
 import { watchKeychainRecord } from '@/platform/storage/walletStorage';
 import { SettingsProvider, useSettings } from '../settings-context';
 
@@ -12,7 +12,7 @@ const service = vi.hoisted(() => ({ getSettings: vi.fn(), updateSettings: vi.fn(
 vi.mock('@/services/walletServiceClient', () => ({ getWalletServiceClient: () => service }));
 vi.mock('@/platform/fathom', () => ({ analytics: { track: vi.fn() } }));
 vi.mock('@/platform/storage/walletStorage', () => ({ watchKeychainRecord: vi.fn(() => () => {}) }));
-vi.mock('@/platform/storage/keyStorage', () => ({ watchKeychainLock: vi.fn(() => () => {}) }));
+vi.mock('@/platform/storage/sessionSignal', () => ({ watchVaultSessionSignal: vi.fn(() => () => {}) }));
 vi.mock('@/core/api/client', () => ({ apiClient: { get: vi.fn() } }));
 
 const nodeA = 'https://node-a.example';
@@ -33,9 +33,9 @@ async function quoteAt(base: string) {
 }
 
 function lock() {
-  const callback = vi.mocked(watchKeychainLock).mock.calls.at(-1)?.[0];
+  const callback = vi.mocked(watchVaultSessionSignal).mock.calls.at(-1)?.[0];
   if (!callback) throw new Error('Missing lock listener');
-  callback();
+  callback('locked');
 }
 
 beforeEach(() => {
