@@ -60,8 +60,25 @@ describe("recovery phrase screen", () => {
     submit("Show Recovery Phrase");
 
     await screen.findByText("Incorrect password.");
+    expect(screen.getByPlaceholderText("Enter your password")).toHaveValue("");
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(wallet.selectWallet).not.toHaveBeenCalled();
+  });
+
+  it("does not display the phrase if the window blurs while verification is in flight", async () => {
+    let resolveReveal!: (value: string | null) => void;
+    wallet.revealSecret.mockImplementationOnce(() => new Promise((resolve) => { resolveReveal = resolve; }));
+
+    render(<ShowPassphrasePage />);
+    submit("Show Recovery Phrase");
+    await waitFor(() => expect(screen.getByPlaceholderText("Enter your password")).toBeDisabled());
+
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    await act(async () => { resolveReveal(MNEMONIC); });
+
+    await waitFor(() => expect(screen.getByPlaceholderText("Enter your password")).toBeEnabled());
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByPlaceholderText("Enter your password")).toHaveValue("");
   });
 
   afterEach(() => {

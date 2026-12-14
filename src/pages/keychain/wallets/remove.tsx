@@ -26,6 +26,7 @@ function RemoveWalletPage() {
   const [submissionError, setSubmissionError] = useState("");
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
+  const wasPendingRef = useRef(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -45,6 +46,13 @@ function RemoveWalletPage() {
   useEffect(() => {
     passwordInputRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (wasPendingRef.current && !pending) {
+      passwordInputRef.current?.focus();
+    }
+    wasPendingRef.current = pending;
+  }, [pending]);
 
   async function handleSubmit(formData: FormData) {
     if (pendingRef.current) return;
@@ -70,10 +78,12 @@ function RemoveWalletPage() {
       try {
         const isValid = await verifyPassword(password);
         if (!isValid) {
+          if (passwordInputRef.current) passwordInputRef.current.value = "";
           setSubmissionError(t('common_password_does_not_match'));
           return;
         }
       } catch (err) {
+        if (passwordInputRef.current) passwordInputRef.current.value = "";
         setSubmissionError(
           isPasswordRateLimitError(err) ? err.message : t('common_password_verification_failed')
         );

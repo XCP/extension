@@ -61,6 +61,7 @@ export function useSecretReveal({
   const [submissionError, setSubmissionError] = useState("");
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const pendingRef = useRef(false);
+  const wasPendingRef = useRef(false);
   const onHideRef = useRef(onHide);
   useEffect(() => {
     onHideRef.current = onHide;
@@ -76,6 +77,14 @@ export function useSecretReveal({
       passwordInputRef.current?.focus();
     }
   }, [isRevealed]);
+
+  // Restore focus once the input is re-enabled after an unsuccessful submission.
+  useEffect(() => {
+    if (wasPendingRef.current && !isPending && !isRevealed) {
+      passwordInputRef.current?.focus();
+    }
+    wasPendingRef.current = isPending;
+  }, [isPending, isRevealed]);
 
   useEffect(() => {
     if (!isRevealed) return;
@@ -126,23 +135,36 @@ export function useSecretReveal({
 
     pendingRef.current = true;
     setIsPending(true);
+    let lostFocusDuringReveal = false;
+    const markLostFocus = () => {
+      lostFocusDuringReveal = true;
+    };
+    window.addEventListener("blur", markLostFocus);
     try {
       let revealed = false;
       try {
         revealed = await reveal(password);
       } catch (err) {
         // A failed reveal is never a revealed secret, whatever failed.
+        if (passwordInputRef.current) passwordInputRef.current.value = "";
         setSubmissionError(
           err instanceof Error ? err.message : t('secret_reveal_failed')
         );
         return;
       }
       if (!revealed) {
+        if (passwordInputRef.current) passwordInputRef.current.value = "";
         setSubmissionError(t('secret_reveal_incorrect_password'));
+        return;
+      }
+      if (lostFocusDuringReveal || document.visibilityState === "hidden") {
+        if (passwordInputRef.current) passwordInputRef.current.value = "";
+        onHideRef.current?.();
         return;
       }
       setIsRevealed(true);
     } finally {
+      window.removeEventListener("blur", markLostFocus);
       pendingRef.current = false;
       setIsPending(false);
     }
