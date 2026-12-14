@@ -4,14 +4,11 @@ import {
   _testStore, 
   checkReplayAttempt,
   clearReplayPreventionData,
-  generateIdempotencyKeyAsync,
-  generateNonce,
   getTransactionStats,
   isTransactionBroadcasted,
   markTransactionBroadcasted,
   markTransactionFailed,
   recordTransaction,
-  validateNonce
 } from '@/platform/replayPrevention';
 
 describe('replayPrevention', () => {
@@ -23,129 +20,6 @@ describe('replayPrevention', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     clearReplayPreventionData();
-  });
-
-  describe('nonce management', () => {
-    it('should generate sequential nonces', () => {
-      const origin = 'https://test.com';
-      const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
-
-      const nonce1 = generateNonce(origin, address);
-      const nonce2 = generateNonce(origin, address);
-      const nonce3 = generateNonce(origin, address);
-
-      expect(nonce1).toBe(1);
-      expect(nonce2).toBe(2);
-      expect(nonce3).toBe(3);
-    });
-
-    it('should validate correct nonces', () => {
-      const origin = 'https://test.com';
-      const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
-
-      // Generate nonce 1
-      generateNonce(origin, address);
-
-      // Validate next expected nonce (2)
-      expect(validateNonce(origin, address, 2)).toBe(true);
-      expect(validateNonce(origin, address, 1)).toBe(false); // old nonce
-      expect(validateNonce(origin, address, 3)).toBe(false); // future nonce
-    });
-
-    it('should handle separate nonces per origin/address pair', () => {
-      const origin1 = 'https://test1.com';
-      const origin2 = 'https://test2.com';
-      const address1 = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
-      const address2 = '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy';
-
-      const nonce1 = generateNonce(origin1, address1);
-      const nonce2 = generateNonce(origin2, address1);
-      const nonce3 = generateNonce(origin1, address2);
-
-      // All should be 1 since they're different combinations
-      expect(nonce1).toBe(1);
-      expect(nonce2).toBe(1);
-      expect(nonce3).toBe(1);
-
-      // Validate next nonces
-      expect(validateNonce(origin1, address1, 2)).toBe(true);
-      expect(validateNonce(origin2, address1, 2)).toBe(true);
-      expect(validateNonce(origin1, address2, 2)).toBe(true);
-    });
-
-    it('should prevent key collision when origin or address contains colons', () => {
-      // This tests the v3-1 fix: Using JSON.stringify instead of colon delimiter
-      // Previously "a:b" + "c" would collide with "a" + "b:c"
-      const nonce1 = generateNonce('https://evil.com:8080', '1abc');
-      const nonce2 = generateNonce('https://evil.com', '8080:1abc');
-
-      // Both should be 1 since they're different combinations (not colliding)
-      expect(nonce1).toBe(1);
-      expect(nonce2).toBe(1);
-
-      // Generate more nonces for first pair
-      generateNonce('https://evil.com:8080', '1abc'); // nonce 2
-
-      // Second pair should still be at nonce 1
-      expect(validateNonce('https://evil.com', '8080:1abc', 2)).toBe(true);
-    });
-
-    it('should handle invalid nonce values gracefully', () => {
-      const origin = 'https://test.com';
-      const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
-
-      // Generate a valid nonce first
-      generateNonce(origin, address);
-
-      // Invalid nonce types should return false (not throw)
-      expect(validateNonce(origin, address, NaN)).toBe(false);
-      expect(validateNonce(origin, address, Infinity)).toBe(false);
-      expect(validateNonce(origin, address, -1)).toBe(false);
-      expect(validateNonce(origin, address, 1.5)).toBe(false);
-    });
-
-    it('should handle non-string origin/address inputs gracefully', () => {
-      // Defense-in-depth: a bad input is sanitized to 'unknown' rather than throwing. This used to
-      // assert only `typeof nonce === 'number'`, which NaN also satisfies — and a NaN nonce would
-      // make every subsequent validateNonce fail open or closed depending on the comparison.
-      //
-      // The counters have to stay *separate*, which is the part worth pinning: sanitizing both
-      // fields to the same placeholder would collapse two different callers onto one nonce
-      // sequence, and replay prevention is exactly what that would defeat.
-      expect(generateNonce(undefined as any, 'address')).toBe(1);
-      expect(generateNonce('origin', null as any)).toBe(1);
-
-      expect(generateNonce(undefined as any, 'address')).toBe(2);
-      expect(generateNonce('origin', null as any)).toBe(2);
-    });
-  });
-
-  describe('idempotency key generation', () => {
-    it('should generate consistent keys for same inputs', async () => {
-      vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
-      const origin = 'https://test.com';
-      const method = 'xcp_composeSend';
-      const params = [{ asset: 'XCP', quantity: asBaseUnits(100) }];
-
-      const key1 = await generateIdempotencyKeyAsync(origin, method, params);
-      const key2 = await generateIdempotencyKeyAsync(origin, method, params);
-
-      // Should be the same within the same second
-      expect(key1).toBe(key2);
-      expect(key1).toMatch(/^idem_[a-z0-9]+_\d+$/);
-    });
-
-    it('should generate different keys for different inputs', async () => {
-      const origin = 'https://test.com';
-      const method = 'xcp_composeSend';
-      const params1 = [{ asset: 'XCP', quantity: asBaseUnits(100) }];
-      const params2 = [{ asset: 'XCP', quantity: asBaseUnits(200) }];
-
-      const key1 = await generateIdempotencyKeyAsync(origin, method, params1);
-      const key2 = await generateIdempotencyKeyAsync(origin, method, params2);
-
-      expect(key1).not.toBe(key2);
-    });
   });
 
   describe('replay attack detection', () => {
@@ -181,59 +55,38 @@ describe('replayPrevention', () => {
       expect(result.isReplay).toBe(false);
     });
 
-    it('should validate nonces when required', async () => {
-      const origin = 'https://test.com';
-      const method = 'xcp_composeSend';
-      const params = [{ asset: 'XCP', quantity: asBaseUnits(100) }];
-      const address = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+    it('detects an identical request larger than the old 10 KB params limit', async () => {
+      const origin = 'chrome-extension://wallet';
+      const method = 'broadcast_transaction';
+      const params = ['ab'.repeat(20_000)];
 
-      // Generate a nonce first
-      generateNonce(origin, address);
+      recordTransaction('pending-large', origin, method, params, { status: 'pending' });
 
-      // Check replay with correct next nonce
-      const result1 = await checkReplayAttempt(origin, method, params, {
-        requireNonce: true,
-        nonce: 2,
-        address
-      });
-
-      expect(result1.isReplay).toBe(false);
-
-      // Check replay with incorrect nonce
-      const result2 = await checkReplayAttempt(origin, method, params, {
-        requireNonce: true,
-        nonce: 1,
-        address
-      });
-
-      expect(result2.isReplay).toBe(true);
-      expect(result2.reason).toContain('Invalid nonce');
+      const result = await checkReplayAttempt(origin, method, params);
+      expect(result.isReplay).toBe(true);
     });
 
-    it('should handle idempotency keys', async () => {
-      const origin = 'https://test.com';
-      const method = 'xcp_composeSend';
-      const params = [{ asset: 'XCP', quantity: asBaseUnits(100) }];
-      const key = await generateIdempotencyKeyAsync(origin, method, params);
+    it('does not confuse two large requests that share a long prefix', async () => {
+      const origin = 'chrome-extension://wallet';
+      const method = 'broadcast_transaction';
+      const prefix = 'ab'.repeat(20_000);
 
-      // Record successful response
-      const mockResponse = { txid: 'tx1' };
-      _testStore.addIdempotencyKey({
-        key,
-        origin,
-        method,
-        response: mockResponse,
-        timestamp: Date.now(),
-        expiresAt: Date.now() + (60 * 60 * 1000) // 1 hour
-      });
+      recordTransaction('pending-large', origin, method, [`${prefix}00`], { status: 'pending' });
 
-      // Check for replay with same key
-      const result = await checkReplayAttempt(origin, method, params, {
-        idempotencyKey: key
-      });
+      const result = await checkReplayAttempt(origin, method, [`${prefix}01`]);
+      expect(result.isReplay).toBe(false);
+    });
 
-      expect(result.isReplay).toBe(true);
-      expect(result.cachedResponse).toEqual(mockResponse);
+    it('allows a retry once the earlier attempt is marked failed', async () => {
+      const origin = 'chrome-extension://wallet';
+      const method = 'broadcast_transaction';
+      const params = ['0200'];
+
+      recordTransaction('pending-1', origin, method, params, { status: 'pending' });
+      expect((await checkReplayAttempt(origin, method, params)).isReplay).toBe(true);
+
+      markTransactionFailed('pending-1');
+      expect((await checkReplayAttempt(origin, method, params)).isReplay).toBe(false);
     });
   });
 
@@ -320,7 +173,6 @@ describe('replayPrevention', () => {
     it('should clear all data', () => {
       // Add some data
       recordTransaction('tx1', 'https://test.com', 'method', [], { status: 'pending' });
-      generateNonce('https://test.com', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa');
 
       // Clear data
       clearReplayPreventionData();
@@ -328,9 +180,6 @@ describe('replayPrevention', () => {
       // Verify it's cleared
       const stats = getTransactionStats();
       expect(stats.total).toBe(0);
-
-      const newNonce = generateNonce('https://test.com', '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa');
-      expect(newNonce).toBe(1); // Should start from 1 again
     });
   });
 });

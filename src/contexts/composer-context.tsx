@@ -62,7 +62,7 @@ import { HUNTS_WHILE_SIGNING, huntsWhileSigning } from "@/core/zeld/eligibility"
 import { zeldRecordAfterBroadcast } from "@/core/zeld/recordAfterBroadcast";
 import { t } from '@/i18n';
 import { analytics, classifyTransactionError, getBtcBucket } from "@/platform/fathom";
-import { checkReplayAttempt, recordTransaction } from "@/platform/replayPrevention";
+import { checkReplayAttempt, markTransactionFailed, recordTransaction } from "@/platform/replayPrevention";
 import { huntTxid } from '@/platform/zeld/hunt';
 import { recordZeldOutpoints } from "@/services/zeldRecordClient";
 
@@ -639,7 +639,6 @@ export function ComposerProvider<T>({
       window.location.origin,
       'broadcast_transaction',
       [rawTxHex],
-      { address: activeAddress.address }
     );
 
     if (replayCheck.isReplay) {
@@ -705,7 +704,15 @@ export function ComposerProvider<T>({
       { status: 'pending' }
     );
 
-    const broadcastResponse = await broadcastTransaction(signedTxHex);
+    // A failed attempt must not hold the record 'pending', or the same transaction is refused as a
+    // replay for five minutes although nothing went out.
+    let broadcastResponse: Awaited<ReturnType<typeof broadcastTransaction>>;
+    try {
+      broadcastResponse = await broadcastTransaction(signedTxHex);
+    } catch (error) {
+      markTransactionFailed(placeholderTxid);
+      throw error;
+    }
     // What this spent and left of the address's ZELD, for approvals to fall back on while the
     // indexer is down or has not yet seen this transaction.
     void recordZeldOutpoints(activeAddress.address,

@@ -546,8 +546,11 @@ async function executeWithUtxoFallback(
       if (filteredInputsSet) {
         try {
           return await makeRequest({ inputsSet: filteredInputsSet, allowUnconfirmed });
-        } catch {
-          // Fall through to attempt 3
+        } catch (retryError) {
+          // A response that broke the wallet's input policy is not a selection problem: handing
+          // the composer free choice of inputs after it would only widen what it may spend.
+          if (retryError instanceof UnofferedInputsError) throw retryError;
+          // Otherwise fall through to attempt 3
         }
       }
 

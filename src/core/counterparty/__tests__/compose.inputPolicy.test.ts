@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as apiClientUtils from '@/core/api/client';
 import { encodeAddress } from '@/core/bitcoin/address';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
+import { selectUtxosForTransaction } from '@/core/counterparty/utxoSelection';
 import { getActiveSettings } from '@/core/settings';
 import { composeSend } from '../compose';
 import {
@@ -100,6 +101,36 @@ describe('compose refuses inputs the wallet did not offer', () => {
 
     await expect(composeSend(sendArgs())).rejects.toThrow(/did not offer/);
     expect(mockedApiClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fall back to free selection after the narrowed retry breaks the input policy', async () => {
+    // Two coins offered; the node reports one missing, so the wallet retries with the other. If
+    // that retry's response spends a coin the wallet withheld, the next step must not be the
+    // attempt that sends no inputs_set at all.
+    const SECOND_TXID = 'bb'.repeat(32);
+    vi.mocked(selectUtxosForTransaction).mockResolvedValueOnce({
+      utxos: [
+        { txid: OFFERED_TXID, vout: 0, value: 100000, status: { confirmed: true } },
+        { txid: SECOND_TXID, vout: 0, value: 100000, status: { confirmed: true } },
+      ],
+      inputsSet: `${OFFERED_TXID}:0,${SECOND_TXID}:0`,
+      totalValue: 200000,
+      excludedWithAssets: 1,
+    } as any);
+    mockedApiClient.get
+      .mockRejectedValueOnce({ response: { data: { error: `invalid UTXOs: ${SECOND_TXID}:0 (transaction not found)` } } })
+      .mockResolvedValueOnce(createMockApiResponse({
+        result: createMockComposeResult({ rawtransaction: rawTxSpending([WITHHELD_TXID]) }),
+      }))
+      .mockResolvedValue(createMockApiResponse({
+        result: createMockComposeResult({ rawtransaction: rawTxSpending([WITHHELD_TXID]) }),
+      }));
+
+    await expect(composeSend(sendArgs())).rejects.toThrow(/did not offer/);
+    expect(mockedApiClient.get).toHaveBeenCalledTimes(2);
+    const retried = String(mockedApiClient.get.mock.calls[1]![0]);
+    expect(retried).toContain(`inputs_set=${OFFERED_TXID}%3A0`);
+    expect(retried).not.toContain(SECOND_TXID);
   });
 
   it('accepts a composed transaction spending only what was offered', async () => {
