@@ -27,12 +27,26 @@ const FIXTURE_FEE = 669;
 /** Value of a destination output the message does not itself carry. */
 const DUST = 546;
 
-/**
- * The outpoint spent when the request offered no `inputs_set`. Any txid works — it is the ARC4 key
- * and nothing more — but it must be a plausible 32-byte hash so the prevout lookup can be mocked.
- */
-const FALLBACK_TXID = '4c9c1a12ebe071ea2abc3ec6a7ba380904485bdb9b0075de40cfcf1ac4b6dd4c';
 const FALLBACK_VOUT = 1;
+
+/**
+ * The transaction that funded the outpoint spent when the request offered no `inputs_set`. The
+ * wallet reads an input's value from its parent's own bytes and checks they hash to the input's
+ * txid, so the fixture spends an output of a real (if never broadcast) parent, served as raw hex.
+ */
+function buildFundingParent(): Transaction {
+  const parent = new Transaction({ allowUnknownOutputs: true });
+  parent.addInput({ txid: new Uint8Array(32).fill(0x4c), index: 0 });
+  for (let vout = 0; vout <= FALLBACK_VOUT; vout += 1) {
+    parent.addOutputAddress('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa', BigInt(INPUT_VALUE));
+  }
+  return parent;
+}
+const FUNDING_PARENT = buildFundingParent();
+
+/** The fallback outpoint's parent, for mocking the wallet's raw-transaction lookup. */
+export const FIXTURE_PARENT_TX = { txid: FUNDING_PARENT.id, hex: FUNDING_PARENT.hex } as const;
+const FALLBACK_TXID = FIXTURE_PARENT_TX.txid;
 
 export interface FixtureTransaction {
   rawtransaction: string;
@@ -249,6 +263,3 @@ function composeTaprootFixture(
     btc_fee: FIXTURE_FEE,
   };
 }
-
-/** The prevout value the fixture's input must resolve to, for mocking the lookup. */
-export const FIXTURE_INPUT_VALUE = INPUT_VALUE;

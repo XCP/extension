@@ -6,6 +6,7 @@ import {
   resetEsploraHealth,
   TRUSTED_ESPLORA_BASES,
 } from '@/core/bitcoin/esplora';
+import { parseConsensusTransaction } from '@/core/bitcoin/rawTransaction';
 import { runCounterpartyRequest } from '@/core/counterparty/api';
 import { getActiveSettings } from '@/core/settings';
 
@@ -237,36 +238,39 @@ export function getUtxoByTxid(utxos: UTXO[], txid: string, vout: number): UTXO |
  * Fetches the raw transaction hex for a given txid.
  * Tries mempool.space first — a bare hex answer, far smaller than the node's decoded transaction,
  * and not queued behind the wallet's other Counterparty reads — then falls back to the Counterparty
- * API, paced by its gate. Neither source is trusted for more than bytes: callers that depend on the
- * parent check it against the txid they asked for, whichever source answered.
+ * API, paced by its gate. An answer counts only if its bytes hash to the txid asked for: a source
+ * that returns anything else is passed over for the next one, and is never cached.
  * Results are cached for 10 minutes (transactions are immutable once fetched).
  *
  * @param txid - Transaction ID in hex.
  * @returns A promise that resolves to the raw transaction hex string or null if not found.
  */
 export async function fetchPreviousRawTransaction(txid: string): Promise<string | null> {
+  const normalizedTxid = txid.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(normalizedTxid)) return null;
   return cachedFetch(
     rawTxCache,
     inflightRawTxRequests,
-    txid,
+    normalizedTxid,
     async () => {
-      const rawHex = await fetchEsplora<string>(`/tx/${txid}/hex`, {
+      const rawHex = await fetchEsplora<string>(`/tx/${normalizedTxid}/hex`, {
         bases: EXTENDED_ESPLORA_BASES,
-        validate: (data): data is string => typeof data === 'string' && /^[0-9a-f]+$/i.test(data.trim()),
+        validate: (data): data is string => typeof data === 'string' && hashesTo(data, normalizedTxid),
       });
       if (rawHex !== null) {
-        return rawHex.trim();
+        return rawHex.trim().toLowerCase();
       }
 
       try {
         const settings = getActiveSettings();
         const response = await runCounterpartyRequest(() => apiClient.get<{ result: BitcoinTransaction }>(
-          `${settings.counterpartyApiBase}/v2/bitcoin/transactions/${txid}`,
+          `${settings.counterpartyApiBase}/v2/bitcoin/transactions/${normalizedTxid}`,
           { retries: 1 }
         ));
 
-        if (typeof response.data?.result?.hex === 'string') {
-          return response.data.result.hex;
+        const hex = response.data?.result?.hex;
+        if (typeof hex === 'string' && hashesTo(hex, normalizedTxid)) {
+          return hex.trim().toLowerCase();
         }
       } catch {
         // All sources failed
@@ -277,6 +281,17 @@ export async function fetchPreviousRawTransaction(txid: string): Promise<string 
     // Only cache non-null results
     (result) => result !== null
   );
+}
+
+/** Whether `rawHex` is a transaction whose txid is `txid` (lowercase display order). */
+function hashesTo(rawHex: string, txid: string): boolean {
+  const trimmed = rawHex.trim();
+  if (trimmed.length === 0 || !/^[0-9a-f]+$/i.test(trimmed)) return false;
+  try {
+    return parseConsensusTransaction(trimmed).id === txid;
+  } catch {
+    return false;
+  }
 }
 
 /**

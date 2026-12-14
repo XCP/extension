@@ -5,8 +5,12 @@
  * unpacking Counterparty protocol messages from OP_RETURN data.
  */
 
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { API_TIMEOUTS, apiClient } from '@/core/api/client';
+import { decodeAddressFromScript } from '@/core/bitcoin/address';
+import { parseConsensusTransaction } from '@/core/bitcoin/rawTransaction';
 import { noTrustedPrevout, type TrustedPrevoutResolver } from '@/core/bitcoin/trustedPrevout';
+import { fetchPreviousRawTransaction } from '@/core/bitcoin/utxo';
 import { fetchAssetDetails, runCounterpartyRequest } from '@/core/counterparty/api';
 import {
   getCachedApiValue,
@@ -16,7 +20,7 @@ import {
 import { type DescribableMessage, describeMessage } from '@/core/counterparty/describe';
 import { COUNTERPARTY_PREFIX_HEX } from '@/core/counterparty/unpack/messageTypes';
 import { formatAmount } from '@/core/format';
-import { fromSatoshis } from '@/core/numeric';
+import { fromSatoshis, toSafeInteger } from '@/core/numeric';
 import { getActiveSettings } from '@/core/settings';
 
 /**
@@ -94,28 +98,8 @@ export async function decodeRawTransaction(
   return response.data.result;
 }
 
-/**
- * Fetch the satoshi value of a specific transaction output.
- * Uses mempool.space with blockstream.info fallback.
- */
-async function _fetchOutputValue(txid: string, vout: number): Promise<number | null> {
-  const endpoints = [
-    `https://mempool.space/api/tx/${txid}`,
-    `https://blockstream.info/api/tx/${txid}`,
-  ];
-
-  for (const url of endpoints) {
-    try {
-      const response = await apiClient.get<{ vout: Array<{ value: number }> }>(url, { retries: 0 });
-      if (response.data?.vout?.[vout]) {
-        return response.data.vout[vout].value;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
+/** Parent transactions fetched at once while resolving input values. */
+const PARENT_FETCH_CONCURRENCY = 4;
 
 /** A resolved previous output: what an input is actually spending. */
 export interface InputPrevout {
@@ -162,42 +146,45 @@ export async function fetchInputPrevouts(
     });
   }));
 
-  // Deduplicate by txid to minimize API calls
+  // Every other value is read from the parent transaction's own bytes, checked against the txid
+  // asked for. An explorer's decoded JSON is not tied to any txid, and for a legacy input it is the
+  // only thing bounding the fee — that sighash does not commit to amounts — so a source that
+  // misstated a value could hide a fee the signer would then pay. The bytes are the same ones the
+  // signer fetches (`fetchPreviousRawTransaction` caches them), so signing pays nothing extra.
   const unresolvedInputs = inputs.filter((input) => !values.has(`${input.txid}:${input.vout}`));
-  const uniqueTxids = [...new Set(unresolvedInputs.map(i => i.txid))];
+  const uniqueTxids = [...new Set(unresolvedInputs.map(i => i.txid.toLowerCase()))];
 
-  await Promise.all(uniqueTxids.map(async (txid) => {
-    const endpoints = [
-      `https://mempool.space/api/tx/${txid}`,
-      `https://blockstream.info/api/tx/${txid}`,
-    ];
-
-    for (const url of endpoints) {
-      try {
-        const response = await apiClient.get<{
-          vout: Array<{ value: number; scriptpubkey?: string; scriptpubkey_address?: string }>;
-        }>(url, { retries: 0 });
-        if (response.data?.vout) {
-          // Store all vout values for this txid
-          for (const input of unresolvedInputs) {
-            const prevout = input.txid === txid ? response.data.vout[input.vout] : undefined;
-            if (prevout) {
-              values.set(`${txid}:${input.vout}`, {
-                value: prevout.value,
-                ...(prevout.scriptpubkey_address
-                  ? { address: prevout.scriptpubkey_address }
-                  : {}),
-                ...(prevout.scriptpubkey ? { scriptPubKey: prevout.scriptpubkey } : {}),
-              });
-            }
-          }
-          break; // Success, skip fallback
-        }
-      } catch {
-        continue;
-      }
+  const resolveParent = async (txid: string): Promise<void> => {
+    const rawHex = await fetchPreviousRawTransaction(txid).catch(() => null);
+    if (!rawHex) return;
+    let parent: ReturnType<typeof parseConsensusTransaction>;
+    try {
+      parent = parseConsensusTransaction(rawHex);
+    } catch {
+      return;
     }
-  }));
+    // Bytes for some other transaction say nothing about this one's outputs.
+    if (parent.id !== txid) return;
+
+    for (const input of unresolvedInputs) {
+      if (input.txid.toLowerCase() !== txid) continue;
+      // An index the parent does not have resolves nothing, and must not throw: the parents
+      // fetched alongside this one still count.
+      const output = Number.isSafeInteger(input.vout) && input.vout >= 0 && input.vout < parent.outputsLength
+        ? parent.getOutput(input.vout)
+        : undefined;
+      const value = output?.amount === undefined ? undefined : toSafeInteger(output.amount);
+      if (!output?.script || value === undefined) continue;
+      const scriptPubKey = bytesToHex(output.script);
+      const address = decodeAddressFromScript(scriptPubKey);
+      values.set(`${input.txid}:${input.vout}`, { value, ...(address ? { address } : {}), scriptPubKey });
+    }
+  };
+
+  // A few parents at a time: a transaction with many inputs would otherwise burst the explorers.
+  for (let start = 0; start < uniqueTxids.length; start += PARENT_FETCH_CONCURRENCY) {
+    await Promise.all(uniqueTxids.slice(start, start + PARENT_FETCH_CONCURRENCY).map(resolveParent));
+  }
 
   return values;
 }

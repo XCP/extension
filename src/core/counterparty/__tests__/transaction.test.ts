@@ -1,4 +1,5 @@
 import { asBaseUnits, asDisplayUnits } from '@/core/numeric';
+
 /**
  * Tests for Counterparty Transaction Decoding Utilities
  *
@@ -6,8 +7,10 @@ import { asBaseUnits, asDisplayUnits } from '@/core/numeric';
  * describeCounterpartyMessage, hasCounterpartyPrefix, and enrichWithAssetInfo.
  */
 
+import * as btc from '@scure/btc-signer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/core/api/client';
+import { fetchPreviousRawTransaction } from '@/core/bitcoin/utxo';
 import { getActiveSettings } from '@/core/settings';
 import {
   type DecodedBitcoinTransaction,
@@ -23,6 +26,7 @@ import { COUNTERPARTY_PREFIX_HEX } from '../unpack/messageTypes';
 
 // Mock dependencies
 vi.mock('@/core/api/client');
+vi.mock('@/core/bitcoin/utxo', () => ({ fetchPreviousRawTransaction: vi.fn() }));
 vi.mock('@/core/settings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/core/settings')>()),
   getActiveSettings: vi.fn().mockReturnValue({
@@ -39,6 +43,7 @@ vi.mock('../api', () => ({
 }));
 
 const mockedApiClient = vi.mocked(apiClient, true);
+const mockedFetchRawTx = vi.mocked(fetchPreviousRawTransaction);
 const mockedGetSettings = vi.mocked(getActiveSettings);
 const mockedGetTrustedBroadcastPrevout = vi.fn();
 
@@ -435,8 +440,19 @@ describe('decodeRawTransaction', () => {
 
 // ── fetchInputValues ────────────────────────────────────────────────
 
+/** A parent transaction paying `values` to a P2PKH script, as raw bytes and its txid. */
+function parentTransaction(values: number[], seed = 0x33): { hex: string; txid: string } {
+  const tx = new btc.Transaction({ allowUnknownOutputs: true });
+  tx.addInput({ txid: new Uint8Array(32).fill(seed), index: 0 });
+  for (const value of values) tx.addOutputAddress(P2PKH_ADDRESS, BigInt(value));
+  return { hex: tx.hex, txid: tx.id };
+}
+
+const P2PKH_ADDRESS = '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX';
+const P2PKH_SCRIPT = '76a9145c333992ab554e7573df3d2a412df750a60d1f5b88ac';
+
 describe('fetchInputPrevouts', () => {
-  it('prefers a trusted just-broadcast prevout without calling a public indexer', async () => {
+  it('prefers a trusted just-broadcast prevout without fetching anything', async () => {
     mockedGetTrustedBroadcastPrevout.mockResolvedValueOnce({
       txid: 'tx1',
       vout: 0,
@@ -452,125 +468,116 @@ describe('fetchInputPrevouts', () => {
     );
 
     expect(result.get('tx1:0')).toEqual({ value: 50000, address: 'bc1qowner', scriptPubKey: '0014' + '11'.repeat(20) });
+    expect(mockedFetchRawTx).not.toHaveBeenCalled();
     expect(mockedApiClient.get).not.toHaveBeenCalled();
   });
 
-  it('returns the owning address alongside the value', async () => {
-    mockedApiClient.get.mockResolvedValue({
-      status: 200,
-      data: {
-        vout: [
-          { value: 50000, scriptpubkey_address: '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX' },
-        ],
-      },
-    } as any);
+  it('reads the value, script and owning address from the parent\'s own bytes', async () => {
+    const parent = parentTransaction([50000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
 
-    const result = await fetchInputPrevouts([{ txid: 'tx1', vout: 0 }]);
+    const result = await fetchInputPrevouts([{ txid: parent.txid, vout: 0 }]);
     // Without the address, every movement summary reports "couldn't be determined".
-    expect(result.get('tx1:0')).toEqual({
-      value: 50000,
-      address: '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX',
-    });
+    expect(result.get(`${parent.txid}:0`)).toEqual({ value: 50000, address: P2PKH_ADDRESS, scriptPubKey: P2PKH_SCRIPT });
   });
 
-  it('omits the address when the source could not attribute the script', async () => {
-    mockedApiClient.get.mockResolvedValue({
-      status: 200,
-      data: { vout: [{ value: 1234 }] },
-    } as any);
+  // A legacy input's signature does not commit to its amount, so the fee check is the only thing
+  // that bounds the fee. An explorer's decoded JSON is not bound to the txid; the bytes are.
+  it('does not take an explorer\'s word for an amount', async () => {
+    const parent = parentTransaction([100000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
+    mockedApiClient.get.mockResolvedValue({ status: 200, data: { vout: [{ value: 1 }] } } as any);
 
-    const result = await fetchInputPrevouts([{ txid: 'tx1', vout: 0 }]);
-    expect(result.get('tx1:0')).toEqual({ value: 1234 });
+    const result = await fetchInputValues([{ txid: parent.txid, vout: 0 }]);
+    expect(result.get(`${parent.txid}:0`)).toBe(100000);
+  });
+
+  it('resolves nothing from bytes that belong to another transaction', async () => {
+    const asked = parentTransaction([50000], 0x33);
+    const other = parentTransaction([1], 0x44);
+    mockedFetchRawTx.mockResolvedValue(other.hex);
+
+    const result = await fetchInputPrevouts([{ txid: asked.txid, vout: 0 }]);
+    expect(result.size).toBe(0);
+  });
+
+  it('resolves nothing for an output the parent does not have', async () => {
+    const parent = parentTransaction([50000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
+
+    const result = await fetchInputPrevouts([{ txid: parent.txid, vout: 3 }]);
+    expect(result.size).toBe(0);
+  });
+
+  it('skips an index that is not an output number without losing the other parents', async () => {
+    const good = parentTransaction([40000], 0x55);
+    const bad = parentTransaction([50000], 0x66);
+    mockedFetchRawTx.mockImplementation(async (txid: string) => (txid === good.txid ? good.hex : bad.hex));
+
+    const result = await fetchInputPrevouts([
+      { txid: bad.txid, vout: -1 },
+      { txid: bad.txid, vout: 1.5 },
+      { txid: good.txid, vout: 0 },
+    ]);
+    expect(result.get(`${good.txid}:0`)?.value).toBe(40000);
+    expect(result.size).toBe(1);
+  });
+
+  it('fetches a parent once however its txid is cased', async () => {
+    const parent = parentTransaction([25000, 35000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
+    const upper = parent.txid.toUpperCase();
+
+    const result = await fetchInputPrevouts([{ txid: parent.txid, vout: 0 }, { txid: upper, vout: 1 }]);
+    expect(mockedFetchRawTx).toHaveBeenCalledTimes(1);
+    expect(result.get(`${parent.txid}:0`)?.value).toBe(25000);
+    expect(result.get(`${upper}:1`)?.value).toBe(35000);
   });
 });
 
 describe('fetchInputValues', () => {
-  it('returns map of txid:vout to satoshi values', async () => {
-    mockedApiClient.get.mockResolvedValue({
-      status: 200,
-      data: {
-        vout: [{ value: 50000 }, { value: 100000 }],
-      },
-    } as any);
-
-    const inputs = [
-      { txid: 'tx1', vout: 0 },
-      { txid: 'tx1', vout: 1 },
-    ];
-
-    const result = await fetchInputValues(inputs);
-    expect(result.get('tx1:0')).toBe(50000);
-    expect(result.get('tx1:1')).toBe(100000);
-  });
-
-  it('deduplicates API calls for same txid', async () => {
-    mockedApiClient.get.mockResolvedValue({
-      status: 200,
-      data: {
-        vout: [{ value: 1000 }, { value: 2000 }],
-      },
-    } as any);
-
-    const inputs = [
-      { txid: 'same_tx', vout: 0 },
-      { txid: 'same_tx', vout: 1 },
-    ];
-
-    await fetchInputValues(inputs);
-    // Should only call once since both inputs share the same txid
-    // (calls mempool.space, succeeds, skips blockstream fallback)
-    expect(mockedApiClient.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('falls back to blockstream when mempool fails', async () => {
-    let callCount = 0;
-    mockedApiClient.get.mockImplementation(async (url: string) => {
-      callCount++;
-      if (url.includes('mempool.space')) {
-        throw new Error('mempool down');
-      }
-      return {
-        status: 200,
-        data: { vout: [{ value: 12345 }] },
-      } as any;
-    });
-
-    const result = await fetchInputValues([{ txid: 'tx1', vout: 0 }]);
-    expect(result.get('tx1:0')).toBe(12345);
-    // Called mempool (failed) + blockstream (succeeded)
-    expect(callCount).toBe(2);
-  });
-
-  it('returns empty map when all endpoints fail', async () => {
-    mockedApiClient.get.mockRejectedValue(new Error('all down'));
-
-    const result = await fetchInputValues([{ txid: 'tx1', vout: 0 }]);
-    expect(result.size).toBe(0);
-  });
-
-  it('handles multiple different txids in parallel', async () => {
-    mockedApiClient.get.mockImplementation(async (url: string) => {
-      if (url.includes('txA')) {
-        return { status: 200, data: { vout: [{ value: 111 }] } } as any;
-      }
-      if (url.includes('txB')) {
-        return { status: 200, data: { vout: [{ value: 222 }] } } as any;
-      }
-      throw new Error('unknown');
-    });
+  it('returns map of txid:vout to satoshi values, fetching each parent once', async () => {
+    const parent = parentTransaction([50000, 100000]);
+    mockedFetchRawTx.mockResolvedValue(parent.hex);
 
     const result = await fetchInputValues([
-      { txid: 'txA', vout: 0 },
-      { txid: 'txB', vout: 0 },
+      { txid: parent.txid, vout: 0 },
+      { txid: parent.txid, vout: 1 },
     ]);
-    expect(result.get('txA:0')).toBe(111);
-    expect(result.get('txB:0')).toBe(222);
+    expect(result.get(`${parent.txid}:0`)).toBe(50000);
+    expect(result.get(`${parent.txid}:1`)).toBe(100000);
+    expect(mockedFetchRawTx).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns an empty map when no parent can be fetched', async () => {
+    mockedFetchRawTx.mockResolvedValue(null);
+    expect((await fetchInputValues([{ txid: 'ab'.repeat(32), vout: 0 }])).size).toBe(0);
+
+    mockedFetchRawTx.mockRejectedValue(new Error('all down'));
+    expect((await fetchInputValues([{ txid: 'ab'.repeat(32), vout: 0 }])).size).toBe(0);
+  });
+
+  it('resolves several parents, a few at a time', async () => {
+    const parents = Array.from({ length: 9 }, (_, index) => parentTransaction([1000 + index], 0x10 + index));
+    let inFlight = 0;
+    let peak = 0;
+    mockedFetchRawTx.mockImplementation(async (txid: string) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      inFlight -= 1;
+      return parents.find(parent => parent.txid === txid)?.hex ?? null;
+    });
+
+    const result = await fetchInputValues(parents.map(parent => ({ txid: parent.txid, vout: 0 })));
+    expect(parents.map(parent => result.get(`${parent.txid}:0`))).toEqual(parents.map((_, index) => 1000 + index));
+    expect(peak).toBeLessThanOrEqual(4);
   });
 
   it('returns empty map for empty inputs', async () => {
     const result = await fetchInputValues([]);
     expect(result.size).toBe(0);
-    expect(mockedApiClient.get).not.toHaveBeenCalled();
+    expect(mockedFetchRawTx).not.toHaveBeenCalled();
   });
 });
 

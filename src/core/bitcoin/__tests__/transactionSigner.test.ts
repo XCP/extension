@@ -677,6 +677,34 @@ describe('Transaction Signer Utilities', () => {
       expect(mockFetchPreviousRawTransaction).toHaveBeenCalled();
     });
 
+    // Bytes for another transaction can carry the same output; only the txid says they are the
+    // parent this input spends. Same output, different sequence, so a different txid.
+    const otherParent = mockPreviousTransaction.replace('00ffffffff01', '00fffffffe01');
+
+    it('refuses SegWit fallback parent bytes that are not the input\'s parent', async () => {
+      mockFetchPreviousRawTransaction.mockResolvedValue(otherParent);
+
+      await expect(signTransaction(
+        mockRawTransaction,
+        { ...mockWallet, addressFormat: AddressFormat.P2WPKH },
+        mockTargetAddress,
+        mockPrivateKey
+      )).rejects.toThrow(/does not match input txid/);
+    });
+
+    // The signing library also checks this for legacy inputs; pinned here so an upgrade that
+    // dropped its check would not drop the rule.
+    it('refuses legacy parent bytes that are not the input\'s parent', async () => {
+      mockFetchPreviousRawTransaction.mockResolvedValue(otherParent);
+
+      await expect(signTransaction(
+        mockRawTransaction,
+        { ...mockWallet, addressFormat: AddressFormat.P2PKH },
+        mockTargetAddress,
+        mockPrivateKey
+      )).rejects.toThrow(/does not match input txid|wrong txid/);
+    });
+
     it('should ALWAYS fetch previous transactions for Legacy P2PKH even with API data', async () => {
       // Legacy P2PKH needs full previous transaction for nonWitnessUtxo
       const p2pkhWallet = { ...mockWallet, addressFormat: AddressFormat.P2PKH };

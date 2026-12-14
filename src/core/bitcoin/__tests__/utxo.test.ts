@@ -1,5 +1,7 @@
+import { Transaction } from '@scure/btc-signer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/core/api/client';
+import { parseConsensusTransaction } from '@/core/bitcoin/rawTransaction';
 import {
   clearBitcoinCaches, 
   fetchBitcoinTransaction,
@@ -350,7 +352,17 @@ describe('UTXO Utilities', () => {
   });
 
   describe('fetchPreviousRawTransaction', () => {
-    const mockRawHex = '01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff08044c86041b020602ffffffff0100f2052a010000004341041b0e8c2567c12536aa13357b79a073dc4444acb83c4ec7a0e2f99dd7457516c5817242da796924ca4e99947d087fedf9ce467cb9f7c6287078f801df276fdf84424ac00000000';
+    /** A parent transaction, as raw bytes; `other` is a real transaction too, but not this one. */
+    function rawTransaction(amount: bigint): string {
+      const tx = new Transaction({ allowUnknownOutputs: true });
+      tx.addInput({ txid: new Uint8Array(32).fill(0x11), index: 0 });
+      tx.addOutputAddress('19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX', amount);
+      return tx.hex;
+    }
+    const mockRawHex = rawTransaction(50_000n);
+    /** The txid those bytes hash to: an answer counts only for the transaction asked for. */
+    const rawTxid = parseConsensusTransaction(mockRawHex).id;
+    const otherRawHex = rawTransaction(60_000n);
 
     /** Answer by host, since the Counterparty leg is paced and so is not called synchronously. */
     function route(answers: {
@@ -378,12 +390,12 @@ describe('UTXO Utilities', () => {
       route({ mempool: () => `${mockRawHex}
 ` });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBe(mockRawHex);
       expect(mockApiClient.get).toHaveBeenCalledTimes(1);
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        `https://mempool.space/api/tx/${mockTxid}/hex`,
+        `https://mempool.space/api/tx/${rawTxid}/hex`,
         { retries: 0, reportStatus: false, timeout: 5000 }
       );
     });
@@ -391,24 +403,24 @@ describe('UTXO Utilities', () => {
     it('falls back to blockstream.info and btcscan.org before hitting the Counterparty API', async () => {
       route({ mempool: fails, blockstream: fails, btcscan: () => mockRawHex });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBe(mockRawHex);
       expect(mockApiClient.get.mock.calls.map(([url]) => url)).toEqual([
-        `https://mempool.space/api/tx/${mockTxid}/hex`,
-        `https://blockstream.info/api/tx/${mockTxid}/hex`,
-        `https://btcscan.org/api/tx/${mockTxid}/hex`,
+        `https://mempool.space/api/tx/${rawTxid}/hex`,
+        `https://blockstream.info/api/tx/${rawTxid}/hex`,
+        `https://btcscan.org/api/tx/${rawTxid}/hex`,
       ]);
     });
 
     it('falls back to the Counterparty API when mempool.space fails', async () => {
       route({ mempool: fails, counterparty: () => ({ result: { hex: mockRawHex } }) });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBe(mockRawHex);
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        `https://api.counterparty.io/v2/bitcoin/transactions/${mockTxid}`,
+        `https://api.counterparty.io/v2/bitcoin/transactions/${rawTxid}`,
         { retries: 1 }
       );
     });
@@ -416,7 +428,7 @@ describe('UTXO Utilities', () => {
     it('falls back when mempool.space answers something that is not hex', async () => {
       route({ mempool: () => 'Transaction not found', counterparty: () => ({ result: { hex: mockRawHex } }) });
 
-      await expect(fetchPreviousRawTransaction(mockTxid)).resolves.toBe(mockRawHex);
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBe(mockRawHex);
     });
 
     it.each([
@@ -429,13 +441,13 @@ describe('UTXO Utilities', () => {
     ])('returns null when mempool.space is empty and the node answers with %s', async (_name, answer) => {
       route({ mempool: () => '', counterparty: () => answer });
 
-      await expect(fetchPreviousRawTransaction(mockTxid)).resolves.toBeNull();
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBeNull();
     });
 
     it('should return null when all sources fail', async () => {
       route({ mempool: fails, counterparty: fails });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBeNull();
     });
@@ -451,22 +463,44 @@ describe('UTXO Utilities', () => {
         return mockApiResponse({ result: { hex: mockRawHex } }) as any;
       });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBe(mockRawHex);
       expect(mockApiClient.get).toHaveBeenCalledWith(
-        `https://custom.api.com/v2/bitcoin/transactions/${mockTxid}`,
+        `https://custom.api.com/v2/bitcoin/transactions/${rawTxid}`,
         { retries: 1 }
       );
     });
 
-    it('should handle very long transaction hex', async () => {
-      const longHex = 'a'.repeat(10000);
-      route({ mempool: () => longHex });
+    it('does not accept hex that is not a transaction', async () => {
+      route({ mempool: () => 'a'.repeat(10000), counterparty: () => ({ result: { hex: 'a'.repeat(10000) } }) });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBeNull();
+    });
 
-      expect(result).toBe(longHex);
+    it('passes over a source that answers with another transaction and tries the next', async () => {
+      route({ mempool: () => otherRawHex, blockstream: () => mockRawHex });
+
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBe(mockRawHex);
+      expect(mockApiClient.get.mock.calls.map(([url]) => new URL(url).hostname))
+        .toEqual(['mempool.space', 'blockstream.info']);
+    });
+
+    it('does not cache another transaction\'s bytes, so a later fetch can still succeed', async () => {
+      route({ mempool: () => otherRawHex, counterparty: () => ({ result: { hex: otherRawHex } }) });
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBeNull();
+
+      route({ mempool: () => mockRawHex });
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBe(mockRawHex);
+    });
+
+    it('asks for and caches a txid in lowercase however it was cased', async () => {
+      route({ mempool: () => mockRawHex });
+
+      await expect(fetchPreviousRawTransaction(rawTxid.toUpperCase())).resolves.toBe(mockRawHex);
+      await expect(fetchPreviousRawTransaction(rawTxid)).resolves.toBe(mockRawHex);
+      expect(mockApiClient.get).toHaveBeenCalledTimes(1);
+      expect(mockApiClient.get.mock.calls[0]![0]).toBe(`https://mempool.space/api/tx/${rawTxid}/hex`);
     });
 
     it('should handle response with extra fields', async () => {
@@ -478,7 +512,7 @@ describe('UTXO Utilities', () => {
         }),
       });
 
-      const result = await fetchPreviousRawTransaction(mockTxid);
+      const result = await fetchPreviousRawTransaction(rawTxid);
 
       expect(result).toBe(mockRawHex);
     });
