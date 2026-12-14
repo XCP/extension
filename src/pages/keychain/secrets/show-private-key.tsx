@@ -138,7 +138,7 @@ export default function ShowPrivateKeyPage(): ReactElement {
             </div>
             <div
               data-testid="private-key-display"
-              className="block w-full text-left font-mono text-sm bg-white border border-gray-200 rounded-lg p-4 break-all text-gray-800 select-none"
+              className="block w-full text-left font-mono text-sm bg-white border border-gray-200 rounded-lg p-4 break-all text-gray-800 select-all"
             >
               {privateKey}
             </div>
