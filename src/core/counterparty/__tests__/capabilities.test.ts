@@ -193,5 +193,15 @@ describe('counterparty capabilities', () => {
         timeout: 10_000,
       });
     });
+
+    it('reports unsupported when Core 11.6+ reports an incompatible protocol_status', async () => {
+      mockServerInfo({
+        version: '11.6.0',
+        protocol_status: { status: 'incompatible', required_version: '11.7.0' },
+      });
+      const status = await getCounterpartyFeatureStatus('taprootReveals');
+      expect(status.supported).toBe(false);
+      expect(status.reason).toBe('Counterparty API requires upgrade to 11.7.0');
+    });
   });
 });

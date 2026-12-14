@@ -1,4 +1,9 @@
-/** Trezor transport for the extension runtime; returned transactions are checked before use. */
+/**
+ * Trezor transport for the extension runtime; returned transactions are checked before use.
+ *
+ * Accepted risk (SECURITY.md): `@trezor/connect-webextension` brings a larger dependency tree
+ * than the rest of the runtime; accepted for hardware signing and reduced by build-time tree shaking.
+ */
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { Script, Transaction } from '@scure/btc-signer';
 import TrezorConnect from '@trezor/connect-webextension';

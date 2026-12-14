@@ -152,4 +152,34 @@ describe('API status banner', () => {
       expect(caught.status).toBe(502);
     }
   });
+
+  it('fails fast without retrying on Core 11.6+ 503 protocol_upgrade_required and surfaces upgrade guidance', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({
+        error: 'protocol_upgrade_required',
+        protocol_status: { status: 'incompatible', required_version: '11.7.0' },
+      }),
+      {
+        status: 503,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'incompatible',
+          'X-COUNTERPARTY-REQUIRED-VERSION': '11.7.0',
+        },
+      }
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/addresses/bc1qtest/balances', { retries: 3 }))
+      .rejects.toThrow();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: 'server-error',
+        statusCode: 503,
+        message: 'Counterparty API requires upgrade to v11.7.0.',
+      }),
+    ]);
+  });
 });

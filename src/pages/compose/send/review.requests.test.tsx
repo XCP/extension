@@ -75,7 +75,7 @@ describe('request budget for one send through review', () => {
 
     render(<ReviewSend apiResponse={composed} onSign={vi.fn()} onBack={vi.fn()} error={null} isSigning={false} />);
     await waitFor(() => expect(screen.getByText('Review Transaction')).toBeInTheDocument());
-    await waitFor(() => expect(sent.some((request) => request.startsWith('api.xcp.io'))).toBe(true));
+    await waitFor(() => expect(sent.some((request) => request.split('/')[0] === 'api.xcp.io')).toBe(true));
     // Let every price request the screen will make go out.
     await new Promise((resolve) => setTimeout(resolve, 200));
 

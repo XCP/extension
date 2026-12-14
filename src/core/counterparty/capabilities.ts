@@ -11,12 +11,29 @@ import { t } from '@/i18n';
 
 export type CounterpartyFeature = 'ammPools' | 'indefiniteOrders' | 'taprootReveals';
 
+export type ProtocolCompatibilityState =
+  | 'compatible'
+  | 'upgrade_pending'
+  | 'incompatible'
+  | 'unknown'
+  | 'stale'
+  | 'bypassed';
+
+export interface ServerProtocolStatus {
+  status: ProtocolCompatibilityState;
+  required_version?: string | null;
+  activation_height?: number | null;
+  change_name?: string | null;
+  force_override?: boolean;
+}
+
 export interface ServerInfo {
   server_ready: boolean;
   network: string;
   version: string;
   backend_height: number;
   counterparty_height: number;
+  protocol_status?: ServerProtocolStatus;
 }
 
 interface FeatureRequirement {
@@ -32,11 +49,11 @@ const CAPABILITY_CACHE_PREFIX = 'server-info:';
 
 /**
  * The oldest Counterparty API a custom node may run (`validation/api.ts`, checked when the node is
- * set). From 11.5 a Taproot reveal publishes its message only when the source signed it, and a node
- * older than that reads the chain differently past that release's activation height, so its
- * balances and history are not the network's.
+ * set). Core 11.6.0 fixes mainnet UTXO-cache consensus determinism, introduces `fix_pool_fee_destruction`
+ * (mandatory upgrade before mainnet block 981,400), and exposes continuous protocol-compatibility
+ * signals on `/v2/` and response headers.
  */
-export const MIN_COUNTERPARTY_API_VERSION = '11.5.0';
+export const MIN_COUNTERPARTY_API_VERSION = '11.6.0';
 
 /**
  * Core 11.5 returns an unsigned reveal the wallet signs with the source key; an older API returns
@@ -187,6 +204,17 @@ export async function getCounterpartyFeatureStatus(feature: CounterpartyFeature)
       supported: false,
       serverInfo,
       reason: 'API server is not ready',
+    };
+  }
+
+  if (serverInfo.protocol_status?.status === 'incompatible') {
+    const required = serverInfo.protocol_status.required_version;
+    return {
+      supported: false,
+      serverInfo,
+      reason: typeof required === 'string' && required.length > 0
+        ? `Counterparty API requires upgrade to ${required}`
+        : 'Counterparty API requires a protocol upgrade',
     };
   }
 

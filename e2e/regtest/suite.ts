@@ -8,7 +8,7 @@
  *       (await import('./walletTransport')).utxoTransport(await original()));
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import type { ApiResponse } from '@/core/counterparty/compose';
 import { DEFAULT_SETTINGS, setSettingsProvider } from '@/core/settings';
 import {
@@ -49,7 +49,7 @@ export async function fundAll(miner: string, keys: RegtestKey[], btcEach = 1, ou
 
 /** A fresh named asset for this run: the chain outlives runs, so names must not repeat. */
 export function freshAsset(prefix: string): string {
-  const letters = [...randomBytes(12)].map(byte => String.fromCharCode(65 + (byte % 26))).join('');
+  const letters = Array.from({ length: 12 }, () => String.fromCharCode(65 + randomInt(26))).join('');
   return `${prefix}${letters}`.slice(0, 12);
 }
 

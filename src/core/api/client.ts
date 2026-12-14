@@ -55,6 +55,10 @@ export interface ApiError extends Error {
   };
   /** Seconds to wait from Retry-After delay-seconds or its HTTP-date deadline. */
   retryAfter?: number;
+  /** Counterparty Core 11.6+ protocol compatibility state from headers or 503 payload. */
+  protocolStatus?: string;
+  /** Counterparty Core 11.6+ required version when `protocolStatus` reports an upgrade is needed. */
+  requiredVersion?: string;
 }
 
 /**
@@ -63,13 +67,21 @@ export interface ApiError extends Error {
 function createApiError(
   message: string,
   code: ApiError['code'],
-  options?: { status?: number; response?: { data: unknown; status: number }; retryAfter?: number }
+  options?: {
+    status?: number;
+    response?: { data: unknown; status: number };
+    retryAfter?: number;
+    protocolStatus?: string;
+    requiredVersion?: string;
+  }
 ): ApiError {
   const error = new Error(message) as ApiError;
   error.code = code;
   error.status = options?.status;
   error.response = options?.response;
   error.retryAfter = options?.retryAfter;
+  error.protocolStatus = options?.protocolStatus;
+  error.requiredVersion = options?.requiredVersion;
   return error;
 }
 
@@ -133,6 +145,11 @@ const RETRY_CONFIG = {
   shouldRetry: (error: ApiError, status?: number) => {
     // Don't retry cancellations
     if (error.code === 'CANCELLED') return false;
+    // Counterparty Core 11.6+ returns 503 when an unsupported protocol change has activated or
+    // compatibility cannot be verified; retrying cannot upgrade the remote node.
+    if (status === 503 && (error.protocolStatus === 'incompatible' || error.protocolStatus === 'unknown')) {
+      return false;
+    }
     // Retry on network errors
     if (error.code === 'NETWORK_ERROR' || error.code === 'TIMEOUT') return true;
     // Retry on 5xx server errors
@@ -170,6 +187,50 @@ function parseRetryAfter(value: string | null, now: number): number | undefined 
   if (!/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)/i.test(header)) return undefined;
   const deadline = Date.parse(header);
   return Number.isFinite(deadline) ? Math.max(0, (deadline - now) / 1000) : undefined;
+}
+
+const SEMVER_VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+/**
+ * Extract Counterparty Core 11.6+ protocol compatibility metadata from CORS-exposed headers
+ * or a 503 JSON error body so incompatible nodes fail fast with an actionable banner.
+ */
+function parseProtocolUpgradeSignal(
+  headers: Headers | undefined,
+  data: unknown
+): { protocolStatus?: string; requiredVersion?: string } {
+  const headerStatus = typeof headers?.get === 'function'
+    ? headers.get('X-COUNTERPARTY-PROTOCOL-STATUS')?.trim().toLowerCase()
+    : undefined;
+  const headerVersion = typeof headers?.get === 'function'
+    ? headers.get('X-COUNTERPARTY-REQUIRED-VERSION')?.trim()
+    : undefined;
+
+  let bodyStatus: string | undefined;
+  let bodyVersion: string | undefined;
+  if (data && typeof data === 'object') {
+    const record = data as Record<string, unknown>;
+    const ps = record.protocol_status;
+    if (ps && typeof ps === 'object') {
+      const psRecord = ps as Record<string, unknown>;
+      if (typeof psRecord.status === 'string') {
+        bodyStatus = psRecord.status.trim().toLowerCase();
+      }
+      if (typeof psRecord.required_version === 'string') {
+        bodyVersion = psRecord.required_version.trim();
+      }
+    }
+    if (!bodyStatus && typeof record.error === 'string') {
+      const err = record.error.trim().toLowerCase();
+      if (err === 'protocol_upgrade_required') bodyStatus = 'incompatible';
+      else if (err === 'protocol_status_unknown') bodyStatus = 'unknown';
+    }
+  }
+
+  const protocolStatus = headerStatus || bodyStatus || undefined;
+  const rawVersion = headerVersion || bodyVersion;
+  const requiredVersion = rawVersion && SEMVER_VERSION_RE.test(rawVersion) ? rawVersion : undefined;
+  return { protocolStatus, requiredVersion };
 }
 
 /**
@@ -232,10 +293,17 @@ async function fetchWithTimeout<T>(
     // Check for HTTP errors
     if (!response.ok) {
       const retryAfter = parseRetryAfter(response.headers.get('Retry-After'), Date.now());
+      const { protocolStatus, requiredVersion } = parseProtocolUpgradeSignal(response.headers, data);
       throw createApiError(
         `Request failed with status ${response.status}`,
         'HTTP_ERROR',
-        { status: response.status, response: { data, status: response.status }, retryAfter }
+        {
+          status: response.status,
+          response: { data, status: response.status },
+          retryAfter,
+          protocolStatus,
+          requiredVersion,
+        }
       );
     }
 
@@ -373,12 +441,19 @@ async function executeRequest<T>(
     if (shouldReport && isApiError(error) && error.status !== undefined) {
       const statusType = getStatusTypeFromCode(error.status);
       if (statusType) {
+        const message = error.status === 429
+          ? 'API rate limited. Requests may be slow.'
+          : error.status === 503 && error.protocolStatus === 'incompatible'
+            ? (error.requiredVersion
+                ? `Counterparty API requires upgrade to v${error.requiredVersion}.`
+                : 'Counterparty API requires a protocol upgrade.')
+            : error.status === 503 && error.protocolStatus === 'unknown'
+              ? 'Counterparty API protocol compatibility is unknown.'
+              : `API error (${error.status}). Some features may be unavailable.`;
         emitApiStatus({
           type: statusType,
           statusCode: error.status,
-          message: error.status === 429
-            ? 'API rate limited. Requests may be slow.'
-            : `API error (${error.status}). Some features may be unavailable.`,
+          message,
           retryAfter: error.retryAfter,
         });
       }

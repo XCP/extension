@@ -103,6 +103,42 @@ export async function validateCounterpartyApi(url: string): Promise<ApiValidatio
       };
     }
 
+    const protocolStatus = data.result.protocol_status;
+    if (protocolStatus && typeof protocolStatus === 'object') {
+      const status = typeof protocolStatus.status === 'string' ? protocolStatus.status : undefined;
+      const requiredVersion = typeof protocolStatus.required_version === 'string'
+        && /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(protocolStatus.required_version)
+        ? protocolStatus.required_version
+        : undefined;
+      if (status === 'incompatible') {
+        if (requiredVersion) {
+          return {
+            isValid: false,
+            error: `API must be Counterparty Core ${requiredVersion} or newer`,
+            diagnostic: { code: 'version_required', minimumVersion: requiredVersion },
+          };
+        }
+        return {
+          isValid: false,
+          error: 'API server requires a protocol upgrade',
+          diagnostic: { code: 'server_not_ready' },
+        };
+      }
+      if (status === 'unknown') {
+        return {
+          isValid: false,
+          error: 'API server protocol compatibility is unknown',
+          diagnostic: { code: 'server_not_ready' },
+        };
+      }
+      if (status === 'bypassed' || protocolStatus.force_override === true) {
+        return {
+          isValid: false,
+          error: 'API server has protocol upgrade checks disabled',
+        };
+      }
+    }
+
     // Success
     return {
       isValid: true,
