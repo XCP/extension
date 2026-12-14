@@ -274,11 +274,8 @@ export async function setHardwareOperationInProgress(
 
   if (!hardwareBusyLeases.has(leaseId)) return;
 
-  // Completing a hardware confirmation counts as user activity when within the absolute cap.
-  // Update activity before releasing the lease so an elapsed idle deadline does not discard it.
-  if (!sessionInvalidated) {
-    await setLastActiveTime(now);
-  }
+  // Do not count lease release (including pagehide/unmount cleanup) as user activity;
+  // drop the lease and let expireSessionIfNeeded enforce the real idle/absolute deadline.
   hardwareBusyLeases.delete(leaseId);
   await expireSessionIfNeeded();
 }

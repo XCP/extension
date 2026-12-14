@@ -839,7 +839,7 @@ describe('sessionManager', () => {
       }
     });
 
-    it('extends lastActiveTime on lease completion and clears leases on explicit lock', async () => {
+    it('does not extend lastActiveTime on lease release and clears leases on explicit lock', async () => {
       const now = 1_700_000_000_000;
       const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
       try {
@@ -853,13 +853,21 @@ describe('sessionManager', () => {
         await initializeSession(timeout);
         await setHardwareOperationInProgress(true, 'surface-2');
 
-        // Confirm finishes at 90s (> 60s idle timer, < 5m lease): should stay unlocked with fresh deadline.
-        nowSpy.mockReturnValue(now + 90_000);
+        // Releasing a lease after 30s (within idle timeout) must not bump lastActiveTime.
+        nowSpy.mockReturnValue(now + 30_000);
         await setHardwareOperationInProgress(false, 'surface-2');
-        expect(storedMeta.lastActiveTime).toBe(now + 90_000);
+        expect(storedMeta.lastActiveTime).toBe(now);
         expect(await isSessionExpired()).toBe(false);
 
+        // Releasing a lease after idle timeout elapsed (e.g. popup closed mid-signing) expires immediately.
+        await setHardwareOperationInProgress(true, 'surface-2b');
+        nowSpy.mockReturnValue(now + 90_000);
+        await setHardwareOperationInProgress(false, 'surface-2b');
+        expect(storedMeta.lastActiveTime).toBe(now);
+        expect(await isSessionExpired()).toBe(true);
+
         // Explicit lock immediately drops any active hardware lease.
+        await initializeSession(timeout);
         await setHardwareOperationInProgress(true, 'surface-3');
         expect(isHardwareOperationInProgress()).toBe(true);
         await clearAllUnlockedSecrets();

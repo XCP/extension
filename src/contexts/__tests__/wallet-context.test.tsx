@@ -1144,10 +1144,13 @@ describe('WalletContext — vault session signals from background or another sur
     expect(result.current.activeWallet?.id).toBe('wallet1');
   });
 
-  it('transitions an open surface to onboarding when another surface resets the keychain', async () => {
+  it('transitions an open surface to onboarding when a reset signal is backed by absent storage', async () => {
     const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
     await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
 
+    mockKeychainExists.mockResolvedValue(false);
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    mockWalletService.getWallets.mockResolvedValue([]);
     await act(async () => {
       await emitVaultSessionSignal('reset');
     });
@@ -1156,6 +1159,22 @@ describe('WalletContext — vault session signals from background or another sur
     expect(result.current.keychainExists).toBe(false);
     expect(result.current.wallets).toEqual([]);
     expect(result.current.activeWallet).toBeNull();
+  });
+
+  it('does not route to onboarding on a spoofed reset signal while a keychain record still exists', async () => {
+    const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+    await waitFor(() => expect(result.current.authState).toBe('UNLOCKED'));
+
+    // Storage still has a valid keychain record (e.g. a compromised content script forged a local reset signal).
+    mockKeychainExists.mockResolvedValue(true);
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    await act(async () => {
+      await emitVaultSessionSignal('reset');
+    });
+
+    await waitFor(() => expect(result.current.authState).toBe('LOCKED'));
+    expect(result.current.keychainExists).toBe(true);
+    expect(result.current.authState).not.toBe('ONBOARDING_NEEDED');
   });
 
   it('forwards hardware operation state to the background and releases its lease on unmount', async () => {

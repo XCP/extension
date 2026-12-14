@@ -307,7 +307,8 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
             ? storageStatus.state
             : null;
 
-        const walletsEqual = walletsEqualArray(newState.wallets, allWallets);
+        const effectiveWallets = newState.keychainExists ? allWallets : [];
+        const walletsEqual = walletsEqualArray(newState.wallets, effectiveWallets);
         let activeChanged = false;
         let addressChanged = false;
         let lockChanged = false;
@@ -325,7 +326,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         newState.authState = targetAuthState;
         newState.keychainLocked = !isUnlocked;
         lockChanged = currentState.keychainLocked !== newState.keychainLocked;
-        if (!walletsEqual) newState.wallets = allWallets;
+        if (!walletsEqual) newState.wallets = effectiveWallets;
 
         // Process active wallet/address only when unlocked with wallets available
         if (isUnlocked && allWallets.length > 0) {
@@ -465,44 +466,39 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         hardwareOperationInProgress: false,
       }));
     };
-    const showReset = () => {
-      lockStateVersionRef.current++;
-      hardwareBusyRef.current = false;
-      setWalletState({
-        authState: AuthState.Onboarding,
-        keychainExists: false,
-        wallets: [],
-        activeWallet: null,
-        activeAddress: null,
-        keychainLocked: true,
-        isLoading: false,
-        hardwareOperationInProgress: false,
-        keychainStorageError: null,
-      });
-    };
     const stopWatchingSession = watchVaultSessionSignal((event) => {
       if (event === 'unlocked') {
-        if (walletStateRef.current.keychainLocked) {
-          refreshWalletState().catch((error: unknown) => {
-            console.error('[WalletContext] Refresh after unlock failed:', error);
-          });
-        }
+        // Always queue a refresh (even if state currently looks unlocked) so an unlock
+        // arriving right after a queued lock still converges on the authoritative unlocked state.
+        refreshWalletState().catch((error: unknown) => {
+          console.error('[WalletContext] Refresh after unlock failed:', error);
+        });
         return;
       }
 
-      const applyTransition = event === 'reset' ? showReset : showLocked;
+      // Treat `local:` lifecycle signals as hints: lock UI state immediately (fail-closed)
+      // and, for `reset`, re-verify storage via `refreshWalletState()` so a spoofed local
+      // signal can never route a surface to Onboarding while a keychain record still exists.
       withStateLock('wallet-refresh', async () => {
         if (process.env.NODE_ENV === 'development') {
           console.log('[WalletContext] Vault session signal:', event);
         }
-        applyTransition();
-      }).catch((error: unknown) => {
-        // The lock queue rejects waiters when a refresh holds it past its timeout. The keychain is
-        // locked/reset regardless, so the screen must say so; the version bump makes the stuck refresh
-        // discard its unlocked view when it finally lands.
-        console.error('[WalletContext] Session transition could not take the state lock:', error);
-        applyTransition();
-      });
+        showLocked();
+      })
+        .catch((error: unknown) => {
+          // The lock queue rejects waiters when a refresh holds it past its timeout. The keychain is
+          // locked/reset regardless, so the screen must say so; the version bump makes the stuck refresh
+          // discard its unlocked view when it finally lands.
+          console.error('[WalletContext] Session transition could not take the state lock:', error);
+          showLocked();
+        })
+        .finally(() => {
+          if (event === 'reset') {
+            refreshWalletState().catch((error: unknown) => {
+              console.error('[WalletContext] Refresh after reset signal failed:', error);
+            });
+          }
+        });
     });
 
     // Wallets and their addresses live in the keychain record, so adding a wallet or deriving an

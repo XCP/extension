@@ -51,8 +51,9 @@ export async function emitVaultSessionSignal(event: VaultSessionEvent): Promise<
     const epoch = Math.max(Date.now(), currentEpoch + 1, lastEmittedEpoch + 1);
     lastEmittedEpoch = epoch;
     await vaultSessionSignalItem.setValue({ event, epoch });
-  } catch {
+  } catch (error) {
     // Best-effort UI notification; background state is already authoritative.
+    console.warn('[sessionSignal] Failed to emit vault session signal:', error);
   }
 }
 
