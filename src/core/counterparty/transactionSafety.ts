@@ -16,7 +16,8 @@ import type { RevealControlFacts, RevealRefusal } from '@/core/counterparty/prov
 import { getSourcePubkey } from '@/core/counterparty/sourcePubkey';
 import {
   bareMultisigRecoveryPubkey,
-  isBareMultisigDataOutput,
+  isCanonicalMultisigDataOutput,
+  MAX_SITE_MULTISIG_DATA_OUTPUT_SATS,
 } from '@/core/counterparty/unpack/multisig';
 import { formatAmount } from '@/core/format';
 import type { ZeldNotice } from '@/core/zeld/signRequestZeld';
@@ -102,7 +103,15 @@ export interface AnalyzableOutput {
 }
 
 /**
- * True when the script matches the Counterparty multisig data-encoding shape.
+ * True when an output is a Counterparty multisig data carrier and nothing more: the shape core
+ * writes, both data keys decrypting to the message and zero padding under the first input's txid,
+ * and no more value than a data output has ever carried.
+ *
+ * The shape alone is not enough. The output is 1-of-3, so any one real key among the data slots
+ * can spend it, and a data output is reported as information rather than as a payment — a
+ * composer that hides a key there, or loads the output with value, would be paying someone
+ * through the quietest line on the screen. Without the txid the data cannot be read, so the output
+ * is not treated as data.
  *
  * The embedded recovery key is checked separately: compose accepts a
  * `multisig_pubkey` override, so a hostile composer could point the recovery
@@ -112,8 +121,14 @@ export interface AnalyzableOutput {
  * own compose path refuses the mismatch outright (`outputPolicy.ts`, which can
  * be exact because that path also *sent* the key).
  */
-export function isCounterpartyDataScript(script: string | undefined): boolean {
-  return !!script && isBareMultisigDataOutput(script);
+export function isCounterpartyDataScript(
+  script: string | undefined,
+  value: number,
+  firstInputTxid: string | undefined,
+): boolean {
+  return !!script && !!firstInputTxid
+    && value <= MAX_SITE_MULTISIG_DATA_OUTPUT_SATS
+    && isCanonicalMultisigDataOutput(script, firstInputTxid);
 }
 
 /**
@@ -236,6 +251,8 @@ export function analyzeTransactionSafety(
     verifiedCommit?: VerifiedCommit;
     /** A separate provider capability identified this as an explicit Bitcoin payment request. */
     plainBitcoinPayment?: boolean;
+    /** The first input's txid in display order: the key multisig data is obfuscated with. */
+    firstInputTxid?: string;
   } = {}
 ): SafetyAnalysis {
   const warnings: SecurityWarning[] = [];
@@ -312,13 +329,18 @@ export function analyzeTransactionSafety(
   const dataOutputs: Array<{ value: number }> = [];
 
   for (const output of outputs) {
-    // Skip OP_RETURN — that's the Counterparty data, no BTC is sent
-    if (output.type === 'op_return') continue;
+    if (output.type === 'op_return') {
+      // The Counterparty data, carrying no BTC — unless it does: value on an OP_RETURN is burned,
+      // and no destination row would show it leaving.
+      if (output.value > 0) unattributableOutputs.push({ value: output.value });
+      continue;
+    }
 
     // Multisig data encoding: the payload itself, carried when it outgrows
     // OP_RETURN. Only trusted as such when the message actually decoded —
     // pattern alone must not silence the warning for an unread payload.
-    if (!output.address && messageType && isCounterpartyDataScript(output.script)) {
+    if (!output.address && messageType
+      && isCounterpartyDataScript(output.script, output.value, options.firstInputTxid)) {
       dataOutputs.push({ value: output.value });
       const recoveryKey = output.script ? bareMultisigRecoveryPubkey(output.script) : null;
       if (recoveryKey && signerPubkeys.size > 0 && !signerPubkeys.has(comparablePubkey(recoveryKey))) {

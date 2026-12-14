@@ -10,15 +10,17 @@
 
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { encodeAddress } from '@/core/bitcoin/address';
+import { decodeAddressFromScript, encodeAddress } from '@/core/bitcoin/address';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
+import { parseTransactionForSigning } from '@/core/bitcoin/rawTransaction';
+import { checkOutputPolicy } from '@/core/counterparty/outputPolicy';
 import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
 import { analyzeTransactionSafety } from '../../transactionSafety';
 import { packAddress } from '../address';
 import { arc4, bytesToHex, hexToBytes } from '../binary';
 import { unpackCounterpartyMessage } from '../index';
 import { COUNTERPARTY_PREFIX_HEX } from '../messageTypes';
-import { bareMultisigRecoveryPubkey, isBareMultisigDataOutput } from '../multisig';
+import { bareMultisigRecoveryPubkey, isBareMultisigDataOutput, isCanonicalMultisigDataOutput } from '../multisig';
 import { extractCounterpartyPayload, extractPayloadFromOutputs } from '../opReturn';
 import { verifyTransaction } from '../verify';
 
@@ -35,7 +37,7 @@ const UNCOMPRESSED_ISSUANCE_RAW = '02000000014f6d9766e3fd264be529010a41cc4dc3c16
 const UNCOMPRESSED_ISSUANCE_DATA = '434e54525052545916871b2089ee4508eff9a900f4f4f460583f68747470733a2f2f617277656176652e6e65742f3433584b5f6251746e39637449512d736c4667325159476e3935515046546a4a2d426a5938556537756755';
 
 /** Encode one message chunk as a bare-multisig output script, as core's composer does. */
-function multisigOutputScript(chunk: Uint8Array, txid: string): string {
+function multisigOutputScript(chunk: Uint8Array, txid: string, recovery: Uint8Array = new Uint8Array(33).fill(0x03)): string {
   const prefix = hexToBytes(COUNTERPARTY_PREFIX_HEX);
   const content = new Uint8Array([...prefix, ...chunk]);
 
@@ -52,7 +54,7 @@ function multisigOutputScript(chunk: Uint8Array, txid: string): string {
     0x51,
     0x21, ...pubkey(obfuscated.slice(0, 31)),
     0x21, ...pubkey(obfuscated.slice(31, 62)),
-    0x21, ...new Uint8Array(33).fill(0x03),
+    recovery.length, ...recovery,
     0x53,
     0xae,
   ]);
@@ -121,6 +123,53 @@ describe('a message split across encodings is read whole', () => {
 
     expect(extractPayloadFromOutputs(scripts, FIRST_INPUT_TXID))
       .toBe(COUNTERPARTY_PREFIX_HEX + bytesToHex(message));
+  });
+});
+
+describe('isCanonicalMultisigDataOutput', () => {
+  // The output policy treats only canonical data outputs as data, so a real core compose must pass,
+  // output by output, with the first input's txid read the way the policy reads it.
+  it('accepts every data output of a real core compose, and the policy accepts the transaction', () => {
+    const tx = parseTransactionForSigning(UNCOMPRESSED_ISSUANCE_RAW);
+    const firstInputTxid = bytesToHex(tx.getInput(0).txid!);
+    const scripts = Array.from({ length: tx.outputsLength }, (_, index) => bytesToHex(tx.getOutput(index).script!));
+
+    expect(isCanonicalMultisigDataOutput(scripts[0]!, firstInputTxid)).toBe(true);
+    expect(isCanonicalMultisigDataOutput(scripts[1]!, firstInputTxid)).toBe(true);
+
+    const change = decodeAddressFromScript(scripts[2]!)!;
+    const recovery = bareMultisigRecoveryPubkey(scripts[0]!)!;
+    expect(checkOutputPolicy({
+      rawTransaction: UNCOMPRESSED_ISSUANCE_RAW,
+      ownAddresses: [change],
+      intendedDestinations: [],
+      expectedRecoveryPubkey: recovery,
+    })).toMatchObject({ ok: true });
+  });
+
+  it('rejects a chunk read under the wrong txid', () => {
+    const [script] = multisigScriptsFor(sweepMessage(), FIRST_INPUT_TXID);
+    expect(isCanonicalMultisigDataOutput(script!, FIRST_INPUT_TXID)).toBe(true);
+    expect(isCanonicalMultisigDataOutput(script!, 'b'.repeat(64))).toBe(false);
+  });
+
+  it('rejects a chunk whose padding is not zero', () => {
+    const content = new Uint8Array([...hexToBytes(COUNTERPARTY_PREFIX_HEX), ...sweepMessage()]);
+    const plain = new Uint8Array(DATA_BYTES_PER_OUTPUT);
+    plain[0] = content.length;
+    plain.set(content, 1);
+    plain[DATA_BYTES_PER_OUTPUT - 1] = 0x01;
+    const obfuscated = arc4(hexToBytes(FIRST_INPUT_TXID), plain);
+    const script = bytesToHex(new Uint8Array([
+      0x51,
+      0x21, 0x02, ...obfuscated.slice(0, 31), 0x00,
+      0x21, 0x02, ...obfuscated.slice(31, 62), 0x00,
+      0x21, ...new Uint8Array(33).fill(0x03),
+      0x53,
+      0xae,
+    ]));
+
+    expect(isCanonicalMultisigDataOutput(script, FIRST_INPUT_TXID)).toBe(false);
   });
 });
 
@@ -370,6 +419,11 @@ describe('the recovery key rides in the third slot', () => {
       0xae,
     ]));
 
+  /** The same, as core writes the whole output: data keys pinned to a message and zero padding. */
+  const coreScriptWithRecoveryKey = (recovery: string): string =>
+    multisigOutputScript(sweepMessage(), FIRST_INPUT_TXID, hexToBytes(recovery));
+  const firstInput = { firstInputTxid: FIRST_INPUT_TXID };
+
   afterEach(() => setSourcePubkeyProvider(null));
 
   it('reads the third slot back out of a data script', () => {
@@ -397,8 +451,8 @@ describe('the recovery key rides in the third slot', () => {
     setSourcePubkeyProvider((address) => (address === signerAddress ? signerPubkey : null));
 
     const safety = analyzeTransactionSafety('send', [
-      { value: 546, type: 'multisig', script: scriptWithRecoveryKey(strangerPubkey) },
-    ], signerAddress);
+      { value: 546, type: 'multisig', script: coreScriptWithRecoveryKey(strangerPubkey) },
+    ], signerAddress, firstInput);
 
     expect(safety.warnings.some((w) => w.title === 'Data Outputs Not Recoverable By You')).toBe(true);
   });
@@ -407,8 +461,8 @@ describe('the recovery key rides in the third slot', () => {
     setSourcePubkeyProvider(() => signerPubkey);
 
     const safety = analyzeTransactionSafety('send', [
-      { value: 546, type: 'multisig', script: scriptWithRecoveryKey(signerPubkey) },
-    ], signerAddress);
+      { value: 546, type: 'multisig', script: coreScriptWithRecoveryKey(signerPubkey) },
+    ], signerAddress, firstInput);
 
     expect(safety.warnings.some((w) => w.title === 'Data Outputs Not Recoverable By You')).toBe(false);
   });
@@ -421,8 +475,8 @@ describe('the recovery key rides in the third slot', () => {
     setSourcePubkeyProvider(() => uncompressed);
 
     const safety = analyzeTransactionSafety('send', [
-      { value: 546, type: 'multisig', script: scriptWithRecoveryKey(compressed) },
-    ], uncompressedAddress);
+      { value: 546, type: 'multisig', script: coreScriptWithRecoveryKey(compressed) },
+    ], uncompressedAddress, firstInput);
 
     expect(safety.warnings.some((w) => w.title === 'Data Outputs Not Recoverable By You')).toBe(false);
   });
@@ -432,8 +486,8 @@ describe('the recovery key rides in the third slot', () => {
   // wallet does not hold.
   it('stays quiet when the wallet holds no key for any signer', () => {
     const safety = analyzeTransactionSafety('send', [
-      { value: 546, type: 'multisig', script: scriptWithRecoveryKey(strangerPubkey) },
-    ], 'bc1qsigner');
+      { value: 546, type: 'multisig', script: coreScriptWithRecoveryKey(strangerPubkey) },
+    ], 'bc1qsigner', firstInput);
 
     expect(safety.warnings.some((w) => w.title === 'Data Outputs Not Recoverable By You')).toBe(false);
   });

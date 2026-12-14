@@ -3,6 +3,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { arc4, bytesToHex, hexToBytes } from '@/core/counterparty/unpack/binary';
+import { COUNTERPARTY_PREFIX_HEX } from '@/core/counterparty/unpack/messageTypes';
 import {
   type AnalyzableOutput,
   analyzeTransactionSafety,
@@ -383,20 +385,43 @@ describe('outputs whose destination cannot be determined', () => {
 });
 
 describe('Counterparty multisig data outputs', () => {
-  const dataScript = `51${`21${'ab'.repeat(33)}`.repeat(3)}53ae`;
+  const firstInputTxid = 'a'.repeat(64);
+  const signer = '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX';
+  /** A data output as core writes it: both data keys decrypt to the message and zero padding. */
+  const coreDataScript = (() => {
+    const content = hexToBytes(`${COUNTERPARTY_PREFIX_HEX}0200000000000000010000000005f5e100`);
+    const plain = new Uint8Array(62);
+    plain[0] = content.length;
+    plain.set(content, 1);
+    const obfuscated = arc4(hexToBytes(firstInputTxid), plain);
+    return bytesToHex(new Uint8Array([
+      0x51,
+      0x21, 0x02, ...obfuscated.slice(0, 31), 0x00,
+      0x21, 0x02, ...obfuscated.slice(31, 62), 0x00,
+      0x21, ...new Uint8Array(33).fill(0xab),
+      0x53,
+      0xae,
+    ]));
+  })();
+  /** The shape alone, with real-looking keys that carry no message. */
+  const shapeOnlyScript = `51${`21${'ab'.repeat(33)}`.repeat(3)}53ae`;
+  const change = { value: 13854, type: 'address', address: signer };
+  const unrecognizedScript = (warnings: Array<{ title: string; severity: string }>) =>
+    warnings.find(w => w.title === 'BTC Sent to an Unrecognized Script');
 
   it('classifies recognized data outputs as info, not danger', () => {
     const { warnings } = analyzeTransactionSafety(
       'fairminter',
       [
-        { value: 1000, type: 'unknown', script: dataScript },
-        { value: 1000, type: 'unknown', script: dataScript },
-        { value: 1000, type: 'unknown', script: dataScript },
-        { value: 13854, type: 'address', address: '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX' },
+        { value: 1000, type: 'unknown', script: coreDataScript },
+        { value: 1000, type: 'unknown', script: coreDataScript },
+        { value: 1000, type: 'unknown', script: coreDataScript },
+        change,
       ],
-      '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX'
+      signer,
+      { firstInputTxid }
     );
-    expect(warnings.some(w => w.title === 'BTC Sent to an Unrecognized Script')).toBe(false);
+    expect(unrecognizedScript(warnings)).toBeUndefined();
     const info = warnings.find(w => w.title === 'Counterparty Data Outputs');
     expect(info?.severity).toBe('info');
     expect(info?.message).toContain('3,000 sats');
@@ -405,9 +430,68 @@ describe('Counterparty multisig data outputs', () => {
   it('still warns when the payload did not decode to a message', () => {
     const { warnings } = analyzeTransactionSafety(
       undefined,
-      [{ value: 1000, type: 'unknown', script: dataScript }],
+      [{ value: 1000, type: 'unknown', script: coreDataScript }],
+      signer,
+      { firstInputTxid }
+    );
+    expect(unrecognizedScript(warnings)).toBeDefined();
+  });
+
+  // The shape is 1-of-3: any real key among the data slots spends it. Reporting such an output as
+  // "data" would put a payment on the quietest line of the screen.
+  it('does not take the multisig shape alone for data', () => {
+    const { warnings } = analyzeTransactionSafety(
+      'fairminter',
+      [{ value: 50_000, type: 'unknown', script: shapeOnlyScript }, change],
+      signer,
+      { firstInputTxid }
+    );
+    expect(unrecognizedScript(warnings)?.severity).toBe('danger');
+    expect(warnings.some(w => w.title === 'Counterparty Data Outputs')).toBe(false);
+  });
+
+  it('does not take a data output carrying more than any encoder pays for data', () => {
+    const { warnings } = analyzeTransactionSafety(
+      'fairminter',
+      [{ value: 1_000_000, type: 'unknown', script: coreDataScript }, change],
+      signer,
+      { firstInputTxid }
+    );
+    expect(unrecognizedScript(warnings)?.severity).toBe('danger');
+  });
+
+  it('cannot read data without the first input txid, so does not call it data', () => {
+    const { warnings } = analyzeTransactionSafety(
+      'fairminter',
+      [{ value: 1000, type: 'unknown', script: coreDataScript }, change],
+      signer
+    );
+    expect(warnings.some(w => w.title === 'Counterparty Data Outputs')).toBe(false);
+    expect(unrecognizedScript(warnings)?.severity).toBe('danger');
+  });
+});
+
+describe('OP_RETURN outputs that carry value', () => {
+  it('flags value burned on an OP_RETURN', () => {
+    const { warnings } = analyzeTransactionSafety(
+      'send',
+      [
+        { value: 50_000, type: 'op_return', script: '6a04deadbeef' },
+        { value: 10_000, type: 'address', address: '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX' },
+      ],
       '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX'
     );
-    expect(warnings.some(w => w.title === 'BTC Sent to an Unrecognized Script')).toBe(true);
+    const burned = warnings.find(w => w.code === 'unattributable_outputs');
+    expect(burned?.severity).toBe('danger');
+    expect(burned?.data).toEqual({ totalSats: 50_000, count: 1 });
+  });
+
+  it('says nothing about the zero-value OP_RETURN every message carries', () => {
+    const { warnings } = analyzeTransactionSafety(
+      'send',
+      [{ value: 0, type: 'op_return', script: '6a04deadbeef' }],
+      '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX'
+    );
+    expect(warnings.some(w => w.code === 'unattributable_outputs')).toBe(false);
   });
 });

@@ -140,4 +140,35 @@ describe('computeMoneyMovement', () => {
     expect(m.spent).toBe(100000);
     expect(m.net).toBe(-100000);
   });
+
+  // An OP_RETURN that carries value destroys it. Dropping it like an ordinary data output left the
+  // amount on no row of the movement list.
+  it('lists value burned on an OP_RETURN as leaving to no address', () => {
+    const m = computeMoneyMovement({
+      myAddresses: ['me'],
+      inputs: [{ address: 'me', value: 100000 }],
+      outputs: [
+        { value: 50000, type: 'op_return', script: '6a04deadbeef' },
+        { address: 'me', value: 45000 },
+      ],
+      fee: 5000,
+      committedOutputs: null,
+    });
+    expect(m.external).toEqual([{ address: null, value: 50000 }]);
+    expect(m.incomplete).toBe(false);
+  });
+
+  // Only a data output as core writes it is labeled data: the multisig shape alone is 1-of-3, so a
+  // real key among its data slots could spend it.
+  it('does not label a bare multisig as data from its shape alone', () => {
+    const m = computeMoneyMovement({
+      myAddresses: ['me'],
+      inputs: [{ address: 'me', value: 100000, txid: 'a'.repeat(64) }],
+      outputs: [{ value: 50000, type: 'unknown', script: `51${`21${'ab'.repeat(33)}`.repeat(3)}53ae` }],
+      fee: 50000,
+      committedOutputs: null,
+    });
+    expect(m.external).toEqual([{ address: null, value: 50000 }]);
+    expect(m.incomplete).toBe(true);
+  });
 });

@@ -110,5 +110,51 @@ export function decodeMultisigChunk(scriptHex: string, firstInputTxid: string): 
   return contentHex.slice(COUNTERPARTY_PREFIX_HEX.length);
 }
 
+/**
+ * What core pays each bare-multisig data output: `config.DEFAULT_MULTISIG_DUST_SIZE`. The
+ * `multisig_dust_size` compose parameter that could change it is deprecated and this wallet never
+ * sends it, so a data output from the wallet's own compose carries exactly this or less.
+ */
+export const CORE_MULTISIG_DATA_OUTPUT_SATS = 1000;
+
+/**
+ * The most a site-built data output may carry and still read as a data output. Core paid 7,800
+ * sats per output until it cut the default to 1,000 ("we been overpaying by 10x for years"), so
+ * an older encoder may still use that figure; anything above it is value, not a message carrier.
+ */
+export const MAX_SITE_MULTISIG_DATA_OUTPUT_SATS = 7800;
+
+/**
+ * Whether a bare-multisig output is a data carrier exactly as core writes one: both fake keys
+ * decrypt to `[length][CNTRPRTY][chunk]` followed by nothing but zero padding
+ * (`data_to_pubkey_pairs` in core's composer).
+ *
+ * The shape alone says nothing about who can spend the output. It is 1-of-3, so whoever holds any
+ * one of its keys can take its value, and `decodeMultisigChunk` reads only the length byte and the
+ * prefix: a short final chunk fits wholly in the first key, leaving the second free to be a real key
+ * of somebody else's. Requiring the padding pins every byte of both data keys to the message, and
+ * nobody holds the private key of a point chosen that way. The third key is checked separately,
+ * against the signer's own (`bareMultisigRecoveryPubkey`).
+ *
+ * @param scriptHex - Full scriptPubKey hex
+ * @param firstInputTxid - First input txid in display (big-endian) order
+ */
+export function isCanonicalMultisigDataOutput(scriptHex: string, firstInputTxid: string): boolean {
+  const parsed = parseMultisigDataOutput(scriptHex);
+  if (!parsed) return false;
+
+  let decrypted: Uint8Array;
+  try {
+    decrypted = arc4(hexToBytes(firstInputTxid), parsed.dataBytes);
+  } catch {
+    return false;
+  }
+
+  const contentLength = decrypted[0]!;
+  if (contentLength === 0 || contentLength > decrypted.length - 1) return false;
+  if (!bytesToHex(decrypted.slice(1, 1 + contentLength)).startsWith(COUNTERPARTY_PREFIX_HEX)) return false;
+  return decrypted.slice(1 + contentLength).every(byte => byte === 0);
+}
+
 // Assembling the chunks across outputs lives in `extractPayloadFromOutputs` (opReturn.ts), which
 // walks every data output in order regardless of encoding — the way counterparty-core does.

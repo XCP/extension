@@ -21,7 +21,7 @@ export interface MoneyMovement {
    * keep. Non-zero only under a sighash that leaves outputs free (SINGLE|ANYONECANPAY).
    */
   atRisk: number;
-  /** Outputs to addresses that aren't yours (OP_RETURN excluded). */
+  /** Outputs to addresses that aren't yours (zero-value OP_RETURN excluded). */
   external: MovementDestination[];
   /** Network fee in sats. */
   fee: number;
@@ -38,6 +38,8 @@ export interface MoneyMovement {
 interface MovementInput {
   address?: string;
   value?: number;
+  /** Display-order txid; the first input's is the key multisig data is obfuscated with. */
+  txid?: string;
 }
 interface MovementOutput {
   address?: string;
@@ -90,7 +92,9 @@ export function computeMoneyMovement(params: {
   const external: MovementDestination[] = [];
   let atRisk = 0;
   params.outputs.forEach((output, index) => {
-    if (output.type === 'op_return') return; // data, not money movement
+    // Data, not money movement — unless it carries value, which an OP_RETURN burns. That is listed
+    // as leaving to no address, so the destroyed amount is shown rather than silently missing.
+    if (output.type === 'op_return' && output.value === 0) return;
     const committed = !params.committedOutputs || params.committedOutputs.has(index);
     if (isMine(output.address)) {
       // Only a committed output is change you are promised; an uncommitted one can be repointed by
@@ -100,10 +104,12 @@ export function computeMoneyMovement(params: {
     } else {
       // Counterparty multisig data outputs are the message payload, not a payment to an unknown
       // party, so they are classified rather than left as an unresolved destination.
-      const isData = output.address === undefined && isCounterpartyDataScript(output.script);
+      const isData = output.address === undefined
+        && isCounterpartyDataScript(output.script, output.value, params.inputs[0]?.txid);
       // An output with no resolvable address can't be classified as yours or theirs, so the totals
       // below are a lower bound on what comes back to you.
-      if (output.address === undefined && !isData) incomplete = true;
+      // A burning OP_RETURN is fully known: its value is destroyed, not unaccounted for.
+      if (output.address === undefined && !isData && output.type !== 'op_return') incomplete = true;
       // Already leaving either way, so not also counted as at-risk.
       external.push({
         address: output.address ?? null,

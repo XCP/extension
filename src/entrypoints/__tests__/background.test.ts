@@ -38,6 +38,7 @@ const h = vi.hoisted(() => {
     markServicesReady: vi.fn(() => { order.push('markServicesReady'); }),
     emit: vi.fn(),
     wereAccountsAnnounced: vi.fn(async (_origin: string, _accounts: string[]) => false),
+    findAddressPubkey: vi.fn((_address: string): string | null => null),
   };
 });
 
@@ -66,6 +67,7 @@ vi.mock('@/services/providerService', () => ({ getProviderService: () => ({}), r
 vi.mock('@/services/providerSigningService', () => ({ registerProviderSigningService: vi.fn() }));
 vi.mock('@/services/updateService', () => ({ getUpdateService: () => h.update }));
 vi.mock('@/services/walletService', () => ({ getWalletService: () => h.wallet, registerWalletService: vi.fn() }));
+vi.mock('@/platform/walletManager', () => ({ walletManager: { findAddressPubkey: h.findAddressPubkey } }));
 
 const listener = () => ({ addListener: vi.fn() });
 let chromeStub: {
@@ -203,6 +205,18 @@ describe('background startup', () => {
     expect(h.connection.initialize).toHaveBeenCalledOnce();
     expect(h.order.indexOf('approval.initialize')).toBeLessThan(h.order.indexOf('connection.initialize'));
     expect(h.order.indexOf('connection.initialize')).toBeLessThan(h.order.indexOf('markServicesReady'));
+  });
+
+  // Site transactions are reviewed in the background, and the review checks each data output's
+  // recovery key against the signer's own. With no provider here it never knew the key, so a
+  // recovery key pointed at a stranger passed without the warning.
+  it('gives site reviews the wallet\'s public keys', async () => {
+    const { getSourcePubkeyProvider } = await import('@/core/counterparty/sourcePubkeyProvider');
+    await startBackground();
+    h.findAddressPubkey.mockReturnValue('02'.padEnd(66, 'a'));
+
+    expect(getSourcePubkeyProvider()?.('bc1qsigner')).toBe('02'.padEnd(66, 'a'));
+    expect(h.findAddressPubkey).toHaveBeenCalledWith('bc1qsigner');
   });
 
   it('keeps an update from reloading the extension under a pending approval', async () => {

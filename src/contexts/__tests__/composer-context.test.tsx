@@ -828,6 +828,58 @@ describe('BTC send to a dispenser through the composer', () => {
   });
 });
 
+// An address named in free text — a memo, a description — is not a payment the user asked for.
+// Output accounting used to accept a payment to any address mentioned anywhere in the request, so a
+// composer could pay whoever a memo names, any amount.
+describe('an address named only in free text', () => {
+  const dispenser = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+  const stranger = '1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2';
+  const txid = 'ab'.repeat(32);
+
+  function composeResponse(paysStranger: boolean): ApiResponse {
+    const tx = new btc.Transaction({ allowUnknownOutputs: true });
+    tx.addInput({ txid, index: 0 });
+    tx.addOutput({ script: btc.OutScript.encode(btc.Address().decode(dispenser)), amount: 5788n });
+    const data = arc4(hexToBytes(txid), hexToBytes('434e5452505254590d00'));
+    tx.addOutput({ script: btc.Script.encode(['RETURN', data]), amount: 0n });
+    const taken = paysStranger ? 50_000n : 0n;
+    if (paysStranger) tx.addOutput({ script: btc.OutScript.encode(btc.Address().decode(stranger)), amount: taken });
+    tx.addOutput({ script: btc.OutScript.encode(btc.Address().decode(OWN_ADDRESS)), amount: 100_000n - 5788n - 400n - taken });
+    return { result: { rawtransaction: tx.hex, btc_fee: 400,
+      params: { asset: 'BTC', destination: dispenser, quantity: 5788 }, name: 'send',
+    } } as unknown as ApiResponse;
+  }
+
+  async function compose(paysStranger: boolean) {
+    const composeApi = vi.fn().mockResolvedValue(composeResponse(paysStranger));
+    const { result } = renderHook(() => useComposer(), {
+      wrapper: ({ children }) => <MemoryRouter>
+        <ComposerProvider composeApi={composeApi} initialTitle="Send" composeType="send">{children}</ComposerProvider>
+      </MemoryRouter>,
+    });
+    const form = new FormData();
+    form.set('asset', 'BTC');
+    form.set('destination', dispenser);
+    form.set('quantity', '0.00005788');
+    form.set('memo', `refund to ${stranger}`);
+    form.set('sat_per_vbyte', '1.6');
+    await act(async () => { await result.current.composeTransaction(form); });
+    return result;
+  }
+
+  it('composes normally when nothing pays it', async () => {
+    const result = await compose(false);
+    expect(result.current.state.error).toBeNull();
+    expect(result.current.state.step).toBe('review');
+  });
+
+  it('refuses a transaction that pays it', async () => {
+    const result = await compose(true);
+    expect(result.current.state.step).toBe('form');
+    expect(result.current.state.error).toBeTruthy();
+  });
+});
+
 describe('an attach from the form, composed onto the output after the change', () => {
   // `composeAttach` asks Core for output 2 (after the change) whenever there is change, so the
   // ZELD rides the change rather than the asset's UTXO. The form names no output.

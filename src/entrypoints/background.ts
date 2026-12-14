@@ -1,4 +1,5 @@
 import { setApiCacheBacking } from '@/core/counterparty/apiCache';
+import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
 import { recordZeldReads } from '@/core/zeld/recordReads';
 import { setKnownZeldOutpointSource } from '@/core/zeld/signRequestZeld';
 import {
@@ -14,6 +15,7 @@ import { setCoinLockStore } from '@/platform/coinLockStore';
 import { markServicesReady, whenServicesReady } from '@/platform/serviceReadiness';
 import { getCachedKeychainMasterKey } from '@/platform/storage/keyStorage';
 import { createSessionApiCache } from '@/platform/storage/sessionApiCache';
+import { walletManager } from '@/platform/walletManager';
 import { getApprovalService, registerApprovalService } from '@/services/approvalService';
 import { getConnectionService } from '@/services/connectionService';
 import { eventEmitterService } from '@/services/eventEmitterService';
@@ -79,6 +81,10 @@ export default defineBackground(() => {
       // Approvals fall back on the wallet's own record of its ZELD outputs when the indexer is down.
       recordZeldReads((address, update) => getWalletService().recordZeldOutpoints(address, update));
       setKnownZeldOutpointSource(address => getWalletService().getKnownZeldOutpoints(address));
+      // Site transactions are reviewed here, so this is where a data output's recovery key is
+      // checked against the signer's own (core/counterparty/transactionSafety.ts). The popup
+      // registers its own provider for compose; without this one the review never knew the key.
+      setSourcePubkeyProvider(address => walletManager.findAddressPubkey(address));
       // Site signing requests are checked against the wallet's locked coins, and an offer
       // signature locks the coins it commits.
       setCoinLockStore({
