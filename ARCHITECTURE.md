@@ -11,7 +11,7 @@ promises surviving.
 
 | Location | Responsibility |
 | --- | --- |
-| `src/entrypoints` | Injected provider, isolated content bridge, background startup, popup and side-panel entry points |
+| `src/entrypoints` | MV3 `MAIN`-world injected provider (`injected.content.ts`, no `web_accessible_resources`), isolated content bridge (`content.ts`), background startup, popup and side-panel entry points |
 | `src/services` | Wallet, connection, approval, and provider operations |
 | `src/platform/proxy` | Service RPC: `server.ts` (sender-scoped method exposure, background only), `client.ts` (page-side proxy and read-only reconnect policy), `protocol.ts` (what both agree on) |
 | `src/platform/walletManager.ts` | Serialized vault mutations, wallet selection, final signing identity checks |
@@ -250,13 +250,34 @@ The components are in `src/components/domain/approval`; the pages that compose t
 
 ## Vault and session state
 
-The background wallet manager serializes vault mutations. Persistence encrypts an immutable
-keychain snapshot, and asynchronous mutation steps check the generation before continuing.
-Locking invalidates pending work immediately and removes the session master key; every open popup
-and side panel watches that removal, so a lock made anywhere (auto-lock, session expiry, another
-surface) reaches them without a message. Password rotation shares this serialization with settings and wallet
-changes, preventing writes using an old key from overwriting the newly encrypted vault.
-Decryption validates the versioned keychain schema before exposing settings or wallet records.
+The background wallet manager serializes vault mutations. Persistence validates the keychain
+schema before encrypting an immutable snapshot with memory-hard Argon2id (`m = 32 MiB`, `t = 2`,
+`p = 1`) and AES-256-GCM with outer-header AAD, and asynchronous mutation steps check the session
+generation before continuing. Password rotation and opportunistic legacy PBKDF2→Argon2id migration
+round-trip verify the newly encrypted payload in memory (`reencryptAndVerifyKeychain`) before
+replacing `chrome.storage.local`, preventing writes using an old key from overwriting the newly
+encrypted vault. If stored vault bytes are corrupt or unreadable, startup fails closed to
+`KeychainStorageErrorPage` instead of routing into fresh onboarding.
+
+Storage channels stay separated by trust boundary:
+
+- **`chrome.storage.local`:** Encrypted `keychainRecord` (background-owned), plus non-secret
+  monotonic coordination signals — `local:vaultSessionSignal` (`{ event: 'locked' | 'unlocked' | 'reset', epoch }`)
+  and `local:broadcastEpoch` (cross-context balance/UTXO cache invalidation).
+- **`chrome.storage.session`:** Memory-backed session master key (`session:keychainMasterKey`),
+  `sessionMetadata`, `failedUnlockAttempts`, pending approval/signing flows, and `sessionApiCache`.
+  Extension UI pages are banned from importing `keyStorage.ts` or attaching any
+  `chrome.storage.session` watcher (`uiBoundary.test.ts`).
+- **In-memory background state:** Decrypted active wallet secrets and `unlockedHdNodes` (wiped via
+  `HDKey.wipePrivateData()` and buffer zeroing on lock/switch), plus bounded 5-minute hardware-wallet
+  busy leases (`setHardwareOperationInProgress`, max 16 leases) that defer inactivity auto-lock while
+  a user confirms on a Trezor without ever bypassing manual lock or the 8-hour absolute cap.
+
+Locking invalidates pending work immediately, wipes in-memory secrets, removes the session master
+key, and writes a `locked` signal to `local:vaultSessionSignal`; every open popup and side panel
+watches that non-secret signal (and verifies `'reset'` hints against authoritative storage before
+changing routes). Idle-lock checks from any open surface delegate to background
+`expireSessionIfNeeded()` so activity in one surface does not get overridden by another.
 
 Session metadata writes are serialized, and timeout changes update the persisted inactivity
 deadline as well as the alarm. The eight-hour absolute cap remains independent of user activity.
@@ -283,13 +304,31 @@ Chrome port results use an explicit, lossless tagged encoding for bigint quantit
 arrays. Both containers and scalar values are tagged, so ordinary objects cannot impersonate
 encoded types. Hashing a review also preserves these types rather than rounding quantities.
 
-`npm run lint` runs Biome, Oxlint, the type-aware `no-floating-promises` and
-`no-misused-promises` rules, and `lint:i18n` (the translation catalog and approval-label checks
-described in [CONTRIBUTING.md](CONTRIBUTING.md#languages)). `lint-baseline.json` starts from commit `a040c6d4` and records legacy
-warning counts per file and rule. New files have zero allowance; `lint:prune` can only lower budgets.
-This is incremental enforcement, not a claim that every legacy React or promise warning is fixed.
-Handle failures or propagate promises when changing affected code; adding `void` alone does not
-handle a rejection.
+`npm run lint` runs Biome, Oxlint, the type-aware `no-floating-promises`,
+`no-misused-promises`, and `no-deprecated` rules, and `lint:i18n` (the translation catalog and
+approval-label checks described in [CONTRIBUTING.md](CONTRIBUTING.md#languages)).
+`lint-baseline.json` starts from commit `a040c6d4` and records legacy warning counts per file and
+rule. New files have zero allowance; `lint:prune` can only lower budgets, and CI fails if existing
+budgets retain unpruned slack. This is incremental enforcement, not a claim that every legacy React
+or promise warning is fixed. Handle failures or propagate promises when changing affected code;
+adding `void` alone does not handle a rejection.
+
+### Automated security invariants and model tests
+
+Several architecture and security boundaries are enforced directly in the unit test suite rather
+than by review alone:
+
+- `src/core/__tests__/securityInvariants.test.ts`: enforces the `ALLOWED_EXTERNAL_HOSTS` network
+  allowlist, restricts `http://` to loopback/SVG namespaces, bans wildcard `postMessage(..., '*')`,
+  bans `Math.random()` in crypto/wallet/auth/services, requires `signVerifiedPSBT` (`VerifiedPsbtHex`
+  brand) in `platform/` and `services/`, and fails on unreachable non-test modules in `src/`.
+- `src/entrypoints/__tests__/uiBoundary.test.ts`: walks the full UI import graph and enforces zero
+  background-only imports and zero `chrome.storage.session` watchers in UI entrypoints.
+- `src/entrypoints/__tests__/boundaryDiscipline.test.ts`: requires every background Chrome listener
+  to be explicitly classified and declare whether it gates on `whenServicesReady()`.
+- Stateful model tests (`coinLocksStateMachine.test.ts`, `providerSigningStateMachine.test.ts`,
+  `vaultCrashConsistency.test.ts`): fuzz arbitrary interleavings of locks, signing lifecycles, and
+  simulated mid-write crashes against safety invariants.
 
 ## Reviewing changes
 

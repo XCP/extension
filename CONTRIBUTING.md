@@ -22,7 +22,7 @@ npm install        # plain install: never --legacy-peer-deps, it prunes @testing
 Dependencies are pinned to exact versions, and CI fails on a range (`^`, `~`, `*`, ...).
 
 The development-only Stellar SDK used by Trezor pins a vulnerable Axios version. Its scoped
-override pins Axios 1.21.1 until the SDK adopts a patched release; check both `npm audit` and the
+override pins Axios 1.22.0 until the SDK adopts a patched release; check both `npm audit` and the
 Trezor emulator suite when updating or removing it.
 
 ### The lockfile
@@ -70,8 +70,8 @@ first Trezor use. Never ship it.
 ## Testing
 
 ```bash
-npm run compile                                           # tsc --noEmit
-npm run lint                                              # Biome, Oxlint, promise rules, lint:i18n
+npm run compile                                           # tsc --noEmit && tsc -p e2e --noEmit
+npm run lint                                              # Biome, Oxlint, type-aware promise/deprecation rules, lint:i18n
 npx vitest run src/platform/proxy/__tests__/proxy.test.ts --retry=0
 npm run build:e2e
 npx playwright test e2e/tests/provider-message-signing.spec.ts
@@ -86,8 +86,8 @@ the tests your change affects.
   Playwright job at a time), and write them is in [e2e/TESTING-GUIDE.md](e2e/TESTING-GUIDE.md).
 
 `npm run lint` rejects any increase in the per-file, per-rule warning budgets in
-`lint-baseline.json`. After fixing warnings, run `npm run lint:prune` to lower those budgets; it
-cannot add allowances.
+`lint-baseline.json`, and in CI also fails when existing budgets carry unpruned slack. After fixing
+warnings, run `npm run lint:prune` to lower those budgets; it cannot add allowances.
 
 ### Trezor emulator
 
@@ -136,8 +136,8 @@ Pull requests to `main` run `.github/workflows/pr-tests.yml`:
 
 - a check that every dependency is pinned to an exact version;
 - type checking, lint (including the translation checks) and a production build;
-- the unit tests and the Playwright suite, each split across parallel jobs, the browser tests
-  against a `build:e2e` build;
+- the unit test suite (`npx vitest run src`) and the Playwright browser suite (sharded across 4
+  parallel jobs with 3 workers each against a `build:e2e` build, excluding `@gallery` specs);
 - `npm audit` of production dependencies, which fails on any high or critical advisory.
 
 A pull request that changes only Markdown, `docs/` or `LICENSE` skips the test suites, and a draft
