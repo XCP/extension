@@ -13,6 +13,7 @@ import {
   completePsbtWithInputValues,
   extractPsbtDetails,
   finalizePSBT,
+  getScriptType,
   MAX_PSBT_BYTES,
   normalizePsbtToHex,
   parsePSBT,
@@ -1377,5 +1378,36 @@ describe('signPSBT with an uncompressed key', () => {
     const psbt = legacyPsbt(p2pkh(compressed).script);
     expect(signPSBT(psbt, privKey, [0, 1], AddressFormat.P2PKH, undefined, true))
       .toBe(signPSBT(psbt, privKey, [0, 1], AddressFormat.P2PKH));
+  });
+});
+
+describe('decoding scripts and amounts strictly', () => {
+  function psbtWithOutput(script: Uint8Array, inputAmount = 100000n): string {
+    const pubkey = getPublicKey(hexToBytes(TEST_PRIVATE_KEY), true);
+    const tx = new Transaction({ allowUnknownOutputs: true });
+    tx.addInput({ txid: new Uint8Array(32).fill(1), index: 0, witnessUtxo: { script: p2wpkh(pubkey).script, amount: inputAmount } });
+    tx.addOutput({ script, amount: 0n });
+    return bytesToHex(tx.toPSBT());
+  }
+
+  it('types a script by its whole shape, not just its ends', () => {
+    expect(getScriptType('76a914' + '11'.repeat(20) + '88ac')).toBe('p2pkh');
+    expect(getScriptType('76a914' + '11'.repeat(21) + '88ac')).toBe('unknown');
+    expect(getScriptType('a914' + '22'.repeat(20) + '87')).toBe('p2sh');
+    expect(getScriptType('a914' + '22'.repeat(20) + '0087')).toBe('unknown');
+  });
+
+  it('reads only the pushed bytes as OP_RETURN data, not what follows them', () => {
+    const data = hexToBytes('434e545250525459' + '00'.repeat(4));
+    const trailing = new Uint8Array([0x6a, data.length, ...data, 0x51, 0x52]);
+
+    const output = extractPsbtDetails(psbtWithOutput(trailing)).outputs[0]!;
+    expect(output.type).toBe('op_return');
+    expect(output.opReturnData).toBe(bytesToHex(data));
+  });
+
+  it('treats an input amount no output can hold as unknown', () => {
+    const details = extractPsbtDetails(psbtWithOutput(new Uint8Array([0x6a, 0x00]), 2n ** 60n));
+    expect(details.inputs[0]!.value).toBeUndefined();
   });
 });

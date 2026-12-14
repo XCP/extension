@@ -42,6 +42,18 @@ export interface AssessZeldExposureOptions {
   knownOutpoints?: (address: string) => KnownZeldOutpoint[] | Promise<KnownZeldOutpoint[]>;
 }
 
+type KnownOutpointSource = (address: string) => KnownZeldOutpoint[] | Promise<KnownZeldOutpoint[]>;
+let knownOutpointSource: KnownOutpointSource | null = null;
+
+/**
+ * Where the wallet's own ZELD record is read from when a caller passes none. Each context that
+ * composes or reviews (the background, the popup and side panel) installs it once; without it
+ * (tests, other contexts) an indexer outage falls back to the txid heuristic alone.
+ */
+export function setKnownZeldOutpointSource(source: KnownOutpointSource | null): void {
+  knownOutpointSource = source;
+}
+
 /** Whether the first non-OP_RETURN output of `rawTxHex` pays `address`. */
 export function firstSpendableOutputPays(rawTxHex: string, address: string): boolean {
   const parsed = parseRawTransactionLocally(rawTxHex);
@@ -123,7 +135,7 @@ export async function classifyZeldOutpoints(
       apiUnavailable = true;
       let known: KnownZeldOutpoint[] = [];
       try {
-        known = await options.knownOutpoints?.(address) ?? [];
+        known = await (options.knownOutpoints ?? knownOutpointSource)?.(address) ?? [];
       } catch {
         known = [];
       }

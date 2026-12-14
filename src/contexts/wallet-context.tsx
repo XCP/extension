@@ -18,6 +18,7 @@ import { type AddressFormat, DEFAULT_ADDRESS_FORMAT } from '@/core/bitcoin/addre
 import type { TaprootRevealToSign } from "@/core/bitcoin/taprootRevealSigner";
 import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
 import { withStateLock } from "@/core/wallet/stateLockManager";
+import { setKnownZeldOutpointSource } from '@/core/zeld/protection';
 import { watchKeychainLock } from "@/platform/storage/keyStorage";
 import { readKeychainStorageStatus, watchKeychainRecord } from "@/platform/storage/walletStorage";
 import { getWalletServiceClient } from "@/services/walletServiceClient";
@@ -403,7 +404,12 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
       }
       return null;
     });
-    return () => setSourcePubkeyProvider(null);
+    // An indexer outage during compose falls back to the wallet's own ZELD record, as reviews do.
+    setKnownZeldOutpointSource((address: string) => getWalletServiceClient().getKnownZeldOutpoints(address));
+    return () => {
+      setSourcePubkeyProvider(null);
+      setKnownZeldOutpointSource(null);
+    };
     // walletStateRef is read at call time, so the provider needs registering once, not per change.
   }, []);
 

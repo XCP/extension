@@ -1,7 +1,7 @@
 import { hexToBytes } from '@noble/hashes/utils.js';
 import { describe, expect, it, vi } from 'vitest';
 import { parseRawTransactionLocally } from '@/core/bitcoin/localTransactionParse';
-import { assessZeldExposure, firstSpendableOutputPays } from '@/core/zeld/protection';
+import { assessZeldExposure, firstSpendableOutputPays, setKnownZeldOutpointSource } from '@/core/zeld/protection';
 import { opReturnScript, PREV_TXID, SOURCE_ADDRESS, SOURCE_P2WPKH, unsignedRawTx } from './fixtures';
 
 const ZELD_TXID = '000000' + PREV_TXID.slice(6);
@@ -69,6 +69,20 @@ describe('assessZeldExposure', () => {
       { fetchUtxos, fetchParent: noParent },
     );
     expect(exposure).toEqual({ exposed: [`${ZELD_TXID}:1`], carriedForward: [], apiUnavailable: true });
+  });
+
+  it('falls back to the wallet\'s installed record when the indexer is down and no record was passed', async () => {
+    // The compose path passes no record of its own; it relies on what its context installed.
+    const fetchUtxos = vi.fn(async () => { throw new Error('down'); });
+    setKnownZeldOutpointSource(async () => [{ outpoint: `${CLEAN_TXID}:0`, balance: '5' }]);
+    try {
+      const exposure = await assessZeldExposure(
+        btcSend([{ txid: CLEAN_TXID, index: 0 }]), SOURCE_ADDRESS, { fetchUtxos, fetchParent: noParent });
+      expect(exposure.exposed).toEqual([`${CLEAN_TXID}:0`]);
+      expect(exposure.apiUnavailable).toBe(true);
+    } finally {
+      setKnownZeldOutpointSource(null);
+    }
   });
 
   it('never calls the indexer when told not to', async () => {
