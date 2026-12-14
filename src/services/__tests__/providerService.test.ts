@@ -2639,13 +2639,21 @@ describe('ProviderService', () => {
       );
     });
 
-    it('tracks allowlisted RPC method requests and method paths without inflating on rate-limit rejection', async () => {
+    it('tracks allowlisted RPC method requests and method paths without inflating on passive probes or rate-limit rejection', async () => {
       connect();
       await providerService.handleRequest(origin, 'xcp_chainId', []);
       expect(analytics.track).toHaveBeenCalledWith(
         'provider_request_xcp_chainId',
         undefined,
         '/provider/xcp_chainId',
+      );
+
+      vi.mocked(analytics.track).mockClear();
+      await providerService.handleRequest(origin, 'xcp_accounts', []);
+      expect(analytics.track).not.toHaveBeenCalledWith(
+        'provider_request_xcp_accounts',
+        expect.anything(),
+        expect.anything(),
       );
 
       vi.mocked(analytics.track).mockClear();
