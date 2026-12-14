@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
-  deliverProviderEvent, getProviderTabs, recordProviderTab, resetProviderTabsCache, sendToOriginTabs,
-  wereAccountsAnnounced,
+  deliverProviderEvent, getAnnouncedNonEmptyOrigins, getProviderTabs, recordProviderTab,
+  resetProviderTabsCache, sendToOriginTabs, wereAccountsAnnounced,
 } from '../browser';
 
 /** What each tab's content script answers; a tab not listed has none. */
@@ -109,5 +109,19 @@ describe('announced accounts', () => {
     await deliverProviderEvent('https://a.example', 'accountsChanged', ['bc1qa']);
     await deliverProviderEvent('https://a.example', 'disconnect', {});
     expect(await wereAccountsAnnounced('https://a.example', ['bc1qa'])).toBe(false);
+  });
+
+  it('lists only origins whose last announced accounts are non-empty', async () => {
+    await deliverProviderEvent('https://a.example', 'accountsChanged', ['bc1qa']);
+    await deliverProviderEvent('https://b.example', 'accountsChanged', ['bc1qb']);
+    await deliverProviderEvent('https://c.example', 'accountsChanged', []);
+    expect((await getAnnouncedNonEmptyOrigins()).sort((a, b) => a.localeCompare(b))).toEqual([
+      'https://a.example',
+      'https://b.example',
+    ]);
+
+    await deliverProviderEvent('https://a.example', 'accountsChanged', []);
+    await deliverProviderEvent('https://b.example', 'disconnect', {});
+    expect(await getAnnouncedNonEmptyOrigins()).toEqual([]);
   });
 });

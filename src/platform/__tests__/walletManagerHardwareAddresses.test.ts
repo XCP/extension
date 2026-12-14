@@ -28,7 +28,7 @@ function managerWithTrezor(): { manager: WalletManager; record: WalletRecord } {
   secret.value = JSON.stringify(SECRET);
   const record: WalletRecord = {
     id: 'trezor', name: 'Trezor', type: 'hardware', addressFormat: AddressFormat.P2WPKH,
-    addressCount: 1, encryptedSecret: '',
+    addressCount: 1, encryptedSecret: 'encrypted-hardware-secret',
     previewAddress: deriveMnemonicAddresses(MNEMONIC, AddressFormat.P2WPKH, 1)[0]!.address,
   };
   const manager = new WalletManager();

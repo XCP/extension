@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import type { KeychainRecord } from '@/types/wallet';
 import {
@@ -6,6 +6,7 @@ import {
   deleteKeychain,
   getKeychainRecord,
   keychainExists,
+  readKeychainStorageStatus,
   saveKeychainRecord,
 } from '../walletStorage';
 
@@ -74,6 +75,38 @@ describe('walletStorage.ts', () => {
       await saveKeychainRecord(createTestKeychainRecord());
 
       await expect(assertNoKeychainRecord()).rejects.toThrow('already exists');
+    });
+
+    it('refuses to treat corrupted or unreadable storage as absent', async () => {
+      await fakeBrowser.storage.local.set({ keychainRecord_test: { broken: true } });
+      await expect(assertNoKeychainRecord()).rejects.toThrow('corrupted');
+
+      const getSpy = vi.spyOn(fakeBrowser.storage.local, 'get').mockRejectedValueOnce(new Error('disk io'));
+      try {
+        await expect(assertNoKeychainRecord()).rejects.toThrow('Could not verify');
+      } finally {
+        getSpy.mockRestore();
+      }
+    });
+  });
+
+  describe('readKeychainStorageStatus', () => {
+    it('distinguishes absent, present, corrupt, and unreadable storage states', async () => {
+      expect(await readKeychainStorageStatus()).toEqual({ state: 'absent' });
+
+      const record = createTestKeychainRecord();
+      await saveKeychainRecord(record);
+      expect(await readKeychainStorageStatus()).toEqual({ state: 'present', record });
+
+      await fakeBrowser.storage.local.set({ keychainRecord_test: { version: 'bad' } });
+      expect(await readKeychainStorageStatus()).toEqual({ state: 'corrupt' });
+
+      const getSpy = vi.spyOn(fakeBrowser.storage.local, 'get').mockRejectedValueOnce(new Error('storage fault'));
+      try {
+        expect(await readKeychainStorageStatus()).toEqual({ state: 'unreadable' });
+      } finally {
+        getSpy.mockRestore();
+      }
     });
   });
 

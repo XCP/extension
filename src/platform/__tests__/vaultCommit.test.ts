@@ -315,6 +315,39 @@ describe('vault commit-then-publish', () => {
       await unrelatedWrite();
       expect((await onDisk()).settings.connectedWebsites).toEqual([]);
     });
+
+    it('rejects malformed settings before persisting so the vault cannot become un-unlockable', async () => {
+      const recordBefore = structuredClone(state.record);
+      await expect(
+        manager.updateSettings({ fiat: 'bogus' as unknown as typeof DEFAULT_SETTINGS.fiat }),
+      ).rejects.toThrow('Invalid keychain data');
+
+      expect(state.record).toEqual(recordBefore);
+      expect(manager.getSettings().fiat).toBe('usd');
+      await expectMemoryMatchesDisk();
+
+      await manager.lockKeychain();
+      await manager.unlockKeychain(password);
+      expect(manager.getSettings().fiat).toBe('usd');
+    });
+
+    it('rejects malformed restrictive drafts before mutating live memory or disk', async () => {
+      const recordBefore = structuredClone(state.record);
+      await expect(
+        manager['mutateVault'](() =>
+          manager['commitKeychain'](
+            (draft) => {
+              draft.settings.fiat = 'bogus' as unknown as typeof DEFAULT_SETTINGS.fiat;
+            },
+            { restrictive: true },
+          ),
+        ),
+      ).rejects.toThrow('Invalid keychain data');
+
+      expect(state.record).toEqual(recordBefore);
+      expect(manager.getSettings().fiat).toBe('usd');
+      await expectMemoryMatchesDisk();
+    });
   });
 
   describe('activating a new wallet', () => {

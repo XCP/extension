@@ -2999,6 +2999,18 @@
   "keychain_onboarding_import_wallet": {
     "message": "匯入錢包"
   },
+  "keychain_storage_error_corrupt_body": {
+    "message": "儲存的錢包資料似乎已損壞。為保護現有資料，已阻止建立新錢包。請在下方重試，或重新安裝擴充功能並使用您保存的助記詞還原錢包。"
+  },
+  "keychain_storage_error_corrupt_title": {
+    "message": "無法開啟錢包資料"
+  },
+  "keychain_storage_error_unreadable_body": {
+    "message": "無法讀取瀏覽器儲存空間。您現有的錢包資料未被修改，請重試。"
+  },
+  "keychain_storage_error_unreadable_title": {
+    "message": "無法讀取錢包儲存空間"
+  },
   "keychain_unlock_invalid_password_please_try_again": {
     "message": "密碼無效。請重試。"
   },

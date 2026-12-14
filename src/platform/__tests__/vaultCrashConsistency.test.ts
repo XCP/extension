@@ -3,9 +3,11 @@ import { AddressFormat } from '@/core/bitcoin/addressFormat';
 import { bufferToBase64 } from '@/core/encryption/buffer';
 import { decryptWithKey, deriveKey, deriveKeyForKdf, encryptWithKey } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
+import * as keychainCrypto from '@/core/wallet/keychainCrypto';
 import { decryptKeychain, encryptKeychainRecord } from '@/core/wallet/keychainCrypto';
 import * as sessionManager from '@/platform/auth/sessionManager';
 import type { SessionMetadata } from '@/platform/storage/sessionMetadataStorage';
+import { saveKeychainRecord } from '@/platform/storage/walletStorage';
 import type { KeychainRecord } from '@/types/wallet';
 import { WalletManager } from '../walletManager';
 
@@ -148,6 +150,30 @@ describe('vault crash-consistency under storage fault injection', () => {
     const restarted = new WalletManager();
     await restarted.unlockKeychain(password);
     expect(await restarted.revealSecret({ walletId, password, kind: 'mnemonic' })).toBe(TEST_MNEMONIC_1);
+  });
+
+  it('refuses to overwrite the vault when updatePassword fails in-memory round-trip verification', async () => {
+    const originalRecord = structuredClone(storage.record)!;
+    vi.mocked(saveKeychainRecord).mockClear();
+
+    const realDecryptKeychain = keychainCrypto.decryptKeychain;
+    let verifiedNewRecord = false;
+    const decryptSpy = vi.spyOn(keychainCrypto, 'decryptKeychain').mockImplementation(async (record, key) => {
+      if (record.salt !== originalRecord.salt) {
+        verifiedNewRecord = true;
+        throw new Error('Injected round-trip verification failure');
+      }
+      return realDecryptKeychain(record, key);
+    });
+    try {
+      await expect(manager.updatePassword(password, newPassword)).rejects.toThrow(/round-trip verification failure/i);
+      expect(verifiedNewRecord).toBe(true);
+      expect(saveKeychainRecord).not.toHaveBeenCalled();
+      expect(storage.record).toEqual(originalRecord);
+      await expect(decryptPersistedMnemonic(password, walletId)).resolves.toBe(TEST_MNEMONIC_1);
+    } finally {
+      decryptSpy.mockRestore();
+    }
   });
 
   it('stays locked and preserves the newly rotated vault even if clearing the old master key crashes after updatePassword', async () => {

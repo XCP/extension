@@ -434,7 +434,7 @@ describe('WalletManager', () => {
         addressFormat: AddressFormat.Counterwallet,
         addressCount: 2,
         previewAddress: '',
-        encryptedSecret: '',
+        encryptedSecret: 'encrypted-test-secret',
       };
       walletManager['wallets'] = [wallet];
       walletManager['keychain'] = { version: 1, wallets: [record], settings: {} as never };

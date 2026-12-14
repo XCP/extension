@@ -38,22 +38,42 @@ function isValidKeychainRecord(value: unknown): value is KeychainRecord {
   );
 }
 
+/** Discriminated state of the persisted keychain record. */
+export type KeychainStorageStatus =
+  | { state: 'present'; record: KeychainRecord }
+  | { state: 'absent' }
+  | { state: 'corrupt' }
+  | { state: 'unreadable' };
+
+/**
+ * Reads and classifies the persisted keychain record without collapsing
+ * absence, corruption, and storage read failures into one null value.
+ */
+export async function readKeychainStorageStatus(): Promise<KeychainStorageStatus> {
+  let record: unknown;
+  try {
+    record = await keychainRecordItem.getValue();
+  } catch (err) {
+    console.error('Failed to get keychain record:', err);
+    return { state: 'unreadable' };
+  }
+  if (record === null || record === undefined) {
+    return { state: 'absent' };
+  }
+  if (!isValidKeychainRecord(record)) {
+    console.error('Keychain record failed validation - corrupted data');
+    return { state: 'corrupt' };
+  }
+  return { state: 'present', record };
+}
+
 /**
  * Retrieves the keychain record from storage.
  * Returns null if no keychain exists or if data is corrupted.
  */
 export async function getKeychainRecord(): Promise<KeychainRecord | null> {
-  try {
-    const record = await keychainRecordItem.getValue();
-    if (record && !isValidKeychainRecord(record)) {
-      console.error('Keychain record failed validation - corrupted data');
-      return null;
-    }
-    return record;
-  } catch (err) {
-    console.error('Failed to get keychain record:', err);
-    return null;
-  }
+  const status = await readKeychainStorageStatus();
+  return status.state === 'present' ? status.record : null;
 }
 
 /**
@@ -64,19 +84,17 @@ export async function getKeychainRecord(): Promise<KeychainRecord | null> {
  * closed rather than look like onboarding.
  */
 export async function assertNoKeychainRecord(): Promise<void> {
-  let record: unknown;
-  try {
-    record = await keychainRecordItem.getValue();
-  } catch (err) {
-    console.error('Failed to verify keychain absence:', err);
-    throw new Error('Could not verify whether a keychain already exists');
+  const status = await readKeychainStorageStatus();
+  switch (status.state) {
+    case 'absent':
+      return;
+    case 'unreadable':
+      throw new Error('Could not verify whether a keychain already exists');
+    case 'corrupt':
+      throw new Error('Stored keychain data is corrupted; refusing to overwrite it');
+    case 'present':
+      throw new Error('A keychain already exists. Unlock it before adding a wallet.');
   }
-
-  if (record === null || record === undefined) return;
-  if (!isValidKeychainRecord(record)) {
-    throw new Error('Stored keychain data is corrupted; refusing to overwrite it');
-  }
-  throw new Error('A keychain already exists. Unlock it before adding a wallet.');
 }
 
 /**

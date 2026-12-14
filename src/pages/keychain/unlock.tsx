@@ -67,11 +67,17 @@ function UnlockPage() {
       // KeychainLockedOnly owns post-unlock navigation, including the saved return location.
     } catch (err) {
       console.error("Error unlocking wallet:", err);
-      // Surface rate-limit errors: showing "Invalid password" would mislead
-      // the user into burning more attempts
+      // Surface rate-limit and vault-integrity diagnostics: showing "Invalid password"
+      // would mislead the user into burning more attempts or thinking their password changed.
       setError(
-        err instanceof Error &&
-          (err.message.includes("No wallet") || err.message.includes("Too many password attempts"))
+        err instanceof Error && (
+          err.message.includes("No wallet")
+          || err.message.includes("Too many password attempts")
+          || err.message.includes("Invalid keychain data")
+          || err.message.includes("Unsupported keychain version")
+          || err.message.includes("Stored keychain data is corrupted")
+          || err.message.includes("Could not verify whether a keychain already exists")
+        )
           ? err.message
           : t('keychain_unlock_invalid_password_please_try_again')
       );

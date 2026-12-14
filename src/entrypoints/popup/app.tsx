@@ -11,6 +11,7 @@ import { useWallet } from '@/contexts/wallet-context';
 import { lazyPage, preloadPages, retryFailedPages } from '@/entrypoints/popup/lazy-page';
 import HomePage from '@/pages/index';
 import OnboardingPage from '@/pages/keychain/onboarding';
+import KeychainStorageErrorPage from '@/pages/keychain/storage-error';
 import UnlockPage from '@/pages/keychain/unlock';
 import NotFoundPage from '@/pages/not-found';
 import { analytics, sanitizePath } from '@/platform/fathom';
@@ -96,7 +97,7 @@ const ZeldParkPage = lazyPage(() => import('@/pages/zeld/park'));
 const ZeldSendPage = lazyPage(() => import('@/pages/zeld/send'));
 
 export default function App() {
-  const { keychainExists, keychainLocked, isLoading } = useWallet();
+  const { keychainExists, keychainLocked, keychainStorageError, isLoading, refreshWalletState } = useWallet();
   const location = useLocation();
 
   useEffect(() => {
@@ -113,6 +114,17 @@ export default function App() {
   }, [isLoading]);
 
   if (isLoading) return <FullscreenLoading />;
+
+  if (keychainStorageError) {
+    return (
+      <ErrorBoundary onReset={retryFailedPages}>
+        <KeychainStorageErrorPage
+          kind={keychainStorageError}
+          onRetry={refreshWalletState}
+        />
+      </ErrorBoundary>
+    );
+  }
 
   return (
     <ErrorBoundary onReset={retryFailedPages}>
