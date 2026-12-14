@@ -1,6 +1,7 @@
 import './setup';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { analytics } from '@/platform/fathom';
 import {
   beginSignFlow,
   computeRequestKey,
@@ -105,6 +106,11 @@ describe.each(['recovery', 'event', 'poll'] as const)('signing result delivered 
       expect(await outcome).toEqual({ value: 'stored-signature' });
       expect(map).toHaveBeenCalledExactlyOnceWith('stored-signature');
       expect(mocks.guard).toHaveBeenCalledOnce();
+      expect(analytics.track).toHaveBeenCalledExactlyOnceWith(
+        'message_signed',
+        undefined,
+        '/provider/xcp_signMessage',
+      );
     }
     expect(mocks.open).not.toHaveBeenCalled();
     if (delivery !== 'recovery') {

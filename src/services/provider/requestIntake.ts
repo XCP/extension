@@ -3,6 +3,7 @@
  * per-origin rate limits), and the errors a site hears when a request is refused.
  */
 
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { JSON_RPC_ERROR_CODES, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { analytics } from '@/platform/fathom';
 import {
@@ -48,11 +49,11 @@ export async function assertRequestAdmissible(
     paramSize = JSON.stringify(params).length;
   } catch {
     // If params can't be serialized (circular refs), reject the request
-    await analytics.track('request_rejected');
+    await analytics.track('request_rejected', undefined, providerMethodPath(method));
     throw invalidParams('Request parameters cannot be serialized');
   }
   if (paramSize > MAX_PARAM_SIZE) {
-    await analytics.track('request_rejected');
+    await analytics.track('request_rejected', undefined, providerMethodPath(method));
     let hostname = origin;
     try { hostname = new URL(origin).hostname; } catch { /* use raw origin */ }
     console.warn('[ProviderService] Request parameters too large', {

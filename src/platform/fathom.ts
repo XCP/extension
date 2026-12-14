@@ -30,6 +30,7 @@
 import { AmountValidationError } from '@/core/amount-contract/amounts';
 import { isApiError } from '@/core/api/client';
 import { hardwareErrorMetadata } from '@/core/hardware/errorMetadata';
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { providerReviewCode } from '@/core/providerReviewErrors';
 import {
   APPROVAL_WINDOW_FAILED_MESSAGE,
@@ -185,6 +186,13 @@ const DYNAMIC_SEGMENT_PATTERNS = [
 ];
 
 export const sanitizePath = (path: string): string => {
+  // Virtual provider paths are strictly allowlisted by public RPC method name
+  // and fail closed to /provider/unknown for any unrecognized segment.
+  if (path.startsWith('/provider/')) {
+    const methodSegment = path.slice('/provider/'.length).split('/')[0] ?? '';
+    return providerMethodPath(methodSegment);
+  }
+
   // Check against ordered patterns (more specific first)
   for (const { prefix, sanitized } of SENSITIVE_PATH_PATTERNS) {
     if (path.startsWith(prefix)) {
@@ -278,8 +286,8 @@ export function classifyTransactionError(error: unknown): string {
 
 /**
  * Bucket a dApp provider failure into a coarse, privacy-safe category so
- * `provider_error_*` events are diagnosable without recording origins,
- * methods, or raw error text.
+ * `provider_error_*` events are diagnosable without recording origins
+ * or raw error text.
  */
 export function classifyProviderErrorCategory(error: unknown): string {
   const reviewCode = providerReviewCode(error);
@@ -478,8 +486,9 @@ export const analytics = {
    * Track a custom event
    * @param eventName - The name of the event to track
    * @param value - Optional numeric value (e.g., count, BTC bucket)
+   * @param pathOverride - Optional virtual pathname (sanitized) for background contexts without a UI route
    */
-  async track(eventName: string, value?: number): Promise<void> {
+  async track(eventName: string, value?: number, pathOverride?: string): Promise<void> {
     if (!isExtensionContext()) {
       return;
     }
@@ -493,7 +502,7 @@ export const analytics = {
     await sendToFathom({
       name: eventName,
       payload: JSON.stringify(payload),
-      p: currentSanitizedPath(),
+      p: pathOverride !== undefined ? sanitizePath(pathOverride) : currentSanitizedPath(),
       h: `https://${VIRTUAL_DOMAIN}`,
       r: '',
       sid: FATHOM_SITE_ID,

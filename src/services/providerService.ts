@@ -33,6 +33,7 @@ import { parseMarketplaceBatchIntents } from '@/core/counterparty/marketplaceBat
 import { parseAcceptanceCpfpBundleIntents } from '@/core/counterparty/marketplaceBundle';
 import { MAX_POLICY_ALTERNATIVES } from '@/core/counterparty/policyOffer';
 import { generateRequestId } from '@/core/id';
+import { providerMethodPath, providerRequestEvent } from '@/core/providerAnalytics';
 import {
   assertProviderPsbtSigningRequest,
   providerMessageSigningCapabilities,
@@ -244,6 +245,8 @@ export function createProviderService(): ProviderService {
       await assertRequestAdmissible(origin, method, params, {
         silentConnect: method === 'xcp_requestAccounts' && await connectsSilently(origin, params),
       });
+
+      void analytics.track(providerRequestEvent(method), undefined, providerMethodPath(method));
       
       // Get services
       const walletService = getWalletService();
@@ -853,7 +856,7 @@ export function createProviderService(): ProviderService {
             pairedAddresses: Object.keys(signInputs ?? {}).some(address => normalizeAddressForComparison(address) !== normalizeAddressForComparison(activeAddress.address)),
             approval: {
               kind: 'sign-psbt',
-              analyticsEvent: 'psbt_signed',
+              analyticsEvent: isBitcoinPayment ? 'bitcoin_psbt_signed' : 'psbt_signed',
               cancelMessage: 'User cancelled PSBT signing request',
               timeoutMessage: 'PSBT signing request timeout',
               mapResult: (result) => ({ hex: result.signedPsbtHex }),
@@ -971,7 +974,11 @@ export function createProviderService(): ProviderService {
         error: (error as Error).message
       });
 
-      await analytics.track(`provider_error_${classifyProviderErrorCategory(error)}`);
+      await analytics.track(
+        `provider_error_${classifyProviderErrorCategory(error)}`,
+        undefined,
+        providerMethodPath(method),
+      );
 
       throw error;
     }

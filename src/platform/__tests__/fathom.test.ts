@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AmountValidationError } from '@/core/amount-contract/amounts';
 import type { ApiError } from '@/core/api/client';
 import { HardwareWalletError } from '@/core/hardware/types';
+import {
+  PROVIDER_TRACKED_METHODS,
+  providerMethodPath,
+  providerRequestEvent,
+  sanitizeProviderMethod,
+} from '@/core/providerAnalytics';
 import { ProviderReviewError, withProviderReviewCode } from '@/core/providerReviewErrors';
 import {
   APPROVAL_WINDOW_FAILED_MESSAGE,
@@ -521,6 +527,52 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
       expect(sentUrl.searchParams.get('name')).toBe('broadcast');
       expect(JSON.parse(sentUrl.searchParams.get('payload') ?? '{}')).toEqual({ _value: 1000 });
       expect(sentUrl.searchParams.get('p')).toBe('/compose/order');
+    } finally {
+      Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });
+    }
+  });
+
+  it('allowlists provider RPC method names and sanitizes virtual /provider/* paths fail-closed', async () => {
+    for (const method of PROVIDER_TRACKED_METHODS) {
+      expect(sanitizeProviderMethod(method)).toBe(method);
+      expect(providerRequestEvent(method)).toBe(`provider_request_${method}`);
+      expect(providerMethodPath(method)).toBe(`/provider/${method}`);
+      expect(sanitizePath(`/provider/${method}`)).toBe(`/provider/${method}`);
+      expect(sanitizePath(`/provider/${method}/bc1qsecret`)).toBe(`/provider/${method}`);
+    }
+
+    // Ensure no prefix collision between xcp_signPsbt and xcp_signPsbts
+    expect(sanitizePath('/provider/xcp_signPsbt')).toBe('/provider/xcp_signPsbt');
+    expect(sanitizePath('/provider/xcp_signPsbts')).toBe('/provider/xcp_signPsbts');
+
+    // Arbitrary or adversarial method strings always collapse to unknown
+    expect(sanitizeProviderMethod('eth_sendTransaction')).toBe('unknown');
+    expect(sanitizeProviderMethod('https://evil.example/bc1q')).toBe('unknown');
+    expect(providerRequestEvent('xcp_secretMethod')).toBe('provider_request_unknown');
+    expect(sanitizePath('/provider/eth_sendTransaction')).toBe('/provider/unknown');
+    expect(sanitizePath('/provider/')).toBe('/provider/unknown');
+
+    const { fakeBrowser } = await import('wxt/testing/fake-browser');
+    const { DEFAULT_SETTINGS, setSettingsProvider } = await import('@/core/settings');
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, analyticsAllowed: true }));
+    const sendBeacon = vi.fn().mockReturnValue(true);
+    Object.defineProperty(navigator, 'sendBeacon', { value: sendBeacon, configurable: true });
+    const originalId = fakeBrowser.runtime.id;
+    Object.defineProperty(fakeBrowser.runtime, 'id', { value: 'a'.repeat(32), configurable: true });
+    window.location.hash = '';
+
+    try {
+      await analytics.track('provider_error_invalid_params', undefined, providerMethodPath('xcp_signBitcoinPsbt'));
+      await analytics.track('provider_error_unsupported_method', undefined, '/provider/https://dapp.example');
+
+      expect(sendBeacon).toHaveBeenCalledTimes(2);
+      const firstUrl = new URL(sendBeacon.mock.calls[0]![0] as string);
+      expect(firstUrl.searchParams.get('name')).toBe('provider_error_invalid_params');
+      expect(firstUrl.searchParams.get('p')).toBe('/provider/xcp_signBitcoinPsbt');
+
+      const secondUrl = new URL(sendBeacon.mock.calls[1]![0] as string);
+      expect(secondUrl.searchParams.get('name')).toBe('provider_error_unsupported_method');
+      expect(secondUrl.searchParams.get('p')).toBe('/provider/unknown');
     } finally {
       Object.defineProperty(fakeBrowser.runtime, 'id', { value: originalId, configurable: true });
     }

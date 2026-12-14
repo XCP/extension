@@ -22,7 +22,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -38,7 +40,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -54,7 +58,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -99,6 +105,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
       "broadcastTransaction": 1,
     },
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "transaction_broadcasted",
     ],
     "limiterCharges": {
@@ -121,6 +128,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
       "broadcastTransaction": 1,
     },
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "transaction_broadcasted",
     ],
     "limiterCharges": {
@@ -182,7 +190,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -196,7 +206,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -210,7 +222,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -251,7 +265,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -268,7 +284,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -285,7 +303,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -323,7 +343,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -396,7 +418,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -469,7 +493,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -567,6 +593,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "connection refuses": {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -586,6 +613,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -605,6 +633,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "transaction refuses": {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -647,7 +676,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -669,7 +700,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -691,7 +724,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -738,6 +773,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "connection refuses": {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -757,6 +793,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -776,6 +813,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "transaction refuses": {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -818,7 +856,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -832,7 +872,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -846,7 +888,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -885,6 +929,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "connection refuses": {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -904,6 +949,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -923,6 +969,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "transaction refuses": {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "limiterCharges": {
@@ -968,7 +1015,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -1027,7 +1076,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -1086,7 +1137,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "limiterCharges": {
       "api": 1,
     },
@@ -1166,7 +1219,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1211,6 +1266,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_rate_limited",
     ],
     "limiterCharges": {
@@ -1230,7 +1286,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1298,7 +1356,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1333,6 +1393,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_rate_limited",
     ],
     "limiterCharges": {
@@ -1352,7 +1413,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1410,7 +1473,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1451,6 +1516,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_rate_limited",
     ],
     "limiterCharges": {
@@ -1470,7 +1536,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1534,7 +1602,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbts",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1594,6 +1664,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_rate_limited",
     ],
     "limiterCharges": {
@@ -1613,7 +1684,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbts",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1696,7 +1769,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1730,6 +1805,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
   },
   "signPopup refuses": {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_rate_limited",
     ],
     "limiterCharges": {
@@ -1749,7 +1825,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -1787,7 +1865,9 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
 exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -1805,7 +1885,9 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -1824,7 +1906,9 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -1844,7 +1928,9 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -1869,7 +1955,9 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
 exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -1887,7 +1975,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -1906,7 +1996,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -1926,7 +2018,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -1951,7 +2045,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -1969,7 +2065,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -1988,7 +2086,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2008,7 +2108,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2033,7 +2135,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2051,7 +2155,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2070,7 +2176,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2090,7 +2198,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2115,7 +2225,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
 exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2133,7 +2245,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2152,7 +2266,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2172,7 +2288,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2197,7 +2315,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk 10k-char string 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2215,7 +2335,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2234,7 +2356,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2254,7 +2378,9 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2347,7 +2473,9 @@ exports[`provider dispatch characterization > xcp_accounts > oversize: 1MB+1 str
 exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2365,7 +2493,9 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2384,7 +2514,9 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2404,7 +2536,9 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2463,7 +2597,9 @@ exports[`provider dispatch characterization > xcp_accounts > unserializable: cir
 exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: number } 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2481,7 +2617,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2500,7 +2638,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2520,7 +2660,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2545,7 +2687,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
 exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2563,7 +2707,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2582,7 +2728,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2602,7 +2750,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2627,7 +2777,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
 exports[`provider dispatch characterization > xcp_accounts > wrong type: number 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2645,7 +2797,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2664,7 +2818,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2684,7 +2840,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2709,7 +2867,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
 exports[`provider dispatch characterization > xcp_accounts > wrong type: object instead of params array 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2727,7 +2887,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2746,7 +2908,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2766,7 +2930,9 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_accounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2792,6 +2958,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > empty p
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -2817,6 +2984,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > empty p
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -2850,6 +3018,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > empty s
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -2875,6 +3044,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > empty s
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -2908,6 +3078,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [[
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -2933,6 +3104,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [[
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -2966,6 +3138,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [{
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -2991,6 +3164,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [{
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3024,6 +3198,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [1
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3049,6 +3224,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [1
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3082,6 +3258,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [n
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3107,6 +3284,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk [n
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3140,6 +3318,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk 10
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3168,6 +3347,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > junk 10
       "broadcastTransaction": 1,
     },
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "transaction_broadcasted",
     ],
     "environments": [
@@ -3200,6 +3380,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > object 
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3225,6 +3406,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > object 
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3326,6 +3508,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > params 
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3351,6 +3534,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > params 
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3418,6 +3602,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > valid: 
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3446,6 +3631,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > valid: 
       "broadcastTransaction": 1,
     },
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "transaction_broadcasted",
     ],
     "environments": [
@@ -3478,6 +3664,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3503,6 +3690,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3536,6 +3724,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3561,6 +3750,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3594,6 +3784,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3619,6 +3810,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3652,6 +3844,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
 [
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -3677,6 +3870,7 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
   },
   {
     "analytics": [
+      "provider_request_xcp_broadcastTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -3709,7 +3903,9 @@ exports[`provider dispatch characterization > xcp_broadcastTransaction > wrong t
 exports[`provider dispatch characterization > xcp_chainId > empty params 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3739,7 +3935,9 @@ exports[`provider dispatch characterization > xcp_chainId > empty params 1`] = `
 exports[`provider dispatch characterization > xcp_chainId > junk [[]] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3769,7 +3967,9 @@ exports[`provider dispatch characterization > xcp_chainId > junk [[]] 1`] = `
 exports[`provider dispatch characterization > xcp_chainId > junk [{}] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3799,7 +3999,9 @@ exports[`provider dispatch characterization > xcp_chainId > junk [{}] 1`] = `
 exports[`provider dispatch characterization > xcp_chainId > junk [1,2,3,4,5] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3829,7 +4031,9 @@ exports[`provider dispatch characterization > xcp_chainId > junk [1,2,3,4,5] 1`]
 exports[`provider dispatch characterization > xcp_chainId > junk [null] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3859,7 +4063,9 @@ exports[`provider dispatch characterization > xcp_chainId > junk [null] 1`] = `
 exports[`provider dispatch characterization > xcp_chainId > junk 10k-char string 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -3957,7 +4163,9 @@ exports[`provider dispatch characterization > xcp_chainId > oversize: 1MB+1 stri
 exports[`provider dispatch characterization > xcp_chainId > params omitted 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4021,7 +4229,9 @@ exports[`provider dispatch characterization > xcp_chainId > unserializable: circ
 exports[`provider dispatch characterization > xcp_chainId > wrong type: { hex: number } 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4051,7 +4261,9 @@ exports[`provider dispatch characterization > xcp_chainId > wrong type: { hex: n
 exports[`provider dispatch characterization > xcp_chainId > wrong type: boolean 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4081,7 +4293,9 @@ exports[`provider dispatch characterization > xcp_chainId > wrong type: boolean 
 exports[`provider dispatch characterization > xcp_chainId > wrong type: number 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4111,7 +4325,9 @@ exports[`provider dispatch characterization > xcp_chainId > wrong type: number 1
 exports[`provider dispatch characterization > xcp_chainId > wrong type: object instead of params array 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_chainId",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4144,7 +4360,9 @@ exports[`provider dispatch characterization > xcp_disconnect > empty params 1`] 
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4177,7 +4395,9 @@ exports[`provider dispatch characterization > xcp_disconnect > junk [[]] 1`] = `
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4210,7 +4430,9 @@ exports[`provider dispatch characterization > xcp_disconnect > junk [{}] 1`] = `
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4243,7 +4465,9 @@ exports[`provider dispatch characterization > xcp_disconnect > junk [1,2,3,4,5] 
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4276,7 +4500,9 @@ exports[`provider dispatch characterization > xcp_disconnect > junk [null] 1`] =
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4309,7 +4535,9 @@ exports[`provider dispatch characterization > xcp_disconnect > junk 10k-char str
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4410,7 +4638,9 @@ exports[`provider dispatch characterization > xcp_disconnect > params omitted 1`
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4477,7 +4707,9 @@ exports[`provider dispatch characterization > xcp_disconnect > wrong type: { hex
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4510,7 +4742,9 @@ exports[`provider dispatch characterization > xcp_disconnect > wrong type: boole
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4543,7 +4777,9 @@ exports[`provider dispatch characterization > xcp_disconnect > wrong type: numbe
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4576,7 +4812,9 @@ exports[`provider dispatch characterization > xcp_disconnect > wrong type: objec
     "actions": {
       "disconnect": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_disconnect",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -4607,6 +4845,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > empty params 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -4630,7 +4869,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > empty params 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -4696,7 +4937,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > empty params 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -4766,6 +5009,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > empty params 1`
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -4788,7 +5032,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > empty params 1`
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -4870,6 +5116,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [[]] 1`] =
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -4893,7 +5140,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [[]] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -4959,7 +5208,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [[]] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -5029,6 +5280,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [[]] 1`] =
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -5051,7 +5303,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [[]] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -5133,6 +5387,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [{}] 1`] =
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -5156,7 +5411,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [{}] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -5222,7 +5479,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [{}] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -5292,6 +5551,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [{}] 1`] =
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -5314,7 +5574,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [{}] 1`] =
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -5396,6 +5658,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [1,2,3,4,5
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -5419,7 +5682,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [1,2,3,4,5
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -5485,7 +5750,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [1,2,3,4,5
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -5555,6 +5822,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [1,2,3,4,5
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -5577,7 +5845,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [1,2,3,4,5
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -5659,6 +5929,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [null] 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -5682,7 +5953,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [null] 1`]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -5748,7 +6021,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [null] 1`]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -5818,6 +6093,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [null] 1`]
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -5840,7 +6116,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk [null] 1`]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -5922,6 +6200,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk 10k-char s
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -5945,7 +6224,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk 10k-char s
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -6011,7 +6292,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk 10k-char s
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -6081,6 +6364,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk 10k-char s
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -6103,7 +6387,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > junk 10k-char s
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -6253,6 +6539,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > params omitted 
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -6276,7 +6563,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > params omitted 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -6342,7 +6631,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > params omitted 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -6412,6 +6703,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > params omitted 
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -6434,7 +6726,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > params omitted 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -6550,6 +6844,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: { h
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -6573,7 +6868,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: { h
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -6639,7 +6936,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: { h
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -6709,6 +7008,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: { h
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -6731,7 +7031,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: { h
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -6813,6 +7115,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: boo
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -6836,7 +7139,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: boo
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -6902,7 +7207,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: boo
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -6972,6 +7279,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: boo
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -6994,7 +7302,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: boo
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -7076,6 +7386,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: num
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -7099,7 +7410,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: num
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -7165,7 +7478,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: num
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -7235,6 +7550,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: num
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -7257,7 +7573,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: num
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -7339,6 +7657,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: obj
 [
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -7362,7 +7681,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: obj
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -7428,7 +7749,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: obj
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -7498,6 +7821,7 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: obj
   },
   {
     "analytics": [
+      "provider_request_xcp_getAddresses",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -7520,7 +7844,9 @@ exports[`provider dispatch characterization > xcp_getAddresses > wrong type: obj
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getAddresses",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -7602,6 +7928,7 @@ exports[`provider dispatch characterization > xcp_getAssets > empty params 1`] =
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7637,6 +7964,7 @@ exports[`provider dispatch characterization > xcp_getAssets > junk [[]] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7672,6 +8000,7 @@ exports[`provider dispatch characterization > xcp_getAssets > junk [{}] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7707,6 +8036,7 @@ exports[`provider dispatch characterization > xcp_getAssets > junk [1,2,3,4,5] 1
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7742,6 +8072,7 @@ exports[`provider dispatch characterization > xcp_getAssets > junk [null] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7777,6 +8108,7 @@ exports[`provider dispatch characterization > xcp_getAssets > junk 10k-char stri
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7880,6 +8212,7 @@ exports[`provider dispatch characterization > xcp_getAssets > params omitted 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7949,6 +8282,7 @@ exports[`provider dispatch characterization > xcp_getAssets > wrong type: { hex:
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -7984,6 +8318,7 @@ exports[`provider dispatch characterization > xcp_getAssets > wrong type: boolea
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -8019,6 +8354,7 @@ exports[`provider dispatch characterization > xcp_getAssets > wrong type: number
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -8054,6 +8390,7 @@ exports[`provider dispatch characterization > xcp_getAssets > wrong type: object
 [
   {
     "analytics": [
+      "provider_request_xcp_getAssets",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -8089,6 +8426,7 @@ exports[`provider dispatch characterization > xcp_getBalances > empty params 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8112,7 +8450,9 @@ exports[`provider dispatch characterization > xcp_getBalances > empty params 1`]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8138,7 +8478,9 @@ exports[`provider dispatch characterization > xcp_getBalances > empty params 1`]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8165,6 +8507,7 @@ exports[`provider dispatch characterization > xcp_getBalances > empty params 1`]
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8193,6 +8536,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [[]] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8216,7 +8560,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [[]] 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8242,7 +8588,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [[]] 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8269,6 +8617,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [[]] 1`] = 
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8297,6 +8646,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [{}] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8320,7 +8670,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [{}] 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8346,7 +8698,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [{}] 1`] = 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8373,6 +8727,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [{}] 1`] = 
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8401,6 +8756,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [1,2,3,4,5]
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8424,7 +8780,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [1,2,3,4,5]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8450,7 +8808,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [1,2,3,4,5]
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8477,6 +8837,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [1,2,3,4,5]
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8505,6 +8866,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [null] 1`] 
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8528,7 +8890,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [null] 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8554,7 +8918,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [null] 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8581,6 +8947,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk [null] 1`] 
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8609,6 +8976,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk 10k-char st
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8632,7 +9000,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk 10k-char st
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8658,7 +9028,9 @@ exports[`provider dispatch characterization > xcp_getBalances > junk 10k-char st
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8685,6 +9057,7 @@ exports[`provider dispatch characterization > xcp_getBalances > junk 10k-char st
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8781,6 +9154,7 @@ exports[`provider dispatch characterization > xcp_getBalances > params omitted 1
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8804,7 +9178,9 @@ exports[`provider dispatch characterization > xcp_getBalances > params omitted 1
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8830,7 +9206,9 @@ exports[`provider dispatch characterization > xcp_getBalances > params omitted 1
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8857,6 +9235,7 @@ exports[`provider dispatch characterization > xcp_getBalances > params omitted 1
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -8919,6 +9298,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: { he
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -8942,7 +9322,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: { he
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -8968,7 +9350,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: { he
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -8995,6 +9379,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: { he
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -9023,6 +9408,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: bool
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -9046,7 +9432,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: bool
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -9072,7 +9460,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: bool
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -9099,6 +9489,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: bool
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -9127,6 +9518,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: numb
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -9150,7 +9542,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: numb
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -9176,7 +9570,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: numb
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -9203,6 +9599,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: numb
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -9231,6 +9628,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: obje
 [
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -9254,7 +9652,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: obje
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -9280,7 +9680,9 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: obje
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getBalances",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -9307,6 +9709,7 @@ exports[`provider dispatch characterization > xcp_getBalances > wrong type: obje
   },
   {
     "analytics": [
+      "provider_request_xcp_getBalances",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -9335,6 +9738,7 @@ exports[`provider dispatch characterization > xcp_getHistory > empty params 1`] 
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9370,6 +9774,7 @@ exports[`provider dispatch characterization > xcp_getHistory > junk [[]] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9405,6 +9810,7 @@ exports[`provider dispatch characterization > xcp_getHistory > junk [{}] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9440,6 +9846,7 @@ exports[`provider dispatch characterization > xcp_getHistory > junk [1,2,3,4,5] 
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9475,6 +9882,7 @@ exports[`provider dispatch characterization > xcp_getHistory > junk [null] 1`] =
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9510,6 +9918,7 @@ exports[`provider dispatch characterization > xcp_getHistory > junk 10k-char str
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9613,6 +10022,7 @@ exports[`provider dispatch characterization > xcp_getHistory > params omitted 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9682,6 +10092,7 @@ exports[`provider dispatch characterization > xcp_getHistory > wrong type: { hex
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9717,6 +10128,7 @@ exports[`provider dispatch characterization > xcp_getHistory > wrong type: boole
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9752,6 +10164,7 @@ exports[`provider dispatch characterization > xcp_getHistory > wrong type: numbe
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9787,6 +10200,7 @@ exports[`provider dispatch characterization > xcp_getHistory > wrong type: objec
 [
   {
     "analytics": [
+      "provider_request_xcp_getHistory",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -9821,7 +10235,9 @@ exports[`provider dispatch characterization > xcp_getHistory > wrong type: objec
 exports[`provider dispatch characterization > xcp_getNetwork > empty params 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -9851,7 +10267,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > empty params 1`] 
 exports[`provider dispatch characterization > xcp_getNetwork > junk [[]] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -9881,7 +10299,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > junk [[]] 1`] = `
 exports[`provider dispatch characterization > xcp_getNetwork > junk [{}] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -9911,7 +10331,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > junk [{}] 1`] = `
 exports[`provider dispatch characterization > xcp_getNetwork > junk [1,2,3,4,5] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -9941,7 +10363,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > junk [1,2,3,4,5] 
 exports[`provider dispatch characterization > xcp_getNetwork > junk [null] 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -9971,7 +10395,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > junk [null] 1`] =
 exports[`provider dispatch characterization > xcp_getNetwork > junk 10k-char string 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10069,7 +10495,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > oversize: 1MB+1 s
 exports[`provider dispatch characterization > xcp_getNetwork > params omitted 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10133,7 +10561,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > unserializable: c
 exports[`provider dispatch characterization > xcp_getNetwork > wrong type: { hex: number } 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10163,7 +10593,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > wrong type: { hex
 exports[`provider dispatch characterization > xcp_getNetwork > wrong type: boolean 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10193,7 +10625,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > wrong type: boole
 exports[`provider dispatch characterization > xcp_getNetwork > wrong type: number 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10223,7 +10657,9 @@ exports[`provider dispatch characterization > xcp_getNetwork > wrong type: numbe
 exports[`provider dispatch characterization > xcp_getNetwork > wrong type: object instead of params array 1`] = `
 [
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_getNetwork",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -10254,6 +10690,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > empty params 
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10289,6 +10726,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > junk [[]] 1`]
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10324,6 +10762,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > junk [{}] 1`]
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10359,6 +10798,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > junk [1,2,3,4
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10394,6 +10834,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > junk [null] 1
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10429,6 +10870,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > junk 10k-char
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10532,6 +10974,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > params omitte
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10601,6 +11044,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > wrong type: {
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10636,6 +11080,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > wrong type: b
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10671,6 +11116,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > wrong type: n
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10706,6 +11152,7 @@ exports[`provider dispatch characterization > xcp_notARealMethod > wrong type: o
 [
   {
     "analytics": [
+      "provider_request_unknown",
       "provider_error_unsupported_method",
     ],
     "environments": [
@@ -10744,7 +11191,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > empty params
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -10782,7 +11231,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -10816,7 +11267,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -10845,7 +11298,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -10881,7 +11336,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -10918,7 +11375,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -10986,7 +11445,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > junk [[]] 1`
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -11024,7 +11485,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -11058,7 +11521,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -11087,7 +11552,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -11123,7 +11590,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -11160,7 +11629,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -11228,7 +11699,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > junk [{}] 1`
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -11266,7 +11739,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -11300,7 +11775,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -11329,7 +11806,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -11365,7 +11844,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -11402,7 +11883,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -11470,7 +11953,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > junk [1,2,3,
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -11508,7 +11993,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -11542,7 +12029,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -11571,7 +12060,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -11607,7 +12098,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -11644,7 +12137,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -11712,7 +12207,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > junk [null] 
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -11750,7 +12247,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -11784,7 +12283,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -11813,7 +12314,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -11849,7 +12352,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -11886,7 +12391,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -11954,7 +12461,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > junk 10k-cha
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -11992,7 +12501,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -12026,7 +12537,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -12055,7 +12568,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -12091,7 +12606,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -12128,7 +12645,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -12304,7 +12823,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > paired capab
       "connect": 1,
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -12368,7 +12889,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -12402,7 +12925,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -12432,7 +12957,9 @@ issued:1767225600",
       "requestPairedAddressPermission": 1,
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -12496,7 +13023,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -12540,7 +13069,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > paired capab
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -12578,7 +13109,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -12612,7 +13145,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -12641,7 +13176,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -12677,7 +13214,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -12714,7 +13253,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -12782,7 +13323,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > params omitt
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -12820,7 +13363,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -12854,7 +13399,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -12883,7 +13430,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -12919,7 +13468,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -12956,7 +13507,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -13078,7 +13631,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > wrong type: 
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -13116,7 +13671,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -13150,7 +13707,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -13179,7 +13738,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -13215,7 +13776,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -13252,7 +13815,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -13320,7 +13885,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > wrong type: 
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -13358,7 +13925,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -13392,7 +13961,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -13421,7 +13992,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -13457,7 +14030,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -13494,7 +14069,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -13562,7 +14139,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > wrong type: 
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -13600,7 +14179,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -13634,7 +14215,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -13663,7 +14246,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -13699,7 +14284,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -13736,7 +14323,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -13804,7 +14393,9 @@ exports[`provider dispatch characterization > xcp_requestAccounts > wrong type: 
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2WPKH",
     ],
@@ -13842,7 +14433,9 @@ issued:1767225600",
       "connect": 1,
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · unlocked P2TR",
     ],
@@ -13876,7 +14469,9 @@ issued:1767225600",
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -13905,7 +14500,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2WPKH",
     ],
@@ -13941,7 +14538,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 1,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -13978,7 +14577,9 @@ issued:1767225600",
     "actions": {
       "signMessage": 2,
     },
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_requestAccounts",
+    ],
     "environments": [
       "connected + paired grant · unlocked P2WPKH",
     ],
@@ -14043,6 +14644,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > SINGLE witho
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14078,6 +14680,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bad header: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14113,6 +14716,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bad header: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14148,6 +14752,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -14172,6 +14777,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
   },
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -14194,6 +14800,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
   },
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14217,6 +14824,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
   },
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -14239,7 +14847,9 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -14291,6 +14901,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -14314,7 +14925,9 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -14363,6 +14976,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
   },
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14386,6 +15000,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > bitcoin paym
   },
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -14414,6 +15029,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > duplicate in
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14449,6 +15065,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > embedded NON
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14484,6 +15101,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > empty params
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14519,6 +15137,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > hex empty st
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14554,6 +15173,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > hex missing 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14589,6 +15209,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > hex not hex 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14624,6 +15245,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > input index 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14659,6 +15281,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > inscription:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14694,6 +15317,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > junk [[]] 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14729,6 +15353,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > junk [{}] 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14764,6 +15389,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > junk [1,2,3,
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14799,6 +15425,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > junk [null] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14834,6 +15461,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > junk 10k-cha
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14869,6 +15497,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > marketplace:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14904,6 +15533,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > marketplace:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14939,6 +15569,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > marketplace:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -14974,6 +15605,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > missing sigh
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15009,6 +15641,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > more sighash
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15044,6 +15677,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > multi-fault:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15079,6 +15713,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > multi-fault:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15114,6 +15749,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > multi-fault:
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15217,6 +15853,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > paired: lega
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15252,6 +15889,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > paired: lega
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15287,6 +15925,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > params omitt
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15322,6 +15961,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > reveal + ins
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15357,6 +15997,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > reveal: odd-
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15392,6 +16033,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > sighashTypes
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15427,6 +16069,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > signInputs i
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15462,6 +16105,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > signInputs n
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15497,6 +16141,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > stranger add
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15532,6 +16177,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > unfunded inp
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15567,6 +16213,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > unowned inpu
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15636,6 +16283,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > unsupported 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15671,6 +16319,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > valid: SegWi
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15706,6 +16355,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > valid: SegWi
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15741,6 +16391,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > valid: Tapro
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15776,6 +16427,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > valid: Tapro
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15811,6 +16463,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15846,6 +16499,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15881,6 +16535,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15916,6 +16571,7 @@ exports[`provider dispatch characterization > xcp_signBitcoinPsbt > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signBitcoinPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15951,6 +16607,7 @@ exports[`provider dispatch characterization > xcp_signMessage > address not a st
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -15986,6 +16643,7 @@ exports[`provider dispatch characterization > xcp_signMessage > empty message 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16021,6 +16679,7 @@ exports[`provider dispatch characterization > xcp_signMessage > empty params 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16056,6 +16715,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk [[]] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16091,6 +16751,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk [{}] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16126,6 +16787,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk [1,2,3,4,5]
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16161,6 +16823,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk [null] 1`] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16196,6 +16859,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk 10k-char st
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16219,7 +16883,9 @@ exports[`provider dispatch characterization > xcp_signMessage > junk 10k-char st
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -16257,7 +16923,9 @@ exports[`provider dispatch characterization > xcp_signMessage > junk 10k-char st
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -16296,6 +16964,7 @@ exports[`provider dispatch characterization > xcp_signMessage > junk 10k-char st
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -16392,6 +17061,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: legacy s
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16416,6 +17086,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: legacy s
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16439,6 +17110,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: legacy s
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16462,6 +17134,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: legacy s
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -16490,6 +17163,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: message 
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16514,6 +17188,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: message 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16536,6 +17211,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: message 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16559,6 +17235,7 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: message 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -16581,7 +17258,9 @@ exports[`provider dispatch characterization > xcp_signMessage > paired: message 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -16624,6 +17303,7 @@ exports[`provider dispatch characterization > xcp_signMessage > params omitted 1
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16659,6 +17339,7 @@ exports[`provider dispatch characterization > xcp_signMessage > reserved connect
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16694,6 +17375,7 @@ exports[`provider dispatch characterization > xcp_signMessage > stranger signer 
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16718,6 +17400,7 @@ exports[`provider dispatch characterization > xcp_signMessage > stranger signer 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16741,6 +17424,7 @@ exports[`provider dispatch characterization > xcp_signMessage > stranger signer 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16764,6 +17448,7 @@ exports[`provider dispatch characterization > xcp_signMessage > stranger signer 
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -16826,6 +17511,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16849,7 +17535,9 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -16888,6 +17576,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16911,6 +17600,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -16939,6 +17629,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -16963,6 +17654,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -16985,7 +17677,9 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -17024,6 +17718,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message +
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17052,6 +17747,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message o
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17075,7 +17771,9 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message o
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -17113,7 +17811,9 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message o
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signMessage",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -17152,6 +17852,7 @@ exports[`provider dispatch characterization > xcp_signMessage > valid: message o
   },
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17180,6 +17881,7 @@ exports[`provider dispatch characterization > xcp_signMessage > wrong type: { he
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17215,6 +17917,7 @@ exports[`provider dispatch characterization > xcp_signMessage > wrong type: bool
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17250,6 +17953,7 @@ exports[`provider dispatch characterization > xcp_signMessage > wrong type: numb
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17285,6 +17989,7 @@ exports[`provider dispatch characterization > xcp_signMessage > wrong type: obje
 [
   {
     "analytics": [
+      "provider_request_xcp_signMessage",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17320,6 +18025,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > SINGLE without a pa
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17344,6 +18050,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > SINGLE without a pa
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17369,6 +18076,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > SINGLE without a pa
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17397,6 +18105,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: PSBT ma
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17421,6 +18130,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: PSBT ma
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17446,6 +18156,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: PSBT ma
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17474,6 +18185,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: magic t
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17498,6 +18210,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: magic t
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17523,6 +18236,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bad header: magic t
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17551,6 +18265,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bitcoin payment: le
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17586,6 +18301,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > bitcoin payment: se
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17621,6 +18337,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > duplicate input ind
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17645,6 +18362,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > duplicate input ind
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17670,6 +18388,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > duplicate input ind
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17698,6 +18417,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > embedded NONE sigha
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17722,6 +18442,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > embedded NONE sigha
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17747,6 +18468,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > embedded NONE sigha
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17775,6 +18497,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > empty params 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17810,6 +18533,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > hex empty string 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17845,6 +18569,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > hex missing 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17880,6 +18605,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > hex not hex 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17904,6 +18630,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > hex not hex 1`] = `
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -17929,6 +18656,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > hex not hex 1`] = `
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -17957,6 +18685,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > input index out of 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -17981,6 +18710,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > input index out of 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18006,6 +18736,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > input index out of 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18034,6 +18765,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > inscription: malfor
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18069,6 +18801,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > junk [[]] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18104,6 +18837,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > junk [{}] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18139,6 +18873,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > junk [1,2,3,4,5] 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18174,6 +18909,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > junk [null] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18209,6 +18945,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > junk 10k-char strin
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18244,6 +18981,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > marketplace: exact-
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18268,6 +19006,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > marketplace: exact-
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18293,6 +19032,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > marketplace: exact-
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18321,6 +19061,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > marketplace: lone f
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18356,6 +19097,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > marketplace: malfor
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18391,6 +19133,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > missing sighash ent
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18415,6 +19158,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > missing sighash ent
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18438,6 +19182,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > missing sighash ent
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18461,6 +19206,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > missing sighash ent
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18489,6 +19235,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > more sighash entrie
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18513,6 +19260,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > more sighash entrie
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18538,6 +19286,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > more sighash entrie
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18566,6 +19315,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: bad ma
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18601,6 +19351,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: unfund
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18625,6 +19376,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: unfund
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18648,6 +19400,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: unfund
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18671,6 +19424,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: unfund
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18699,6 +19453,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: v3 hea
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18723,6 +19478,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: v3 hea
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18748,6 +19504,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > multi-fault: v3 hea
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18844,6 +19601,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy [0] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18868,6 +19626,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy [0] 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -18890,6 +19649,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy [0] 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -18913,6 +19673,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy [0] 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -18935,7 +19696,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy [0] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -18990,6 +19753,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy sibl
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19014,6 +19778,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy sibl
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19036,6 +19801,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy sibl
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19059,6 +19825,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy sibl
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19081,7 +19848,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > paired: legacy sibl
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -19132,6 +19901,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > params omitted 1`] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19167,6 +19937,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > reveal + inscriptio
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19202,6 +19973,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > reveal: odd-length 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19237,6 +20009,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > sighashTypes not an
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19272,6 +20045,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > signInputs is an ar
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19307,6 +20081,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > signInputs null 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19342,6 +20117,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > stranger address in
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19366,6 +20142,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > stranger address in
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19389,6 +20166,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > stranger address in
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19412,6 +20190,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > stranger address in
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19440,6 +20219,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unfunded input (no 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19464,6 +20244,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unfunded input (no 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19487,6 +20268,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unfunded input (no 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19510,6 +20292,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unfunded input (no 
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19538,6 +20321,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unowned input: acti
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19562,6 +20346,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unowned input: acti
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19585,6 +20370,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unowned input: acti
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19608,6 +20394,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unowned input: acti
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19670,6 +20457,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > unsupported sighash
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19705,6 +20493,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19728,7 +20517,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -19775,6 +20566,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19798,6 +20590,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19826,6 +20619,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19849,7 +20643,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -19894,6 +20690,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19917,6 +20714,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: SegWit PSBT,
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -19945,6 +20743,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -19969,6 +20768,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -19991,7 +20791,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -20038,6 +20840,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20066,6 +20869,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20090,6 +20894,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20112,7 +20917,9 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbt",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -20157,6 +20964,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > valid: Taproot PSBT
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20185,6 +20993,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > wrong type: { hex: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20220,6 +21029,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > wrong type: boolean
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20255,6 +21065,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > wrong type: number 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20290,6 +21101,7 @@ exports[`provider dispatch characterization > xcp_signPsbt > wrong type: object 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbt",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20325,6 +21137,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > active segwit sign
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20349,6 +21162,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > active segwit sign
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20372,6 +21186,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > active segwit sign
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20395,6 +21210,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > active segwit sign
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20423,6 +21239,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: junk P
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20447,6 +21264,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: junk P
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20470,6 +21288,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: junk P
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20493,6 +21312,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: junk P
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20521,6 +21341,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: v3 par
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20545,6 +21366,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: v3 par
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20568,6 +21390,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: v3 par
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20591,6 +21414,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > bad header: v3 par
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20619,6 +21443,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20642,7 +21467,9 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbts",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -20710,6 +21537,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20733,6 +21561,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20761,6 +21590,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20796,6 +21626,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -20820,6 +21651,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20843,6 +21675,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20866,6 +21699,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > commit-and-reveal:
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -20894,6 +21728,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > empty params 1`] =
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20929,6 +21764,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > fan-out: 9 request
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20964,6 +21800,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > junk [[]] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -20999,6 +21836,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > junk [{}] 1`] = `
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21034,6 +21872,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > junk [1,2,3,4,5] 1
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21069,6 +21908,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > junk [null] 1`] = 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21104,6 +21944,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > junk 10k-char stri
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21139,6 +21980,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > multi-fault: v3 pa
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -21163,6 +22005,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > multi-fault: v3 pa
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21186,6 +22029,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > multi-fault: v3 pa
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21209,6 +22053,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > multi-fault: v3 pa
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -21305,6 +22150,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > params an array 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21340,6 +22186,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > params omitted 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21375,6 +22222,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > policy offer: 9 al
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -21399,6 +22247,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > policy offer: 9 al
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21422,6 +22271,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > policy offer: 9 al
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21445,6 +22295,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > policy offer: 9 al
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -21473,6 +22324,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > policy offer: 101 
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21508,6 +22360,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > request not an obj
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21543,6 +22396,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > request with sigha
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21578,6 +22432,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > request without in
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21613,6 +22468,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > request without si
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21648,6 +22504,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > requests empty 1`]
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21683,6 +22540,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > requests not an ar
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21718,6 +22576,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > unfunded parent 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -21742,6 +22601,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > unfunded parent 1`
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21765,6 +22625,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > unfunded parent 1`
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21788,6 +22649,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > unfunded parent 1`
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -21850,6 +22712,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: bulk fan-ou
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -21874,6 +22737,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: bulk fan-ou
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -21896,6 +22760,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: bulk fan-ou
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -21919,6 +22784,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: bulk fan-ou
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -21941,7 +22807,9 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: bulk fan-ou
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbts",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -21997,6 +22865,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: exact accep
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -22021,6 +22890,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: exact accep
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -22043,6 +22913,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: exact accep
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22066,6 +22937,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: exact accep
   },
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -22088,7 +22960,9 @@ exports[`provider dispatch characterization > xcp_signPsbts > valid: exact accep
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signPsbts",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -22156,6 +23030,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > wrong type: { hex:
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22191,6 +23066,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > wrong type: boolea
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22226,6 +23102,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > wrong type: number
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22261,6 +23138,7 @@ exports[`provider dispatch characterization > xcp_signPsbts > wrong type: object
 [
   {
     "analytics": [
+      "provider_request_xcp_signPsbts",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22296,6 +23174,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > { hex: "" } 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22331,6 +23210,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > empty params
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22366,6 +23246,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk [[]] 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22401,6 +23282,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk [{}] 1`
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22436,6 +23318,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk [1,2,3,
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22471,6 +23354,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk [null] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22506,6 +23390,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk 10k-cha
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -22529,7 +23414,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk 10k-cha
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -22566,7 +23453,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk 10k-cha
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -22604,6 +23493,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > junk 10k-cha
   },
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -22632,6 +23522,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > not hex 1`] 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -22655,7 +23546,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > not hex 1`] 
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -22692,7 +23585,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > not hex 1`] 
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -22730,6 +23625,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > not hex 1`] 
   },
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -22826,6 +23722,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > params omitt
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -22895,6 +23792,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: { hex
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -22918,7 +23816,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: { hex
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -22955,7 +23855,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: { hex
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -22993,6 +23895,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: { hex
   },
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -23021,6 +23924,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: raw h
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_not_connected",
     ],
     "environments": [
@@ -23044,7 +23948,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: raw h
     },
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1qvux25709r4uw6rzc8wyl7wwecjdhrx085hm5ty",
@@ -23081,7 +23987,9 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: raw h
     ],
   },
   {
-    "analytics": [],
+    "analytics": [
+      "provider_request_xcp_signTransaction",
+    ],
     "beginSignFlow": [
       {
         "address": "bc1pmfr3p9j00pfxjh0zmgp99y8zftmd3s5pmedqhyptwy6lm87hf5sspknck9",
@@ -23119,6 +24027,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > valid: raw h
   },
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_wallet_locked",
     ],
     "environments": [
@@ -23147,6 +24056,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -23182,6 +24092,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -23217,6 +24128,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [
@@ -23252,6 +24164,7 @@ exports[`provider dispatch characterization > xcp_signTransaction > wrong type: 
 [
   {
     "analytics": [
+      "provider_request_xcp_signTransaction",
       "provider_error_invalid_params",
     ],
     "environments": [

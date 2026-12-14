@@ -11,6 +11,7 @@
 import { normalizeAddressForComparison } from '@/core/bitcoin/address';
 import { generateRequestId } from '@/core/id';
 import { pairedGrantCovers } from '@/core/pairedGrant';
+import { providerMethodPath } from '@/core/providerAnalytics';
 import { JSON_RPC_ERROR_CODES, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { analytics } from '@/platform/fathom';
 import { createWriteLock } from '@/platform/storage/mutex';
@@ -67,7 +68,7 @@ export class ConnectionService {
 
     try {
       // Track the connection request
-      await analytics.track('connection_request');
+      await analytics.track('connection_request', undefined, providerMethodPath('xcp_requestAccounts'));
 
       // Use ApprovalService for unified approval handling
       const approvalService = getApprovalService();
@@ -121,7 +122,7 @@ export class ConnectionService {
   }): Promise<void> {
     const { origin, address, walletId, pairedAddresses } = grant;
 
-    await analytics.track('connection_established');
+    await analytics.track('connection_established', undefined, providerMethodPath('xcp_requestAccounts'));
     await getWalletService().addConnectedWebsite(origin, pairedAddresses
       ? await this.pairedIdentity(walletId, address)
       : undefined);

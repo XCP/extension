@@ -2187,6 +2187,64 @@ describe('ProviderService', () => {
           );
         });
 
+        it('tracks bitcoin_psbt_signed with /provider/xcp_signBitcoinPsbt on completion', async () => {
+          const origin = 'https://emblem.finance';
+          const address = '1FvyAqqELFiQyaEWdhFbWF8MZapKPZS8J7';
+          const connection = vi.mocked(connectionService.getConnectionService)();
+          connection.hasPermission = vi.fn().mockResolvedValue(true);
+          connection.hasPairedAddressPermission = vi.fn().mockResolvedValue(true);
+          vi.mocked(walletManager.getSettings).mockReturnValue({
+            ...DEFAULT_SETTINGS,
+            connectedWebsites: [origin],
+            providerCapabilities: { [origin]: { pairedAddresses: true, walletId: 'wallet1', address } },
+          });
+          vi.mocked(walletManager.getActiveWallet).mockReturnValue({
+            id: 'wallet1', name: 'Test Wallet', type: 'mnemonic', addressFormat: 'p2pkh', addressCount: 1,
+            addresses: [{ address, name: 'Address 1', path: "m/44'/0'/0'/0/0", pubKey: '02aa' }],
+          });
+          const wallet = vi.mocked(walletService.getWalletService)();
+          wallet.getActiveAddress = vi.fn().mockResolvedValue({
+            id: 'addr1', address, label: 'Legacy', walletId: 'wallet1', walletName: 'Test Wallet', index: 0, pubKey: '02aa',
+          });
+          wallet.getActiveWallet = vi.fn().mockResolvedValue({
+            id: 'wallet1', name: 'Test Wallet', type: 'mnemonic', addressFormat: 'p2pkh',
+            addresses: [{ address, path: "m/44'/0'/0'/0/0", pubKey: '02aa' }],
+          });
+
+          const pending = providerService.handleRequest(
+            origin,
+            'xcp_signBitcoinPsbt',
+            [paymentParams]
+          );
+
+          await vi.waitFor(() => expect(signFlow.beginSignFlow).toHaveBeenCalledTimes(1));
+          const created = vi.mocked(signFlow.beginSignFlow).mock.calls[0]![0];
+          await signFlow.signFlowStorage.update(created.id, entry => ({
+            id: entry.id,
+            origin: entry.origin,
+            timestamp: entry.timestamp,
+            address: entry.address,
+            walletId: entry.walletId,
+            requestKey: entry.requestKey,
+            kind: 'sign-psbt',
+            status: 'completed',
+            result: { signedPsbtHex: VALID_PSBT_HEX },
+          }));
+          eventEmitterService.emit(`sign-psbt-complete-${created.id}`, { signedPsbtHex: VALID_PSBT_HEX });
+
+          await expect(pending).resolves.toEqual({ hex: VALID_PSBT_HEX });
+          expect(analytics.track).toHaveBeenCalledWith(
+            'provider_request_xcp_signBitcoinPsbt',
+            undefined,
+            '/provider/xcp_signBitcoinPsbt',
+          );
+          expect(analytics.track).toHaveBeenCalledWith(
+            'bitcoin_psbt_signed',
+            undefined,
+            '/provider/xcp_signBitcoinPsbt',
+          );
+        });
+
         it('preserves permissioned mixed Legacy and SegWit signers in the payment profile', async () => {
           const connection = vi.mocked(connectionService.getConnectionService)();
           connection.hasPermission = vi.fn().mockResolvedValue(true);
@@ -2574,7 +2632,50 @@ describe('ProviderService', () => {
       const answer = await seen(providerService.handleRequest(origin, 'xcp_signMessage', ['Hello']));
       expect(answer).toEqual({ code: -32005, message: 'Signing request rate limit exceeded. Please wait 30 seconds.' });
       // A refusal from inside the sign flow still reaches handleRequest's failure accounting.
-      expect(analytics.track).toHaveBeenCalledWith('provider_error_rate_limited');
+      expect(analytics.track).toHaveBeenCalledWith(
+        'provider_error_rate_limited',
+        undefined,
+        '/provider/xcp_signMessage',
+      );
+    });
+
+    it('tracks allowlisted RPC method requests and method paths without inflating on rate-limit rejection', async () => {
+      connect();
+      await providerService.handleRequest(origin, 'xcp_chainId', []);
+      expect(analytics.track).toHaveBeenCalledWith(
+        'provider_request_xcp_chainId',
+        undefined,
+        '/provider/xcp_chainId',
+      );
+
+      vi.mocked(analytics.track).mockClear();
+      const unknownAnswer = await seen(providerService.handleRequest(origin, 'xcp_custom_probe', []));
+      expect(unknownAnswer.code).toBe(4200);
+      expect(analytics.track).toHaveBeenCalledWith(
+        'provider_request_unknown',
+        undefined,
+        '/provider/unknown',
+      );
+      expect(analytics.track).toHaveBeenCalledWith(
+        'provider_error_unsupported_method',
+        undefined,
+        '/provider/unknown',
+      );
+
+      vi.mocked(analytics.track).mockClear();
+      refuse(rateLimiter.apiRateLimiter);
+      const limitedAnswer = await seen(providerService.handleRequest(origin, 'xcp_accounts', []));
+      expect(limitedAnswer.code).toBe(-32005);
+      expect(analytics.track).not.toHaveBeenCalledWith(
+        'provider_request_xcp_accounts',
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(analytics.track).toHaveBeenCalledWith(
+        'provider_error_rate_limited',
+        undefined,
+        '/provider/xcp_accounts',
+      );
     });
 
     it('does not count a signing request nobody approved as a provider error', async () => {
