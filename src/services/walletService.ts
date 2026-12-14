@@ -72,6 +72,8 @@ export interface WalletService {
   sweepUtxoAddresses: (walletId: string, indexes?: number[]) => Promise<Address[]>;
   verifyPassword: (password: string) => Promise<boolean>;
   resetKeychain: (password: string) => Promise<void>;
+  /** Erase stored wallet data that failed validation; refused unless storage is corrupt. */
+  resetCorruptKeychain: () => Promise<void>;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   updateWalletAddressFormat: (walletId: string, newType: AddressFormat) => Promise<void>;
   /**
@@ -250,6 +252,7 @@ function createWalletService(): WalletService {
         }
       }
     },
+    resetCorruptKeychain: async () => walletManager.resetCorruptKeychain(),
     updatePassword: async (currentPassword, newPassword) => {
       const connected = [...walletManager.getSettings().connectedWebsites];
       try {

@@ -3985,12 +3985,20 @@
     "description": "pages/keychain/onboarding.tsx"
   },
   "keychain_storage_error_corrupt_body": {
-    "message": "Stored wallet data appears corrupted. Creating a new wallet is blocked to protect existing data. Retry below, or reinstall the extension to restore from your saved recovery phrase.",
+    "message": "Stored wallet data appears corrupted. Creating a new wallet is blocked to protect existing data. Try again below. If that doesn't help, reset the wallet and restore it from your recovery phrase.",
     "description": "Body copy shown when stored keychain data is corrupted (pages/keychain/storage-error.tsx)"
   },
   "keychain_storage_error_corrupt_title": {
     "message": "Wallet data could not be opened",
     "description": "Heading shown when stored keychain data fails validation (pages/keychain/storage-error.tsx)"
+  },
+  "keychain_storage_error_reset_confirm": {
+    "message": "This erases the wallet data stored in this browser. Afterwards, restore each wallet from its recovery phrase or private key. Continue only if you have them.",
+    "description": "Warning shown before erasing corrupt wallet data (pages/keychain/storage-error.tsx)"
+  },
+  "keychain_storage_error_reset_failed": {
+    "message": "The wallet data could not be reset. Try again.",
+    "description": "Error shown when erasing corrupt wallet data fails (pages/keychain/storage-error.tsx)"
   },
   "keychain_storage_error_unreadable_body": {
     "message": "Browser storage could not be read. Your existing wallet data has not been modified. Please try again.",

@@ -26,7 +26,7 @@ export const WALLET_SERVICE_POLICY: ProxyServicePolicy<WalletService> = {
     createMnemonicWallet: 'command', createPrivateKeyWallet: 'command', importTestAddress: 'command',
     createHardwareWalletWithDiscovery: 'command', addAddress: 'command', addUtxoAddress: 'command',
     removeUtxoAddress: 'command', sweepUtxoAddresses: 'command', verifyPassword: 'command',
-    resetKeychain: 'command', updatePassword: 'command', updateWalletAddressFormat: 'command',
+    resetKeychain: 'command', resetCorruptKeychain: 'command', updatePassword: 'command', updateWalletAddressFormat: 'command',
     revealSecret: 'command',
     removeWallet: 'command', getPreviewAddressForFormat: 'read', getPairedAddresses: 'read',
     isAddressInAnyWallet: 'read', signTransaction: 'command', signCommitAndReveal: 'command',
