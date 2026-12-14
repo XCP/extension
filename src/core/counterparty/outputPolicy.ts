@@ -382,7 +382,14 @@ export function checkOutputPolicy(input: OutputPolicyInput): OutputPolicyResult 
   for (let index = 0; index < tx.outputsLength; index += 1) {
     const output = tx.getOutput(index);
     const script = output?.script;
-    const value = toSafeInteger(output?.amount ?? 0n) ?? 0;
+    const exactValue = toSafeInteger(output?.amount ?? 0n);
+    // An amount too large to compare exactly is not read as zero: it explains nothing, and is
+    // reported at the largest amount that can be stated exactly.
+    const value = exactValue ?? Number.MAX_SAFE_INTEGER;
+    if (exactValue === undefined) {
+      unexplained.push({ index, address: null, value });
+      continue;
+    }
     if (!script) {
       unexplained.push({ index, address: null, value });
       continue;

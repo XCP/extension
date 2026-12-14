@@ -307,6 +307,15 @@ describe('WalletManager', () => {
       expect(found).toEqual(wallet);
     });
 
+    it('finds an address\'s public key however its bech32 is cased', () => {
+      const address = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+      const pubKey = '02' + 'ab'.repeat(32);
+      walletManager['wallets'] = [{ ...createTestWallet(), addresses: [{ address, pubKey, path: "m/84'/0'/0'/0/0", name: 'Address 1' }] }] as never;
+
+      expect(walletManager.findAddressPubkey(address.toUpperCase())).toBe(pubKey);
+      expect(walletManager.findAddressPubkey(address)).toBe(pubKey);
+    });
+
     it('should return undefined for non-existent wallet', () => {
       const found = walletManager.getWalletById('non-existent');
       expect(found).toBeUndefined();

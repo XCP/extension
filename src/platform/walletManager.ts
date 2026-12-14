@@ -2,7 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english.js';
-import { getAddressFromMnemonic, getDerivationPathForAddressFormat } from '@/core/bitcoin/address';
+import { getAddressFromMnemonic, getDerivationPathForAddressFormat, normalizeAddressForComparison } from '@/core/bitcoin/address';
 import { AddressFormat, DEFAULT_ADDRESS_FORMAT, isCounterwalletFormat } from '@/core/bitcoin/addressFormat';
 import { liveCoinLocks, parseCoinLockUpdate, parseOfferCoinCommitments, withCoinLockUpdate, withOfferCoinLocks } from '@/core/bitcoin/coinLocks';
 import type { ConsolidationResult } from '@/core/bitcoin/consolidateBatch';
@@ -363,13 +363,15 @@ export class WalletManager {
    * `setSourcePubkeyProvider`: a dApp review checks each data output's recovery key against it.
    */
   public findAddressPubkey(address: string): string | null {
+    // Compared as addresses, so a bech32 address in either case finds its key.
+    const wanted = normalizeAddressForComparison(address);
     for (const wallet of this.wallets) {
       for (const entry of wallet.addresses) {
-        if (entry.address === address) return entry.pubKey || null;
+        if (normalizeAddressForComparison(entry.address) === wanted) return entry.pubKey || null;
       }
     }
     for (const entry of this.pairedAddressMemo.values()) {
-      if (entry.address === address) return entry.pubKey || null;
+      if (normalizeAddressForComparison(entry.address) === wanted) return entry.pubKey || null;
     }
     return null;
   }
