@@ -65,13 +65,21 @@ vi.mock('@/platform/storage/keyStorage', async (importOriginal) => {
   return { ...actual, watchKeychainLock: vi.fn(actual.watchKeychainLock) };
 });
 
-// Mock keychainExists from walletStorage - defaults to true (wallets exist)
+// Mock keychain status from walletStorage - defaults to true (valid keychain exists)
 const mockKeychainExists = vi.fn().mockResolvedValue(true);
+const mockStorageStatusOverride = vi.fn<() => Promise<{ state: 'present'; record: any } | { state: 'absent' } | { state: 'corrupt' } | { state: 'unreadable' }> | null>().mockReturnValue(null);
 // Spread the real module so the mock does not go stale as walletStorage gains exports; only the
 // keychain check is stubbed, and the watch is inert because nothing writes the record here.
 vi.mock('@/platform/storage/walletStorage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/platform/storage/walletStorage')>()),
   keychainExists: () => mockKeychainExists(),
+  readKeychainStorageStatus: async () => {
+    const override = mockStorageStatusOverride();
+    if (override) return override;
+    return (await mockKeychainExists())
+      ? { state: 'present' as const, record: { version: 1, kdf: { iterations: 600_000 }, salt: 's', encryptedKeychain: 'e' } }
+      : { state: 'absent' as const };
+  },
 }));
 
 // Mock the wallet service client (the background proxy)
@@ -173,6 +181,7 @@ describe('WalletContext', () => {
     vi.mocked(sessionManager.getUnlockedSecret).mockResolvedValue(null);
     // Default: keychain exists (wallets have been created)
     mockKeychainExists.mockResolvedValue(true);
+    mockStorageStatusOverride.mockReturnValue(null);
   });
 
   afterEach(() => {
@@ -1115,5 +1124,30 @@ describe('WalletContext — keychain locked outside this surface', () => {
     });
 
     expect(result.current.authState).toBe('UNLOCKED');
+  });
+
+  it('surfaces corrupt and unreadable storage states and recovers on retry', async () => {
+    mockStorageStatusOverride.mockReturnValue(Promise.resolve({ state: 'corrupt' }));
+    const { result } = renderHook(() => useWallet(), { wrapper: WalletProvider });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.keychainStorageError).toBe('corrupt');
+    expect(result.current.keychainExists).toBe(false);
+
+    mockStorageStatusOverride.mockReturnValue(Promise.resolve({ state: 'unreadable' }));
+    await act(async () => {
+      await result.current.refreshWalletState();
+    });
+    expect(result.current.keychainStorageError).toBe('unreadable');
+
+    mockStorageStatusOverride.mockReturnValue(null);
+    mockKeychainExists.mockResolvedValue(true);
+    mockWalletService.isKeychainUnlocked.mockResolvedValue(false);
+    await act(async () => {
+      await result.current.refreshWalletState();
+    });
+    expect(result.current.keychainStorageError).toBeNull();
+    expect(result.current.keychainExists).toBe(true);
+    expect(result.current.authState).toBe('LOCKED');
   });
 });

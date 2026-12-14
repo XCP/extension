@@ -32,7 +32,7 @@ import {
   mnemonicPrivateKeyAt,
 } from '@/core/wallet/addressDeriver';
 import { addressIndexKeptBySwitch } from '@/core/wallet/addressFormatChoices';
-import { decryptKeychain, encryptKeychainRecord, KEYCHAIN_VERSION } from '@/core/wallet/keychainCrypto';
+import { decryptKeychain, encryptKeychainRecord, InvalidKeychainDataError, KEYCHAIN_VERSION, parseKeychain } from '@/core/wallet/keychainCrypto';
 import { detectUtxoAddress, isUtxoAddressPath, parseUtxoAddressPath, utxoAddressPath } from '@/core/wallet/rarePepeWallet';
 import { type KnownZeldOutpoint, knownZeldOutpoints, parseZeldOutpointUpdate, withZeldOutpoints } from '@/core/zeld/knownOutpoints';
 import { isValidZeldHuntSeconds, MAX_ZELD_HUNT_SECONDS } from '@/core/zeld/protocol';
@@ -62,7 +62,15 @@ import type { CoinLock } from '@/types/coinLocks';
 // Import types from centralized types module
 import type { TaprootRevealToSign } from '@/core/bitcoin/taprootRevealSigner';
 import { MAX_ADDRESSES_PER_WALLET, MAX_WALLETS } from '@/core/wallet/constants';
-import type { Address, HardwareWalletSecret, Keychain, PairedAddresses, RevealSecretRequest, SignPsbtOptions, SignTransactionOptions, Wallet, WalletRecord } from '@/types/wallet';
+import type { Address, HardwareWalletSecret, Keychain, KeychainRecord, PairedAddresses, RevealSecretRequest, SignPsbtOptions, SignTransactionOptions, Wallet, WalletRecord } from '@/types/wallet';
+
+/** Raised when a lock or session switch invalidates an in-flight vault mutation. */
+class WalletSessionChangedError extends Error {
+  constructor() {
+    super('Wallet session changed; please try again.');
+    this.name = 'WalletSessionChangedError';
+  }
+}
 
 /** How long a keychain load waits for session recovery before declining to load this time. */
 const RECOVERY_WAIT_MS = 5_000;
@@ -126,7 +134,7 @@ export class WalletManager {
     const generation = this.vaultGeneration;
     return this.withVaultWriteLock(async () => {
       if (this.lockInFlight) await this.lockInFlight;
-      if (generation !== this.vaultGeneration) throw new Error('Wallet session changed; please try again.');
+      if (generation !== this.vaultGeneration) throw new WalletSessionChangedError();
       this.mutationGeneration = generation;
       try {
         return await operation();
@@ -140,7 +148,7 @@ export class WalletManager {
   private async mutationStep<T>(operation: Promise<T>): Promise<T> {
     const result = await operation;
     if (this.mutationGeneration !== this.vaultGeneration) {
-      throw new Error('Wallet session changed; please try again.');
+      throw new WalletSessionChangedError();
     }
     return result;
   }
@@ -851,6 +859,8 @@ export class WalletManager {
 
     const keychainRecord = await this.mutationStep(getKeychainRecord());
     if (!keychainRecord) {
+      // Distinguish genuine absence from corrupt or unreadable storage before reporting missing.
+      await this.mutationStep(assertNoKeychainRecord());
       throw new Error('No keychain found. Create a wallet first.');
     }
 
@@ -862,7 +872,10 @@ export class WalletManager {
     let decryptedKeychain: Keychain;
     try {
       decryptedKeychain = await this.mutationStep(decryptKeychain(keychainRecord, masterKey));
-    } catch {
+    } catch (err) {
+      if (err instanceof WalletSessionChangedError || err instanceof InvalidKeychainDataError) {
+        throw err;
+      }
       await this.mutationStep(recordFailedUnlockAttempt());
       throw new Error('Invalid password');
     }
@@ -1213,7 +1226,7 @@ export class WalletManager {
     if (!current) throw new Error('Keychain not loaded');
     const draft = structuredClone(current);
     change(draft);
-    this.keychain = draft;
+    this.keychain = parseKeychain(draft);
   }
 
   /**
@@ -1243,11 +1256,12 @@ export class WalletManager {
     if (!current) throw new Error('Keychain not loaded');
     const draft = structuredClone(current);
     const result = change(draft);
-    await this.mutationStep(this.persistKeychain(draft));
+    const validated = parseKeychain(draft);
+    await this.mutationStep(this.persistKeychain(validated));
     // mutationStep has checked the vault generation; this also refuses a keychain that was
     // replaced another way while the write was pending.
-    if (this.keychain !== current) throw new Error('Wallet session changed; please try again.');
-    this.keychain = draft;
+    if (this.keychain !== current) throw new WalletSessionChangedError();
+    this.keychain = validated;
     return result;
   }
 
@@ -1282,6 +1296,51 @@ export class WalletManager {
   }
 
   /**
+   * Re-encrypts `sourceKeychain` and every wallet secret under a fresh Argon2id key and salt, then
+   * decrypts and verifies the entire result in memory before callers touch disk.
+   */
+  private async reencryptAndVerifyKeychain(
+    password: string,
+    sourceKeychain: Keychain,
+    oldKey: CryptoKey
+  ): Promise<{ masterKey: CryptoKey; keychain: Keychain; record: KeychainRecord }> {
+    const nextKeychain = parseKeychain(structuredClone(sourceKeychain));
+    const newSalt = generateRandomBytes(16);
+    const newKey = await this.mutationStep(deriveKeyForKdf(password, newSalt, DEFAULT_ARGON2_KDF));
+
+    const originalSecrets: string[] = [];
+    for (const walletRecord of nextKeychain.wallets) {
+      const secret = await this.mutationStep(decryptWithKey(walletRecord.encryptedSecret, oldKey));
+      originalSecrets.push(secret);
+      walletRecord.encryptedSecret = await this.mutationStep(encryptWithKey(secret, newKey));
+    }
+
+    const nextRecord = await this.mutationStep(encryptKeychainRecord(
+      nextKeychain,
+      newKey,
+      bufferToBase64(newSalt),
+      DEFAULT_ARGON2_KDF,
+    ));
+
+    // Self-verify the full re-encrypted record and every secret in memory before touching disk.
+    const verifiedKeychain = await this.mutationStep(decryptKeychain(nextRecord, newKey));
+    if (
+      verifiedKeychain.wallets.length !== nextKeychain.wallets.length
+      || JSON.stringify(verifiedKeychain) !== JSON.stringify(nextKeychain)
+    ) {
+      throw new Error('Re-encrypted keychain failed round-trip verification');
+    }
+    for (let i = 0; i < verifiedKeychain.wallets.length; i++) {
+      const verifiedSecret = await this.mutationStep(decryptWithKey(verifiedKeychain.wallets[i]!.encryptedSecret, newKey));
+      if (verifiedSecret !== originalSecrets[i]) {
+        throw new Error('Re-encrypted wallet secret failed round-trip verification');
+      }
+    }
+
+    return { masterKey: newKey, keychain: verifiedKeychain, record: nextRecord };
+  }
+
+  /**
    * Re-encrypts a legacy PBKDF2 keychain under Argon2id with a fresh salt and AES-GCM header AAD.
    * Performs a full in-memory round-trip verification of the keychain blob and every wallet secret
    * before writing to storage so a corrupt migration can never overwrite a working vault.
@@ -1291,41 +1350,11 @@ export class WalletManager {
     sourceKeychain: Keychain,
     oldKey: CryptoKey
   ): Promise<{ masterKey: CryptoKey; keychain: Keychain }> {
-    const migratedKeychain = structuredClone(sourceKeychain);
-    const newSalt = generateRandomBytes(16);
-    const newKey = await this.mutationStep(deriveKeyForKdf(password, newSalt, DEFAULT_ARGON2_KDF));
-
-    const originalSecrets: string[] = [];
-    for (const walletRecord of migratedKeychain.wallets) {
-      const secret = await this.mutationStep(decryptWithKey(walletRecord.encryptedSecret, oldKey));
-      originalSecrets.push(secret);
-      walletRecord.encryptedSecret = await this.mutationStep(encryptWithKey(secret, newKey));
-    }
-
-    const migratedRecord = await this.mutationStep(encryptKeychainRecord(
-      migratedKeychain,
-      newKey,
-      bufferToBase64(newSalt),
-      DEFAULT_ARGON2_KDF,
-    ));
-
-    // Self-verify the full re-encrypted record in memory before touching disk.
-    const verifiedKeychain = await this.mutationStep(decryptKeychain(migratedRecord, newKey));
-    if (
-      verifiedKeychain.wallets.length !== migratedKeychain.wallets.length
-      || JSON.stringify(verifiedKeychain) !== JSON.stringify(migratedKeychain)
-    ) {
-      throw new Error('Migrated keychain failed round-trip verification');
-    }
-    for (let i = 0; i < verifiedKeychain.wallets.length; i++) {
-      const verifiedSecret = await this.mutationStep(decryptWithKey(verifiedKeychain.wallets[i]!.encryptedSecret, newKey));
-      if (verifiedSecret !== originalSecrets[i]) {
-        throw new Error('Migrated wallet secret failed round-trip verification');
-      }
-    }
-
-    await this.mutationStep(saveKeychainRecord(migratedRecord));
-    return { masterKey: newKey, keychain: verifiedKeychain };
+    const migrated = await this.mutationStep(
+      this.reencryptAndVerifyKeychain(password, sourceKeychain, oldKey),
+    );
+    await this.mutationStep(saveKeychainRecord(migrated.record));
+    return { masterKey: migrated.masterKey, keychain: migrated.keychain };
   }
 
   /**
@@ -1525,17 +1554,25 @@ export class WalletManager {
     const keychainRecord = await this.mutationStep(getKeychainRecord());
     if (!keychainRecord) return null;
 
-    // Try to decrypt the keychain with the given password
+    // Try to decrypt the keychain with the given password. Only decryption failures
+    // count as wrong passwords: a session switch or a schema-corrupt decrypted payload
+    // propagates without burning unlock attempts.
+    let key: CryptoKey;
+    let keychain: Keychain;
     try {
       const salt = base64ToBuffer(keychainRecord.salt);
-      const key = await this.mutationStep(deriveKeyForKdf(password, salt, keychainRecord.kdf));
-      const keychain = await this.mutationStep(decryptKeychain(keychainRecord, key));
-      await this.mutationStep(clearUnlockAttempts());
-      return { key, keychain };
-    } catch {
+      key = await this.mutationStep(deriveKeyForKdf(password, salt, keychainRecord.kdf));
+      keychain = await this.mutationStep(decryptKeychain(keychainRecord, key));
+    } catch (err) {
+      if (err instanceof WalletSessionChangedError || err instanceof InvalidKeychainDataError) {
+        throw err;
+      }
       await this.mutationStep(recordFailedUnlockAttempt());
       return null;
     }
+
+    await this.mutationStep(clearUnlockAttempts());
+    return { key, keychain };
   }
 
   /**
@@ -1606,36 +1643,13 @@ export class WalletManager {
   }
 
   private async updatePasswordInternal(currentPassword: string, newPassword: string): Promise<void> {
-    const valid = await this.mutationStep(this.verifyPasswordInternal(currentPassword));
-    if (!valid) throw new Error('Current password is incorrect');
+    const vault = await this.mutationStep(this.openVaultWithPassword(currentPassword));
+    if (!vault) throw new Error('Current password is incorrect');
 
-    const keychainRecord = await this.mutationStep(getKeychainRecord());
-    if (!keychainRecord) throw new Error('No keychain found');
-
-    // Decrypt keychain with current password
-    const currentSalt = base64ToBuffer(keychainRecord.salt);
-    const currentKey = await this.mutationStep(deriveKeyForKdf(currentPassword, currentSalt, keychainRecord.kdf));
-    const decryptedKeychain = await this.mutationStep(decryptKeychain(keychainRecord, currentKey));
-
-    // Re-encrypt each wallet's secret with new key
-    const newSalt = generateRandomBytes(16);
-    const newKey = await this.mutationStep(deriveKeyForKdf(newPassword, newSalt, DEFAULT_ARGON2_KDF));
-
-    // For each wallet, decrypt secret with current key, re-encrypt with new key
-    for (const walletRecord of decryptedKeychain.wallets) {
-      const secret = await this.mutationStep(decryptWithKey(walletRecord.encryptedSecret, currentKey));
-      walletRecord.encryptedSecret = await this.mutationStep(encryptWithKey(secret, newKey));
-    }
-
-    // Re-encrypt the keychain with the new key (settings are inside, so they
-    // are re-encrypted automatically).
-    const newKeychainRecord = await this.mutationStep(encryptKeychainRecord(
-      decryptedKeychain,
-      newKey,
-      bufferToBase64(newSalt),
-      DEFAULT_ARGON2_KDF,
-    ));
-    await this.mutationStep(saveKeychainRecord(newKeychainRecord));
+    const rotated = await this.mutationStep(
+      this.reencryptAndVerifyKeychain(newPassword, vault.keychain, vault.key),
+    );
+    await this.mutationStep(saveKeychainRecord(rotated.record));
 
     await this.lockKeychain();
   }

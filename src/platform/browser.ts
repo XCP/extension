@@ -196,6 +196,14 @@ export async function wereAccountsAnnounced(origin: string, accounts: string[]):
   return sameAccounts(announced[origin], accounts);
 }
 
+/** Origins whose pages were last told a non-empty account list in this browser session. */
+export async function getAnnouncedNonEmptyOrigins(): Promise<string[]> {
+  const announced = await withAnnouncedLock(readAnnounced);
+  return Object.entries(announced)
+    .filter(([, accounts]) => Array.isArray(accounts) && accounts.length > 0)
+    .map(([origin]) => origin);
+}
+
 /**
  * Deliver a provider event to the pages of one origin, and remember what that origin was told.
  *

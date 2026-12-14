@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { base64ToBuffer, bufferToBase64 } from '@/core/encryption/buffer';
+import * as encryption from '@/core/encryption/encryption';
 import { DEFAULT_ARGON2_KDF, deriveKey, deriveKeyForKdf, encryptWithKey } from '@/core/encryption/encryption';
 import { DEFAULT_SETTINGS } from '@/core/settings';
 import { decryptKeychain, encryptKeychainRecord } from '@/core/wallet/keychainCrypto';
 import * as sessionManager from '@/platform/auth/sessionManager';
+import { recordFailedUnlockAttempt } from '@/platform/auth/unlockRateLimiter';
 import type { SessionMetadata } from '@/platform/storage/sessionMetadataStorage';
 import { saveKeychainRecord } from '@/platform/storage/walletStorage';
 import type { KeychainRecord } from '@/types/wallet';
@@ -259,5 +261,62 @@ describe('vault mutation lifecycle', () => {
     expect(await manager.isKeychainUnlocked()).toBe(true);
     expect(manager.getSettings().fiat).toBe('jpy');
     expect(state.record).toEqual(legacyRecord);
+  });
+
+  it('derives the current password only once during updatePassword', async () => {
+    const deriveSpy = vi.spyOn(encryption, 'deriveKeyForKdf');
+    try {
+      await manager.updatePassword(password, 'synthetic-new-password');
+      const currentPasswordCalls = deriveSpy.mock.calls.filter(([pwd]) => pwd === password);
+      const newPasswordCalls = deriveSpy.mock.calls.filter(([pwd]) => pwd === 'synthetic-new-password');
+      expect(currentPasswordCalls).toHaveLength(1);
+      expect(newPasswordCalls).toHaveLength(1);
+    } finally {
+      deriveSpy.mockRestore();
+    }
+  });
+
+  it('does not record a failed attempt when a session lock interrupts verifyPassword mid-KDF', async () => {
+    vi.mocked(recordFailedUnlockAttempt).mockClear();
+    const pending = barrier();
+    const realDerive = encryption.deriveKeyForKdf;
+    const deriveSpy = vi.spyOn(encryption, 'deriveKeyForKdf').mockImplementation(async (pwd, salt, kdf) => {
+      pending.enter();
+      await pending.released;
+      return realDerive(pwd, salt, kdf);
+    });
+    try {
+      const verifying = manager.verifyPassword(password);
+      const rejected = expect(verifying).rejects.toThrow('Wallet session changed');
+      await pending.entered;
+      await manager.lockKeychain();
+      pending.release();
+      await rejected;
+
+      expect(recordFailedUnlockAttempt).not.toHaveBeenCalled();
+    } finally {
+      deriveSpy.mockRestore();
+    }
+  });
+
+  it('does not mask decrypted schema corruption as an invalid password or count it against the rate limiter', async () => {
+    await manager.lockKeychain();
+    vi.mocked(recordFailedUnlockAttempt).mockClear();
+
+    const salt = new Uint8Array(16).fill(13);
+    const fastArgon2 = { algorithm: 'argon2id' as const, m: 19_456, t: 1, p: 1 };
+    const key = await deriveKeyForKdf(password, salt, fastArgon2);
+    // Encrypt a structurally invalid keychain under the REAL password so AES-GCM auth passes
+    // and parseKeychain fails.
+    const corruptPayload = {
+      version: 1,
+      wallets: [],
+      settings: { ...DEFAULT_SETTINGS, fiat: 'not-a-fiat' },
+    } as unknown as Parameters<typeof encryptKeychainRecord>[0];
+    state.record = await encryptKeychainRecord(corruptPayload, key, bufferToBase64(salt), fastArgon2);
+
+    await expect(manager.unlockKeychain(password)).rejects.toThrow('Invalid keychain data');
+    await expect(manager.verifyPassword(password)).rejects.toThrow('Invalid keychain data');
+    expect(recordFailedUnlockAttempt).not.toHaveBeenCalled();
   });
 });

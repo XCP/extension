@@ -9,7 +9,7 @@ import {
   SessionRecoveryState,
 } from '@/platform/auth/sessionManager';
 import { markSessionRecovery } from '@/platform/auth/sessionReady';
-import { deliverProviderEvent, wereAccountsAnnounced } from '@/platform/browser';
+import { deliverProviderEvent } from '@/platform/browser';
 import { setCoinLockStore } from '@/platform/coinLockStore';
 import { markServicesReady, whenServicesReady } from '@/platform/serviceReadiness';
 import { getCachedKeychainMasterKey } from '@/platform/storage/keyStorage';
@@ -18,6 +18,7 @@ import { getApprovalService, registerApprovalService } from '@/services/approval
 import { getConnectionService } from '@/services/connectionService';
 import { eventEmitterService } from '@/services/eventEmitterService';
 import { getPopupMonitorService } from '@/services/popupMonitorService';
+import { announceReadinessToConnectedTabs } from '@/services/provider/announceReadiness';
 import { registerProviderService } from '@/services/providerService';
 import { registerProviderSigningService } from '@/services/providerSigningService';
 import { getUpdateService } from '@/services/updateService';
@@ -145,49 +146,6 @@ export default defineBackground(() => {
       // fails is recoverable, a call that hangs is not.
       markSessionRecovery(SessionRecoveryState.LOCKED);
       markServicesReady();
-    }
-  }
-
-  /**
-   * Re-announce each connected origin's accounts once the worker has finished waking.
-   *
-   * A page that was open when the worker died holds a dead port and has no way to notice it came
-   * back. MetaMask sends a READY message to every tab for the same reason; sending the accounts
-   * instead means the page gets the answer it would have asked for, over the provider-event path
-   * that already works.
-   *
-   * Deliberately last: the accounts are only true once recovery has decided whether this session
-   * is still valid.
-   *
-   * Only origins whose pages were last told something else are sent anything: a wake that changes
-   * nothing, the usual kind, sends nothing.
-   */
-  async function announceReadinessToConnectedTabs(): Promise<void> {
-    try {
-      const walletService = getWalletService();
-      if (!(await walletService.isKeychainUnlocked())) return;
-
-      // Asked of the service that owns the answer, not read off the settings it keeps it in.
-      const origins = await getConnectionService().getConnectedOrigins();
-      if (origins.length === 0) return;
-
-      const activeAddress = await walletService.getActiveAddress();
-      const accounts = activeAddress ? [activeAddress.address] : [];
-
-      let announced = 0;
-      for (const origin of origins) {
-        if (await wereAccountsAnnounced(origin, accounts)) continue;
-        eventEmitterService.emit('emit-provider-event', {
-          origin,
-          event: 'accountsChanged',
-          data: accounts,
-        });
-        announced++;
-      }
-      if (announced > 0) console.log('[Background] Re-announced accounts to', announced, 'origin(s)');
-    } catch (error) {
-      // A page that misses this falls back to asking, which now answers correctly anyway.
-      console.warn('[Background] Could not announce readiness:', error);
     }
   }
 

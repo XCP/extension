@@ -30,7 +30,13 @@ const failedAttemptsItem = storage.defineItem<number[]>('session:failedUnlockAtt
 let attemptsMirror: number[] = [];
 
 function withinWindow(attempts: number[], now: number): number[] {
-  return attempts.filter((timestamp) => now - timestamp < WINDOW_MS);
+  return attempts.filter(
+    (timestamp) =>
+      typeof timestamp === 'number'
+      && Number.isFinite(timestamp)
+      && timestamp <= now
+      && now - timestamp < WINDOW_MS
+  );
 }
 
 async function readRecentAttempts(now: number): Promise<number[]> {
@@ -59,7 +65,8 @@ export async function assertUnlockAllowed(): Promise<void> {
   const recent = await readRecentAttempts(now);
   if (recent.length >= MAX_ATTEMPTS_PER_WINDOW) {
     const oldest = Math.min(...recent);
-    const retryInSeconds = Math.max(1, Math.ceil((WINDOW_MS - (now - oldest)) / 1000));
+    const maxRetrySeconds = Math.ceil(WINDOW_MS / 1000);
+    const retryInSeconds = Math.min(maxRetrySeconds, Math.max(1, Math.ceil((WINDOW_MS - (now - oldest)) / 1000)));
     throw new Error(`Too many password attempts. Try again in ${retryInSeconds} seconds.`);
   }
 }

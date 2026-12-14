@@ -19,7 +19,7 @@ import type { TaprootRevealToSign } from "@/core/bitcoin/taprootRevealSigner";
 import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
 import { withStateLock } from "@/core/wallet/stateLockManager";
 import { watchKeychainLock } from "@/platform/storage/keyStorage";
-import { keychainExists as checkKeychainExists, watchKeychainRecord } from "@/platform/storage/walletStorage";
+import { readKeychainStorageStatus, watchKeychainRecord } from "@/platform/storage/walletStorage";
 import { getWalletServiceClient } from "@/services/walletServiceClient";
 import type { Address, RevealSecretRequest, SignTransactionOptions, Wallet } from "@/types/wallet";
 
@@ -70,6 +70,8 @@ interface WalletState {
   authState: AuthState;
   /** Whether a keychain exists in storage (determines onboarding vs locked) */
   keychainExists: boolean;
+  /** Set when persisted keychain storage is corrupted or unreadable (blocks misleading onboarding) */
+  keychainStorageError: 'corrupt' | 'unreadable' | null;
   /** All wallets in the extension (only populated when unlocked) */
   wallets: Wallet[];
   /** Currently selected wallet, or null if none selected */
@@ -94,6 +96,8 @@ interface WalletContextType {
   authState: AuthState;
   /** Whether a keychain exists in storage */
   keychainExists: boolean;
+  /** Set when persisted keychain storage is corrupted or unreadable */
+  keychainStorageError: 'corrupt' | 'unreadable' | null;
   /** All wallets in the extension */
   wallets: Wallet[];
   /** Currently active wallet */
@@ -108,6 +112,8 @@ interface WalletContextType {
   hardwareOperationInProgress: boolean;
   /** Set the hardware operation in progress flag (pauses idle timer) */
   setHardwareOperationInProgress: (inProgress: boolean) => void;
+  /** Re-read wallet and storage state from the background */
+  refreshWalletState: () => Promise<void>;
 
   // ─── Authentication ────────────────────────────────────────────────────────
   /** Unlock the keychain with password */
@@ -233,6 +239,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
   const [walletState, setWalletState] = useState<WalletState>({
     authState: AuthState.Onboarding,
     keychainExists: false,
+    keychainStorageError: null,
     wallets: [],
     activeWallet: null,
     activeAddress: null,
@@ -277,8 +284,13 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         const currentState = walletStateRef.current;
         const newState: WalletState = { ...currentState };
 
-        // Check if keychain exists in storage (fast check, no crypto)
-        newState.keychainExists = await checkKeychainExists();
+        // Check persisted keychain status without collapsing corrupt/unreadable into absent.
+        const storageStatus = await readKeychainStorageStatus();
+        newState.keychainExists = storageStatus.state === 'present';
+        newState.keychainStorageError =
+          storageStatus.state === 'corrupt' || storageStatus.state === 'unreadable'
+            ? storageStatus.state
+            : null;
 
         const walletsEqual = walletsEqualArray(newState.wallets, allWallets);
         let activeChanged = false;
@@ -353,7 +365,11 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         }
 
         const authStateChanged = currentState.authState !== newState.authState;
-        if (!walletsEqual || activeChanged || addressChanged || lockChanged || authStateChanged || currentState.isLoading) {
+        const storageErrorChanged = currentState.keychainStorageError !== newState.keychainStorageError;
+        if (
+          !walletsEqual || activeChanged || addressChanged || lockChanged || authStateChanged
+          || storageErrorChanged || currentState.isLoading
+        ) {
           if (process.env.NODE_ENV === 'development') {
             console.log('[WalletContext] State update:', {
               walletsChanged: !walletsEqual,
@@ -512,6 +528,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
 
   const actions = useMemo<WalletActionsType>(() => ({
     setHardwareOperationInProgress,
+    refreshWalletState,
     unlockKeychain: withRefresh(walletService.unlockKeychain, async () => {
       await refreshWalletState();
       setWalletState((prev) => ({ ...prev, authState: AuthState.Unlocked }));
@@ -584,6 +601,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
       setWalletState({
         authState: AuthState.Onboarding,
         keychainExists: false,
+        keychainStorageError: null,
         wallets: [],
         activeWallet: null,
         activeAddress: null,

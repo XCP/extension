@@ -232,10 +232,24 @@ function createWalletService(): WalletService {
     sweepUtxoAddresses: async (walletId, indexes) => walletManager.sweepUtxoAddresses(walletId, indexes),
     verifyPassword: async (password) => walletManager.verifyPassword(password),
     resetKeychain: async (password) => {
-      await walletManager.resetKeychain(password);
+      const connected = [...walletManager.getSettings().connectedWebsites];
+      try {
+        await walletManager.resetKeychain(password);
+      } finally {
+        if (connected.length > 0 && !(await walletManager.isKeychainUnlocked())) {
+          emitAccountsChangedToConnected([], connected);
+        }
+      }
     },
     updatePassword: async (currentPassword, newPassword) => {
-      await walletManager.updatePassword(currentPassword, newPassword);
+      const connected = [...walletManager.getSettings().connectedWebsites];
+      try {
+        await walletManager.updatePassword(currentPassword, newPassword);
+      } finally {
+        if (connected.length > 0 && !(await walletManager.isKeychainUnlocked())) {
+          emitAccountsChangedToConnected([], connected);
+        }
+      }
     },
     updateWalletAddressFormat: async (walletId, newType) => withActiveAddressChange(
       () => walletManager.updateWalletAddressFormat(walletId, newType)),

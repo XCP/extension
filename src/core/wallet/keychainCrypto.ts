@@ -18,9 +18,21 @@ import type { Keychain, KeychainKdf, KeychainRecord, WalletRecord } from '@/type
 /** Keychain blob schema version. */
 export const KEYCHAIN_VERSION = 1;
 
+/**
+ * Thrown when an authenticated keychain payload fails schema or version validation.
+ * Distinct from AES-GCM decryption failure (wrong password): callers must not mask
+ * this as an invalid password or count it against the unlock rate limiter.
+ */
+export class InvalidKeychainDataError extends Error {
+  constructor(message = 'Invalid keychain data') {
+    super(message);
+    this.name = 'InvalidKeychainDataError';
+  }
+}
+
 function invalidKeychain(): never {
   // Never include decrypted values in an error message.
-  throw new Error('Invalid keychain data');
+  throw new InvalidKeychainDataError('Invalid keychain data');
 }
 
 function stringArray(value: unknown): value is string[] {
@@ -88,7 +100,7 @@ function parseWallet(value: unknown): WalletRecord {
 export function parseKeychain(value: unknown): Keychain {
   if (!isRecord(value)) return invalidKeychain();
   if (value.version !== KEYCHAIN_VERSION) {
-    throw new Error(`Unsupported keychain version. Expected: ${KEYCHAIN_VERSION}`);
+    throw new InvalidKeychainDataError(`Unsupported keychain version. Expected: ${KEYCHAIN_VERSION}`);
   }
   if (!Array.isArray(value.wallets) || value.wallets.length > MAX_WALLETS) return invalidKeychain();
   const wallets = value.wallets.map(parseWallet);

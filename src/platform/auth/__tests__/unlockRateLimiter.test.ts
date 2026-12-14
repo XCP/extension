@@ -77,4 +77,18 @@ describe('unlockRateLimiter', () => {
     // restart cannot reset the window
     await expect(assertUnlockAllowed()).rejects.toThrow(/Too many password attempts/);
   });
+
+  it('drops future timestamps after a backward clock jump instead of inflating the lockout', async () => {
+    const oneHourAhead = Date.now() + 3_600_000;
+    await fakeBrowser.storage.session.set({
+      failedUnlockAttempts: [
+        oneHourAhead,
+        oneHourAhead + 1,
+        oneHourAhead + 2,
+        oneHourAhead + 3,
+        oneHourAhead + 4,
+      ],
+    });
+    await expect(assertUnlockAllowed()).resolves.toBeUndefined();
+  });
 });

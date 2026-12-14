@@ -2999,6 +2999,18 @@
   "keychain_onboarding_import_wallet": {
     "message": "ウォレットをインポート"
   },
+  "keychain_storage_error_corrupt_body": {
+    "message": "保存されているウォレットデータが破損しているようです。既存データを保護するため、新しいウォレットの作成はブロックされています。下で再試行するか、拡張機能を再インストールして保存済みのリカバリーフレーズから復元してください。"
+  },
+  "keychain_storage_error_corrupt_title": {
+    "message": "ウォレットデータを開けませんでした"
+  },
+  "keychain_storage_error_unreadable_body": {
+    "message": "ブラウザーのストレージを読み取れませんでした。既存のウォレットデータは変更されていません。もう一度お試しください。"
+  },
+  "keychain_storage_error_unreadable_title": {
+    "message": "ウォレットストレージを読み取れません"
+  },
   "keychain_unlock_invalid_password_please_try_again": {
     "message": "パスワードが無効です。もう一度お試しください。"
   },

@@ -3984,6 +3984,22 @@
     "message": "Import wallet",
     "description": "pages/keychain/onboarding.tsx"
   },
+  "keychain_storage_error_corrupt_body": {
+    "message": "Stored wallet data appears corrupted. Creating a new wallet is blocked to protect existing data. Retry below, or reinstall the extension to restore from your saved recovery phrase.",
+    "description": "Body copy shown when stored keychain data is corrupted (pages/keychain/storage-error.tsx)"
+  },
+  "keychain_storage_error_corrupt_title": {
+    "message": "Wallet data could not be opened",
+    "description": "Heading shown when stored keychain data fails validation (pages/keychain/storage-error.tsx)"
+  },
+  "keychain_storage_error_unreadable_body": {
+    "message": "Browser storage could not be read. Your existing wallet data has not been modified. Please try again.",
+    "description": "Body copy shown when browser storage cannot be read (pages/keychain/storage-error.tsx)"
+  },
+  "keychain_storage_error_unreadable_title": {
+    "message": "Unable to read wallet storage",
+    "description": "Heading shown when browser storage throws an error while reading the keychain (pages/keychain/storage-error.tsx)"
+  },
   "keychain_unlock_invalid_password_please_try_again": {
     "message": "Invalid password. Please try again.",
     "description": "pages/keychain/unlock.tsx"
