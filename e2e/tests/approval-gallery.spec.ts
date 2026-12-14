@@ -26,9 +26,11 @@ import { captureApprovalSizes, captureExpanded } from '../utils/approval-layout'
  * scenarios. It tests presentation and local checks, not parity with a live API response.
  */
 
-import { Address, OutScript } from '@scure/btc-signer';
+import { hexToBytes } from '@noble/hashes/utils.js';
+import { Address, OutScript, Transaction } from '@scure/btc-signer';
 import * as fs from 'fs';
 import * as path from 'path';
+import { arc4 } from '../../src/core/counterparty/unpack/binary';
 import { expect, walletTest } from '../fixtures';
 import { approvalCatalog, approvalGalleryLocale, literalPattern } from '../utils/approval-locale';
 import { type ApprovalLocalizationFixtureAudit, installApprovalLocalizationFixtures } from '../utils/approval-localization-fixtures';
@@ -101,7 +103,44 @@ function opReturnScriptOf(rawTxHex: string): string {
   return rawTxHex.slice(cursor, cursor + scriptLen * 2);
 }
 
-/** Rebuild a fixture so its change output pays `changeAddress`, leaving the payload untouched. */
+/**
+ * A parent transaction that really pays the signer at the fixture's vout.
+ *
+ * The wallet reads every input's value from its parent's raw bytes and checks that they hash to the
+ * input's txid, so a stubbed JSON prevout no longer counts. The fixtures' own outpoint is a real
+ * mainnet transaction paying someone else, which made every screen read as unverifiable. Each run
+ * builds this parent for its signer, serves its bytes, and re-keys the payloads to its txid.
+ */
+const SIGNER_INPUT_VALUE = 18_074;
+const signerParents = new Map<string, { txid: string; hex: string }>();
+function signerParent(signerAddress: string): { txid: string; hex: string } {
+  const cached = signerParents.get(signerAddress);
+  if (cached) return cached;
+  const parent = new Transaction({ allowUnknownOutputs: true });
+  parent.addInput({ txid: new Uint8Array(32).fill(0xa5), index: 0 });
+  for (let vout = 0; vout <= scenarioFixtures.input.vout; vout += 1) {
+    parent.addOutputAddress(signerAddress, BigInt(SIGNER_INPUT_VALUE));
+  }
+  const built = { txid: parent.id, hex: parent.hex };
+  signerParents.set(signerAddress, built);
+  return built;
+}
+
+/**
+ * Re-encrypt an OP_RETURN payload from the fixture input's ARC4 key to another input's. A UTXO move
+ * also names its source outpoint as text in the payload, so that txid moves with the input.
+ */
+function rekeyOpReturn(script: string, fromTxid: string, toTxid: string): string {
+  const op = parseInt(script.slice(2, 4), 16);
+  const prefixLength = op <= 0x4b ? 4 : op === 0x4c ? 6 : 8;
+  const data = Buffer.from(script.slice(prefixLength), 'hex');
+  const plain = Buffer.from(arc4(hexToBytes(fromTxid), data))
+    .toString('latin1').split(fromTxid).join(toTxid);
+  return script.slice(0, prefixLength)
+    + Buffer.from(arc4(hexToBytes(toTxid), Buffer.from(plain, 'latin1'))).toString('hex');
+}
+
+/** Rebuild a fixture so its input and change output belong to `changeAddress`; the payload says the same. */
 /**
  * The external party a `dispense` or `btcpay` pays. Real dispenses send BTC to the dispenser's
  * address, and a real BTCPay sends it to the order-match counterparty — without that output the
@@ -110,6 +149,9 @@ function opReturnScriptOf(rawTxHex: string): string {
 const DISPENSER_ADDRESS_SCRIPT = '76a914' + '11'.repeat(20) + '88ac';
 const DISPENSE_PAYMENT_SATS = 10_000;
 const PAYS_EXTERNAL = new Set(['dispense', 'btcpay']);
+
+/** The scenarios built to be refused. */
+const BLOCKED_SCENARIOS = new Set(['sweep-blocked', 'attach-bad-vout', 'utxo-move-foreign-source']);
 /**
  * A real attach has three outputs — OP_RETURN, the 546-sat asset UTXO the assets attach to, and
  * change — and its payload targets vout 1, which is where the fixture's attach points. Without
@@ -125,9 +167,10 @@ function rebuildForSigner(
   payExternal = false,
   attachUtxo = false,
 ): string {
-  const { txid, vout } = scenarioFixtures.input;
+  const { vout } = scenarioFixtures.input;
+  const { txid } = signerParent(changeAddress);
   const txidLe = txid.match(/../g)!.reverse().join('');
-  const opReturnScript = opReturnScriptOf(rawTxHex);
+  const opReturnScript = rekeyOpReturn(opReturnScriptOf(rawTxHex), scenarioFixtures.input.txid, txid);
   const changeScript = Buffer.from(OutScript.encode(Address().decode(changeAddress))).toString('hex');
   const extraCount = (payExternal ? 1 : 0) + (attachUtxo ? 1 : 0);
   const extraValue = (payExternal ? DISPENSE_PAYMENT_SATS : 0) + (attachUtxo ? ASSET_UTXO_VALUE : 0);
@@ -173,7 +216,7 @@ function rebuildForSigner(
  */
 function witnessUtxo(signerAddress: string): string {
   const script = Buffer.from(OutScript.encode(Address().decode(signerAddress))).toString('hex');
-  const value = le(18_074, 8);
+  const value = le(SIGNER_INPUT_VALUE, 8);
   const record = value + le(script.length / 2, 1) + script;
   return '01' + '01' + le(record.length / 2, 1) + record + '00';
 }
@@ -320,12 +363,16 @@ async function installScenarioStubs(
   name: string,
   signerAddress: string,
 ): Promise<void> {
-  const fixtureOutpoint = `${scenarioFixtures.input.txid}:${scenarioFixtures.input.vout}`;
-  // Both raw and PSBT screenshots describe a fabricated signer-owned 18,074-sat input. Its
-  // outpoint stays fixed because it is also the fixture payload's ARC4 key; these never sign.
-  await api.route(new RegExp(`/api/tx/${scenarioFixtures.input.txid}$`), route => route.fulfill({
+  const parent = signerParent(signerAddress);
+  const fixtureOutpoint = `${parent.txid}:${scenarioFixtures.input.vout}`;
+  // Both raw and PSBT screenshots describe a signer-owned 18,074-sat input, from a parent built for
+  // this signer (see signerParent); these never sign.
+  await api.route(new RegExp(`/api/tx/${parent.txid}/hex$`), route => route.fulfill({
+    contentType: 'text/plain', body: parent.hex,
+  }));
+  await api.route(new RegExp(`/api/tx/${parent.txid}$`), route => route.fulfill({
     json: { vout: Array.from({ length: scenarioFixtures.input.vout + 1 }, () => ({
-      value: 18_074, scriptpubkey_address: signerAddress,
+      value: SIGNER_INPUT_VALUE, scriptpubkey_address: signerAddress,
     })) },
   }));
   await api.route(/\/v2\/utxos\//, (route) => {
@@ -536,10 +583,13 @@ walletTest('captures every provider approval screen', { tag: '@gallery' }, async
         await expect(approval.getByText(message('approval_approval_warnings_couldn_t_verify_asset_status'), { exact: true })).toHaveCount(0);
         await captureApprovalSizes(approval, OUT_DIR, `${name}-retry-recovered`, message('approval_review'));
       }
-      if (['sweep-blocked', 'attach-bad-vout', 'utxo-move-foreign-source'].includes(name)) {
+      if (BLOCKED_SCENARIOS.has(name)) {
         await expect(finalAction(approval)).toBeDisabled();
         await expect(finalAction(approval)).toHaveText(message('approval_blocked'));
       }
+      // The fixture input must verify like a real one; otherwise every screen shows this notice
+      // instead of the state under review.
+      await expect(approval.getByText(message('approval_approval_notice_this_request_could_not_be'), { exact: true })).toHaveCount(0);
       await assertScenarioFacts(approval, name);
       await captureApprovalSizes(approval, OUT_DIR, name, message('approval_review'));
       await captureStructureEvidence(approval, name, name);
@@ -606,10 +656,13 @@ walletTest('captures every provider approval screen', { tag: '@gallery' }, async
       );
       await expect(approval.locator('html')).toHaveAttribute('lang', LOCALE);
       await expect(finalAction(approval)).toBeVisible({ timeout: 60_000 });
-      if (['sweep-blocked', 'attach-bad-vout', 'utxo-move-foreign-source'].includes(name)) {
+      if (BLOCKED_SCENARIOS.has(name)) {
         await expect(finalAction(approval)).toBeDisabled();
         await expect(finalAction(approval)).toHaveText(message('approval_blocked'));
       }
+      // The fixture input must verify like a real one; otherwise every screen shows this notice
+      // instead of the state under review.
+      await expect(approval.getByText(message('approval_approval_notice_this_request_could_not_be'), { exact: true })).toHaveCount(0);
 
       await assertScenarioFacts(approval, name);
       await captureApprovalSizes(approval, OUT_DIR, `psbt-${name}`, message('approval_review'));
