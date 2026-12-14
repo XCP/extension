@@ -3,12 +3,16 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
   clearAllUnlockedSecrets,
   clearUnlockedSecret,
+  expireSessionIfNeeded,
   getKeychainMasterKey,
   getLastActiveTime,
   getUnlockedSecret,
+  HARDWARE_BUSY_LEASE_MS,
   initializeSession,
+  isHardwareOperationInProgress,
   isSessionExpired,
   MAX_SESSION_DURATION_MS,
+  setHardwareOperationInProgress,
   setLastActiveTime,
   storeUnlockedSecret,
 } from '../sessionManager';
@@ -778,6 +782,91 @@ describe('sessionManager', () => {
 
       expect(secret).toBeNull();
       expect(global.chrome.storage.session.remove).toHaveBeenCalledWith('sessionMetadata');
+    });
+  });
+
+  describe('hardware operation lease', () => {
+    it('defers idle expiry while a hardware lease is active and re-arms the expiry alarm', async () => {
+      const now = 1_700_000_000_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        const timeout = 60_000;
+        let storedMeta = { unlockedAt: now, timeout, lastActiveTime: now };
+        global.chrome.storage.session.get = vi.fn().mockImplementation(async () => ({ sessionMetadata: { ...storedMeta } }));
+        global.chrome.storage.session.set = vi.fn().mockImplementation(async (items: Record<string, any>) => {
+          if (items.sessionMetadata) storedMeta = { ...items.sessionMetadata };
+        });
+
+        await initializeSession(timeout);
+        await setHardwareOperationInProgress(true, 'surface-1');
+        expect(isHardwareOperationInProgress(now)).toBe(true);
+
+        // Idle timeout passes while hardware confirmation is still open.
+        nowSpy.mockReturnValue(now + timeout + 5_000);
+        expect(await isSessionExpired()).toBe(false);
+        expect(await expireSessionIfNeeded()).toBe(false);
+        expect(global.chrome.alarms.create).toHaveBeenCalled();
+
+        // After the bounded lease expires (e.g. popup crashed without releasing), auto-lock fires.
+        nowSpy.mockReturnValue(now + HARDWARE_BUSY_LEASE_MS + 1_000);
+        expect(isHardwareOperationInProgress()).toBe(false);
+        expect(await expireSessionIfNeeded()).toBe(true);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('still enforces the 8-hour absolute session cap even with an active hardware lease', async () => {
+      const now = 1_700_000_000_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        const timeout = 5 * 60 * 1000;
+        let storedMeta = { unlockedAt: now, timeout, lastActiveTime: now };
+        global.chrome.storage.session.get = vi.fn().mockImplementation(async () => ({ sessionMetadata: { ...storedMeta } }));
+        global.chrome.storage.session.set = vi.fn().mockImplementation(async (items: Record<string, any>) => {
+          if (items.sessionMetadata) storedMeta = { ...items.sessionMetadata };
+        });
+
+        await initializeSession(timeout);
+        nowSpy.mockReturnValue(now + MAX_SESSION_DURATION_MS - 10_000);
+        await setHardwareOperationInProgress(true, 'surface-abs');
+
+        nowSpy.mockReturnValue(now + MAX_SESSION_DURATION_MS + 1);
+        expect(await isSessionExpired()).toBe(true);
+        expect(await expireSessionIfNeeded()).toBe(true);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
+    it('extends lastActiveTime on lease completion and clears leases on explicit lock', async () => {
+      const now = 1_700_000_000_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        const timeout = 60_000;
+        let storedMeta = { unlockedAt: now, timeout, lastActiveTime: now };
+        global.chrome.storage.session.get = vi.fn().mockImplementation(async () => ({ sessionMetadata: { ...storedMeta } }));
+        global.chrome.storage.session.set = vi.fn().mockImplementation(async (items: Record<string, any>) => {
+          if (items.sessionMetadata) storedMeta = { ...items.sessionMetadata };
+        });
+
+        await initializeSession(timeout);
+        await setHardwareOperationInProgress(true, 'surface-2');
+
+        // Confirm finishes at 90s (> 60s idle timer, < 5m lease): should stay unlocked with fresh deadline.
+        nowSpy.mockReturnValue(now + 90_000);
+        await setHardwareOperationInProgress(false, 'surface-2');
+        expect(storedMeta.lastActiveTime).toBe(now + 90_000);
+        expect(await isSessionExpired()).toBe(false);
+
+        // Explicit lock immediately drops any active hardware lease.
+        await setHardwareOperationInProgress(true, 'surface-3');
+        expect(isHardwareOperationInProgress()).toBe(true);
+        await clearAllUnlockedSecrets();
+        expect(isHardwareOperationInProgress()).toBe(false);
+      } finally {
+        nowSpy.mockRestore();
+      }
     });
   });
 });

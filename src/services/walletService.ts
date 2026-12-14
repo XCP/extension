@@ -16,7 +16,12 @@ import { type ConsolidationRequest, fromConsolidationRequest } from '@/core/bitc
 import type { CancelOffersIntent } from '@/core/bitcoin/offerCancellation';
 import type { TaprootRevealToSign } from '@/core/bitcoin/taprootRevealSigner';
 import type { KnownZeldOutpoint, ZeldOutpointUpdate } from '@/core/zeld/knownOutpoints';
-import { registerSessionExpiredHandler, setLastActiveTime } from '@/platform/auth/sessionManager';
+import {
+  expireSessionIfNeeded,
+  registerSessionExpiredHandler,
+  setHardwareOperationInProgress,
+  setLastActiveTime,
+} from '@/platform/auth/sessionManager';
 import { defineProxyServer } from '@/platform/proxy/server';
 import { walletManager } from '@/platform/walletManager';
 import { eventEmitterService } from '@/services/eventEmitterService';
@@ -102,6 +107,10 @@ export interface WalletService {
   setLastActiveAddress: (address: string) => Promise<void>;
   /** Record user activity; `activityTime` is when it happened, for activity the UI reports late. */
   setLastActiveTime: (activityTime?: number) => Promise<void>;
+  /** Lock only if the authoritative background session deadline has elapsed across all surfaces. */
+  expireSessionIfNeeded: () => Promise<boolean>;
+  /** Register or release a bounded hardware-confirmation lease so idle expiry does not interrupt it. */
+  setHardwareOperationInProgress: (inProgress: boolean, leaseId?: string) => Promise<void>;
   consolidateBareMultisig: (
     sourceAddress: string,
     batchData: ConsolidationRequest,
@@ -194,8 +203,8 @@ function createWalletService(): WalletService {
     lockKeychain: async () => {
       // The connected sites live in the keychain's settings, which locking discards; read them first.
       const connected = [...walletManager.getSettings().connectedWebsites];
-      // Locking removes the master key from session storage, which is what every open popup and
-      // side panel watches (see watchKeychainLock); nothing is sent to them.
+      // Locking clears session state and emits a non-secret local lifecycle signal watched by
+      // open popup and side panel surfaces (see sessionSignal.ts).
       await walletManager.lockKeychain();
       // Tell connected dApps the accounts are gone — per-origin, and without a
       // terminal disconnect, so unlock can restore them via accountsChanged.
@@ -297,6 +306,16 @@ function createWalletService(): WalletService {
         throw new Error('Invalid activity time');
       }
       await setLastActiveTime(activityTime);
+    },
+    expireSessionIfNeeded: async () => expireSessionIfNeeded(),
+    setHardwareOperationInProgress: async (inProgress, leaseId) => {
+      if (typeof inProgress !== 'boolean') {
+        throw new Error('Invalid hardware operation state');
+      }
+      if (leaseId !== undefined && (typeof leaseId !== 'string' || leaseId.length === 0 || leaseId.length > 128)) {
+        throw new Error('Invalid hardware operation lease ID');
+      }
+      await setHardwareOperationInProgress(inProgress, leaseId);
     },
     // Sign in the background so the private key never reaches the popup. The signer holds the
     // key and stops the batch if the wallet locks or the active identity changes mid-batch.

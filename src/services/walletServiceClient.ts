@@ -35,7 +35,9 @@ export const WALLET_SERVICE_POLICY: ProxyServicePolicy<WalletService> = {
     getKnownZeldOutpoints: 'read', recordZeldOutpoints: 'command',
     // Coin control. Offer locks are added only by the background, from what a signature proved.
     getCoinLocks: 'read', updateCoinLocks: 'command',
-    setLastActiveAddress: 'command', setLastActiveTime: 'command', consolidateBareMultisig: 'command',
+    setLastActiveAddress: 'command', setLastActiveTime: 'command',
+    expireSessionIfNeeded: 'command', setHardwareOperationInProgress: 'command',
+    consolidateBareMultisig: 'command',
   },
 };
 

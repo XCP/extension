@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import type { AppSettings } from '@/core/settings';
 import { DEFAULT_SETTINGS } from '@/core/settings';
-import { clearCachedKeychainMasterKey, setCachedKeychainMasterKey } from '@/platform/storage/keyStorage';
+import { emitVaultSessionSignal } from '@/platform/storage/sessionSignal';
 import { saveKeychainRecord } from '@/platform/storage/walletStorage';
 import { SettingsProvider, useSettings } from '../settings-context';
 
@@ -462,23 +462,49 @@ describe('SettingsContext — settings changed in another surface', () => {
   });
 });
 
-describe('SettingsContext — keychain locked outside this surface', () => {
+describe('SettingsContext — vault session signals outside this surface', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     fakeBrowser.reset();
     mockGetSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, connectedWebsites: ['https://site.example'] });
-    await setCachedKeychainMasterKey('master-key');
   });
 
-  it('drops to the defaults when the background removes the master key', async () => {
+  it('registers no chrome.storage.session.onChanged listener on mount', async () => {
+    const sessionWatchSpy = vi.spyOn(fakeBrowser.storage.session.onChanged, 'addListener');
+    const { result, unmount } = renderHook(() => useSettings(), { wrapper: SettingsProvider });
+    try {
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(sessionWatchSpy).not.toHaveBeenCalled();
+    } finally {
+      unmount();
+      sessionWatchSpy.mockRestore();
+    }
+  });
+
+  it('drops to the defaults when the background emits a locked or reset signal', async () => {
     const { result } = renderHook(() => useSettings(), { wrapper: SettingsProvider });
     await waitFor(() => expect(result.current.settings.connectedWebsites).toEqual(['https://site.example']));
 
-    // Auto-lock or session expiry in the background, or a lock from another surface.
     await act(async () => {
-      await clearCachedKeychainMasterKey();
+      await emitVaultSessionSignal('locked');
     });
 
     await waitFor(() => expect(result.current.settings).toEqual(DEFAULT_SETTINGS));
+  });
+
+  it('re-reads encrypted settings when another surface unlocks', async () => {
+    mockGetSettings.mockResolvedValueOnce(DEFAULT_SETTINGS);
+    const { result } = renderHook(() => useSettings(), { wrapper: SettingsProvider });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.settings.connectedWebsites).toEqual([]);
+
+    mockGetSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, connectedWebsites: ['https://unlocked.example'] });
+    await act(async () => {
+      await emitVaultSessionSignal('unlocked');
+    });
+
+    await waitFor(() => {
+      expect(result.current.settings.connectedWebsites).toEqual(['https://unlocked.example']);
+    });
   });
 });

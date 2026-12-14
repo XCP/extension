@@ -19,7 +19,7 @@ import type { TaprootRevealToSign } from "@/core/bitcoin/taprootRevealSigner";
 import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
 import { withStateLock } from "@/core/wallet/stateLockManager";
 import { setKnownZeldOutpointSource } from '@/core/zeld/protection';
-import { watchKeychainLock } from "@/platform/storage/keyStorage";
+import { watchVaultSessionSignal } from "@/platform/storage/sessionSignal";
 import { readKeychainStorageStatus, watchKeychainRecord } from "@/platform/storage/walletStorage";
 import { getWalletServiceClient } from "@/services/walletServiceClient";
 import type { Address, RevealSecretRequest, SignTransactionOptions, Wallet } from "@/types/wallet";
@@ -123,6 +123,8 @@ interface WalletContextType {
   selectWallet: (walletId: string) => Promise<void>;
   /** Lock the keychain and clear sensitive data from memory */
   lockKeychain: () => Promise<void>;
+  /** Ask the background to expire the session only if its authoritative deadline has passed */
+  expireSessionIfNeeded: () => Promise<boolean>;
   /** Verify password without unlocking */
   verifyPassword: (password: string) => Promise<boolean>;
   /** Update the master password for all wallets */
@@ -266,6 +268,18 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
   //
   // Removing either this or the force-release without the other reintroduces that fail-open.
   const lockStateVersionRef = useRef(0);
+  const hardwareLeaseIdRef = useRef<string | null>(null);
+  const hardwareBusyRef = useRef(false);
+
+  const getHardwareLeaseId = useCallback((): string => {
+    if (!hardwareLeaseIdRef.current) {
+      const suffix = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      hardwareLeaseIdRef.current = `surface-${suffix}`;
+    }
+    return hardwareLeaseIdRef.current;
+  }, []);
 
   const refreshWalletState = useCallback(async () => {
     // Use proper locking instead of simple ref check
@@ -434,12 +448,13 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
       console.error('[WalletContext] Initial wallet load failed:', error);
     });
 
-    // A lock made anywhere (this surface, another one, or the background's auto-lock) removes the
-    // master key from session storage, and every open surface sees that removal.
-    // This MUST use the same lock key as refreshWalletState so the two cannot race.
+    // A lock, unlock, or reset made anywhere (this surface, another surface, or background expiry)
+    // writes a non-secret local lifecycle signal watched by every open popup and side panel.
+    // Lock/reset transitions MUST use the same lock key as refreshWalletState so they cannot race.
     const showLocked = () => {
       // Increment version to invalidate any concurrent refresh
       lockStateVersionRef.current++;
+      hardwareBusyRef.current = false;
       // Update state to trigger navigation
       setWalletState((prev) => ({
         ...prev,
@@ -447,20 +462,46 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         keychainLocked: true,
         activeWallet: null,
         activeAddress: null,
+        hardwareOperationInProgress: false,
       }));
     };
-    const stopWatchingLock = watchKeychainLock(() => {
+    const showReset = () => {
+      lockStateVersionRef.current++;
+      hardwareBusyRef.current = false;
+      setWalletState({
+        authState: AuthState.Onboarding,
+        keychainExists: false,
+        wallets: [],
+        activeWallet: null,
+        activeAddress: null,
+        keychainLocked: true,
+        isLoading: false,
+        hardwareOperationInProgress: false,
+        keychainStorageError: null,
+      });
+    };
+    const stopWatchingSession = watchVaultSessionSignal((event) => {
+      if (event === 'unlocked') {
+        if (walletStateRef.current.keychainLocked) {
+          refreshWalletState().catch((error: unknown) => {
+            console.error('[WalletContext] Refresh after unlock failed:', error);
+          });
+        }
+        return;
+      }
+
+      const applyTransition = event === 'reset' ? showReset : showLocked;
       withStateLock('wallet-refresh', async () => {
         if (process.env.NODE_ENV === 'development') {
-          console.log('[WalletContext] Keychain locked');
+          console.log('[WalletContext] Vault session signal:', event);
         }
-        showLocked();
+        applyTransition();
       }).catch((error: unknown) => {
         // The lock queue rejects waiters when a refresh holds it past its timeout. The keychain is
-        // locked regardless, so the screen must say so; the version bump makes the stuck refresh
+        // locked/reset regardless, so the screen must say so; the version bump makes the stuck refresh
         // discard its unlocked view when it finally lands.
-        console.error('[WalletContext] Lock update could not take the state lock:', error);
-        showLocked();
+        console.error('[WalletContext] Session transition could not take the state lock:', error);
+        applyTransition();
       });
     });
 
@@ -482,7 +523,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
     });
 
     return () => {
-      stopWatchingLock();
+      stopWatchingSession();
       stopWatchingKeychain();
     };
   }, [refreshWalletState, walletService]); // Removed walletState.authState to prevent re-runs
@@ -525,8 +566,30 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
   }, [walletService]);
 
   const setHardwareOperationInProgress = useCallback((inProgress: boolean) => {
+    hardwareBusyRef.current = inProgress;
     setWalletState((prev) => ({ ...prev, hardwareOperationInProgress: inProgress }));
-  }, []);
+    const leaseId = getHardwareLeaseId();
+    walletService.setHardwareOperationInProgress?.(inProgress, leaseId).catch((error: unknown) => {
+      console.error('[WalletContext] Failed to update hardware operation state:', error);
+    });
+  }, [walletService, getHardwareLeaseId]);
+
+  useEffect(() => {
+    const releaseHardwareLease = () => {
+      if (!hardwareBusyRef.current || !hardwareLeaseIdRef.current) return;
+      hardwareBusyRef.current = false;
+      walletService.setHardwareOperationInProgress?.(false, hardwareLeaseIdRef.current).catch(() => {});
+    };
+    window.addEventListener('pagehide', releaseHardwareLease);
+    return () => {
+      window.removeEventListener('pagehide', releaseHardwareLease);
+      releaseHardwareLease();
+    };
+  }, [walletService]);
+
+  const expireSessionIfNeeded = useCallback(async () => {
+    return walletService.expireSessionIfNeeded();
+  }, [walletService]);
 
   const isKeychainLocked = useCallback(async () => {
     return !(await walletService.isKeychainUnlocked());
@@ -558,6 +621,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
         await walletService.lockKeychain();
       });
     },
+    expireSessionIfNeeded,
     setActiveAddress,
     addAddress: withRefresh(walletService.addAddress, refreshWalletState),
     addUtxoAddress: withRefresh(walletService.addUtxoAddress, refreshWalletState),
@@ -662,6 +726,7 @@ export function WalletProvider({ children }: { children: ReactNode }): ReactElem
     withIdentityRefresh,
     setLastActiveTime,
     setHardwareOperationInProgress,
+    expireSessionIfNeeded,
     isKeychainLocked,
   ]);
 

@@ -40,14 +40,20 @@ const BACKGROUND_ONLY = [
  * Background-only modules UI code still reaches, each with the importer that may reach it and why.
  * The same exemption is in biome.json; this list is where it is argued. It should only shrink.
  */
-const ALLOWED: Record<string, { importers: string[]; reason: string }> = {
-  'platform/storage/keyStorage.ts': {
-    importers: ['contexts/settings-context.tsx', 'contexts/wallet-context.tsx'],
-    reason: 'Both contexts watch the session master key (watchKeychainLock) to notice a lock made ' +
-      'elsewhere. The vault-permission hardening change replaces this with a background-owned ' +
-      'signal; remove this entry and the biome.json override with it.',
-  },
-};
+const ALLOWED: Record<string, { importers: string[]; reason: string }> = {};
+
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/[^\n]*/g, '');
+}
+
+function watchesSessionStorage(source: string): boolean {
+  const code = stripComments(source);
+  if (/storage\.session\.onChanged/.test(code)) return true;
+  if (/storage\.watch\s*(?:<[^>]+>)?\s*\(\s*['"]session:/.test(code)) return true;
+  return /['"]session:[^'"]+['"]/.test(code) && /\.watch\s*\(/.test(code);
+}
 
 // Value imports, re-exports and dynamic imports. `import type` / `export type` are erased.
 const IMPORT_PATTERNS = [
@@ -119,6 +125,21 @@ describe('UI import graph', () => {
     const offenders = backgroundEdges(modules)
       .filter(([file, importer]) => !ALLOWED[file]?.importers.includes(importer))
       .map(([file, importer]) => `${file} (imported by ${importer})`);
+    expect(offenders).toEqual([]);
+  });
+
+  it('recognises session storage watchers (guards against a vacuous pass)', () => {
+    expect(watchesSessionStorage('chrome.storage.session.onChanged.addListener(fn);')).toBe(true);
+    expect(watchesSessionStorage("const x = storage.defineItem('session:foo'); x.watch(fn);")).toBe(true);
+    expect(watchesSessionStorage("storage.watch('session:foo', fn);")).toBe(true);
+    expect(watchesSessionStorage("const x = storage.defineItem('local:foo'); x.watch(fn);")).toBe(false);
+  });
+
+  it.each(UI_ENTRIES)('%s reaches no module that watches chrome.storage.session', (entry) => {
+    const modules = graphs.find((graph) => graph.entry === entry)!.modules;
+    const offenders = [...modules.keys()].filter((file) =>
+      watchesSessionStorage(readFileSync(join(SRC_ROOT, file), 'utf8')),
+    );
     expect(offenders).toEqual([]);
   });
 

@@ -69,6 +69,7 @@ import {
   type SessionMetadata,
   setSessionMetadata,
 } from '@/platform/storage/sessionMetadataStorage';
+import { emitVaultSessionSignal } from '@/platform/storage/sessionSignal';
 
 // In-memory store for decrypted secrets (by wallet ID).
 let unlockedSecrets: Record<string, string> = {};
@@ -99,6 +100,40 @@ let sessionGeneration = 0;
 let sessionInvalidated = false;
 const withSessionWriteLock = createWriteLock();
 
+/**
+ * Maximum time a single hardware-wallet confirmation lease can defer idle expiry.
+ * Bounded so a crashed or closed surface that never sends `inProgress=false` cannot
+ * permanently disable auto-lock. Absolute session duration (`MAX_SESSION_DURATION_MS`)
+ * is still enforced regardless of active hardware leases.
+ */
+export const HARDWARE_BUSY_LEASE_MS = 5 * 60 * 1000;
+const MAX_HARDWARE_LEASES = 16;
+const hardwareBusyLeases = new Map<string, number>();
+
+function pruneExpiredHardwareLeases(now = Date.now()): void {
+  for (const [leaseId, expiresAt] of hardwareBusyLeases) {
+    if (expiresAt <= now) {
+      hardwareBusyLeases.delete(leaseId);
+    }
+  }
+}
+
+export function isHardwareOperationInProgress(now = Date.now()): boolean {
+  pruneExpiredHardwareLeases(now);
+  return hardwareBusyLeases.size > 0;
+}
+
+function nextHardwareLeaseExpiry(now = Date.now()): number | null {
+  pruneExpiredHardwareLeases(now);
+  let earliest: number | null = null;
+  for (const expiresAt of hardwareBusyLeases.values()) {
+    if (earliest === null || expiresAt < earliest) {
+      earliest = expiresAt;
+    }
+  }
+  return earliest;
+}
+
 export function getSessionGeneration(): number {
   return sessionGeneration;
 }
@@ -113,8 +148,14 @@ function sessionDeadline(metadata: SessionMetadata): number {
   return Math.min(metadata.lastActiveTime + metadata.timeout, metadata.unlockedAt + MAX_SESSION_DURATION_MS);
 }
 
-function metadataExpired(metadata: SessionMetadata): boolean {
-  return Date.now() >= sessionDeadline(metadata);
+function metadataExpired(metadata: SessionMetadata, now = Date.now()): boolean {
+  if (now >= metadata.unlockedAt + MAX_SESSION_DURATION_MS) {
+    return true;
+  }
+  if (isHardwareOperationInProgress(now)) {
+    return false;
+  }
+  return now >= metadata.lastActiveTime + metadata.timeout;
 }
 
 /**
@@ -189,8 +230,17 @@ export async function expireSessionIfNeeded(): Promise<boolean> {
   const expiryGeneration = await withSessionWriteLock(async () => {
     const metadata = await getSessionMetadata();
     if (generation !== sessionGeneration || sessionInvalidated) return null;
-    const expired = metadata ? metadataExpired(metadata) : (await getCachedKeychainMasterKey()) !== null;
-    if (!expired || generation !== sessionGeneration || sessionInvalidated) return null;
+    const now = Date.now();
+    const expired = metadata ? metadataExpired(metadata, now) : (await getCachedKeychainMasterKey()) !== null;
+    if (!expired) {
+      if (metadata && isHardwareOperationInProgress(now) && now >= metadata.lastActiveTime + metadata.timeout) {
+        const leaseExpiry = nextHardwareLeaseExpiry(now) ?? now + HARDWARE_BUSY_LEASE_MS;
+        const nextWake = Math.min(leaseExpiry, metadata.unlockedAt + MAX_SESSION_DURATION_MS);
+        await scheduleSessionExpiry(Math.max(1_000, nextWake - now));
+      }
+      return null;
+    }
+    if (generation !== sessionGeneration || sessionInvalidated) return null;
     // Invalidate while still serialized with activity. Perform full cleanup after releasing this
     // lock, since the registered wallet-lock handler also needs the session write queue.
     sessionInvalidated = true;
@@ -199,6 +249,38 @@ export async function expireSessionIfNeeded(): Promise<boolean> {
   if (expiryGeneration === null || expiryGeneration !== sessionGeneration) return false;
   await handleExpiredSession();
   return true;
+}
+
+/**
+ * Track whether an extension surface is waiting on a hardware wallet interaction.
+ * Defers idle auto-lock across all surfaces (including the background alarm) up to a bounded
+ * lease TTL, while never overriding manual lock or the 8-hour absolute session cap.
+ */
+export async function setHardwareOperationInProgress(
+  inProgress: boolean,
+  leaseId = 'default',
+): Promise<void> {
+  const now = Date.now();
+  pruneExpiredHardwareLeases(now);
+  if (inProgress) {
+    if (sessionInvalidated) return;
+    if (!hardwareBusyLeases.has(leaseId) && hardwareBusyLeases.size >= MAX_HARDWARE_LEASES) {
+      const oldest = hardwareBusyLeases.keys().next().value;
+      if (oldest !== undefined) hardwareBusyLeases.delete(oldest);
+    }
+    hardwareBusyLeases.set(leaseId, now + HARDWARE_BUSY_LEASE_MS);
+    return;
+  }
+
+  if (!hardwareBusyLeases.has(leaseId)) return;
+
+  // Completing a hardware confirmation counts as user activity when within the absolute cap.
+  // Update activity before releasing the lease so an elapsed idle deadline does not discard it.
+  if (!sessionInvalidated) {
+    await setLastActiveTime(now);
+  }
+  hardwareBusyLeases.delete(leaseId);
+  await expireSessionIfNeeded();
 }
 
 /**
@@ -341,6 +423,7 @@ export function clearUnlockedSecret(walletId: string): void {
 export async function clearAllUnlockedSecrets(): Promise<void> {
   ++sessionGeneration;
   sessionInvalidated = true;
+  hardwareBusyLeases.clear();
   Object.keys(unlockedSecrets).forEach((walletId) => { clearUnlockedSecret(walletId); });
   [...unlockedHdNodes.keys()].forEach(clearUnlockedHdNodes);
 
@@ -358,6 +441,7 @@ export async function clearAllUnlockedSecrets(): Promise<void> {
     } catch (err) {
       cleanupError ??= err;
     }
+    await emitVaultSessionSignal('locked');
     if (cleanupError) throw cleanupError;
   });
 }

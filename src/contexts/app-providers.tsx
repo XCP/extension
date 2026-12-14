@@ -42,7 +42,13 @@ function ClearHeaderCachesOnLock(): null {
  * @returns {ReactElement | null} Idle timer wrapped content or null if not loaded
  */
 function IdleTimerWrapper({ children }: { children: ReactNode }): ReactElement | null {
-  const { setLastActiveTime, lockKeychain, isLoading: walletLoading, authState, hardwareOperationInProgress } = useWallet();
+  const {
+    setLastActiveTime,
+    expireSessionIfNeeded,
+    isLoading: walletLoading,
+    authState,
+    hardwareOperationInProgress,
+  } = useWallet();
   const { settings, isLoading: settingsLoading, refreshSettings } = useSettings();
   const prevAuthStateRef = useRef(authState);
 
@@ -59,15 +65,15 @@ function IdleTimerWrapper({ children }: { children: ReactNode }): ReactElement |
     prevAuthStateRef.current = authState;
   }, [authState, walletLoading, refreshSettings]);
 
-  // Handle edge cases for idle timer
+  // Delegate idle expiry to the background, which holds the authoritative last-active timestamp
+  // across all open surfaces (popup, side panel, approval windows) and any active hardware lease.
   const handleIdle = useCallback(() => {
-    // Only lock if we're currently unlocked
     if (authState === 'UNLOCKED') {
-      lockKeychain().catch(error => {
-        console.error('[IdleTimer] Failed to lock keychain on idle:', error);
+      expireSessionIfNeeded().catch(error => {
+        console.error('[IdleTimer] Failed to check session expiry on idle:', error);
       });
     }
-  }, [authState, lockKeychain]);
+  }, [authState, expireSessionIfNeeded]);
 
   // Activity reaches the background in batches (see createActivityReporter): the local idle timer
   // below still resets on every event, and the background's deadline still follows the last one.
@@ -116,14 +122,16 @@ function IdleTimerWrapper({ children }: { children: ReactNode }): ReactElement |
   const isIdleTimerEnabled = autoLockTimeout > 0;
 
   // Use native idle timer hook - MUST be called before any early returns
-  // Disabled during hardware wallet operations to prevent locking mid-confirmation
+  // Disabled during hardware wallet operations to prevent locking mid-confirmation.
+  // Keep listening after idle (`stopOnIdle: false`) because another surface may keep the session
+  // alive; when the user returns to this surface, activity must resume reporting to background.
   useIdleTimer({
     timeout: autoLockTimeout,
     onIdle: handleIdle,
     onActive: handleActive,
     onAction: handleAction,
     disabled: !isIdleTimerEnabled || authState !== 'UNLOCKED' || walletLoading || settingsLoading || hardwareOperationInProgress,
-    stopOnIdle: true,
+    stopOnIdle: false,
   });
 
   if (walletLoading || settingsLoading) {
