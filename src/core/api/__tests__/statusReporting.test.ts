@@ -48,4 +48,52 @@ describe('API status banner', () => {
     await expect(apiClient.post('https://api.zeldhash.com/utxos', { utxos: [] }, { retries: 0, reportStatus: false })).rejects.toThrow();
     expect(events).toEqual([]);
   });
+
+  it('does not raise the banner when a transient 5xx succeeds on retry', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn()
+        .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+        .mockResolvedValueOnce(Response.json({ ok: true })));
+
+      const pending = apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 1 });
+      await vi.runAllTimersAsync();
+      await expect(pending).resolves.toMatchObject({ status: 200, data: { ok: true } });
+      expect(events).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears an active banner once a reporting request succeeds, without clearing on opt-out traffic', async () => {
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 })).rejects.toThrow();
+    expect(events).toEqual([expect.objectContaining({ type: 'server-error', statusCode: 502 })]);
+
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true })));
+
+    // An optional fallback succeeding does not prove the primary backend recovered.
+    await apiClient.get('https://api.kraken.com/0/public/Ticker', { retries: 0, reportStatus: false });
+    expect(events).toHaveLength(1);
+
+    // A reporting request succeeding clears the banner automatically.
+    await apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 });
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'server-error', statusCode: 502 }),
+      { type: null },
+    ]);
+  });
+
+  it('emits updated retryAfter metadata even when the same status code recurs', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': '5' } }))
+      .mockResolvedValueOnce(new Response('Too Many Requests', { status: 429, headers: { 'Retry-After': '30' } })));
+
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 })).rejects.toThrow();
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 })).rejects.toThrow();
+
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'rate-limited', statusCode: 429, retryAfter: 5 }),
+      expect.objectContaining({ type: 'rate-limited', statusCode: 429, retryAfter: 30 }),
+    ]);
+  });
 });

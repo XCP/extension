@@ -282,5 +282,14 @@ describe('Transaction Broadcaster Utilities', () => {
       expect(result.txid).toBe(computeTxid(mockSignedTxHex));
       expect(result.txid).not.toBe('not-the-real-id');
     });
+
+    it('clears cached ZELD balances when settling a broadcast', async () => {
+      const zeldApi = await import('@/core/zeld/api');
+      const clearZeldSpy = vi.spyOn(zeldApi, 'clearZeldCaches');
+      mockApiClient.post.mockResolvedValue(accepted({ result: mockTxid }));
+
+      await broadcastTransaction(mockSignedTxHex);
+      expect(clearZeldSpy).toHaveBeenCalledTimes(1);
+    });
   });
 });

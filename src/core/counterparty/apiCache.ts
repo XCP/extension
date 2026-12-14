@@ -88,6 +88,15 @@ export function clearSharedApiCache(): void {
   cacheBacking?.clear();
 }
 
+/**
+ * Drop only this context's in-memory cache entries without rewriting the shared storage backing.
+ * Used when another context (e.g., background broadcast settlement) already cleared the backing
+ * and signaled this document to drop its own stale heap entries.
+ */
+export function clearMemoryApiCache(): void {
+  memoryCache.clear();
+}
+
 export function clearSharedApiCacheMatching(pattern: string): void {
   for (const key of memoryCache.keys()) {
     if (key.includes(pattern)) {

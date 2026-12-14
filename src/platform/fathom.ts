@@ -377,10 +377,10 @@ const isExtensionContext = (): boolean => {
 };
 
 /**
- * Get analytics settings from storage
- * Returns false if we can't access storage (e.g., in injected scripts)
+ * Get analytics settings from storage.
+ * Returns false if we can't access storage (e.g., in injected scripts).
  */
-async function isAnalyticsEnabled(): Promise<boolean> {
+function isAnalyticsEnabled(): boolean {
   if (!isExtensionContext()) {
     return false;
   }
@@ -397,6 +397,9 @@ async function isAnalyticsEnabled(): Promise<boolean> {
   }
 }
 
+/** Timeout for the service-worker fetch fallback so blocked analytics hosts never linger. */
+const FATHOM_FETCH_TIMEOUT_MS = 3_000;
+
 /**
  * Encode parameters for tracking URLs
  */
@@ -408,28 +411,37 @@ function encodeParameters(params: Record<string, any>): string {
 }
 
 /**
- * Send tracking data to Fathom
+ * Dispatch tracking data to Fathom without blocking the caller on network settlement.
  */
 async function sendToFathom(params: Record<string, any>): Promise<void> {
-  const enabled = await isAnalyticsEnabled();
-  if (!enabled) {
+  if (!isAnalyticsEnabled()) {
     return;
   }
 
   const url = TRACKER_URL + encodeParameters(params);
 
   try {
-    // Try using sendBeacon first (preferred for analytics)
+    // Try using sendBeacon first (preferred for analytics in window contexts)
     if (navigator.sendBeacon) {
       navigator.sendBeacon(url);
-    } else {
-      // Fallback to fetch for older browsers
-      await fetch(url, {
-        method: 'GET',
-        mode: 'no-cors',
-        credentials: 'omit',
-      });
+      return;
     }
+
+    // Service workers lack sendBeacon; fire a bounded no-cors fetch without holding up callers.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), FATHOM_FETCH_TIMEOUT_MS);
+    void fetch(url, {
+      method: 'GET',
+      mode: 'no-cors',
+      credentials: 'omit',
+      signal: controller.signal,
+    }).catch((error) => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug('Analytics send failed:', error);
+      }
+    }).finally(() => {
+      clearTimeout(timeoutId);
+    });
   } catch (error) {
     // Silently fail - analytics should never break the app
     if (process.env.NODE_ENV === 'development') {

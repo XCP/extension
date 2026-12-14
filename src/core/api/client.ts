@@ -5,7 +5,7 @@
  */
 
 import { parseJsonLossless } from '@/core/api/losslessJson';
-import { emitApiStatus, getStatusTypeFromCode } from '@/core/api/status';
+import { clearApiStatus, emitApiStatus, getStatusTypeFromCode } from '@/core/api/status';
 
 /**
  * Response wrapper to match axios response shape
@@ -176,7 +176,7 @@ function parseRetryAfter(value: string | null, now: number): number | undefined 
  */
 async function fetchWithTimeout<T>(
   url: string,
-  { reportStatus = true, ...options }: RequestInit & { timeout?: number; reportStatus?: boolean },
+  options: RequestInit & { timeout?: number },
   externalSignal?: AbortSignal
 ): Promise<ApiResponse<T>> {
   const timeout = options.timeout || API_TIMEOUTS.DEFAULT;
@@ -225,18 +225,6 @@ async function fetchWithTimeout<T>(
     // Check for HTTP errors
     if (!response.ok) {
       const retryAfter = parseRetryAfter(response.headers.get('Retry-After'), Date.now());
-      // Emit API status for rate limiting or server errors
-      const statusType = getStatusTypeFromCode(response.status);
-      if (statusType && reportStatus) {
-        emitApiStatus({
-          type: statusType,
-          statusCode: response.status,
-          message: response.status === 429
-            ? 'API rate limited. Requests may be slow.'
-            : `API error (${response.status}). Some features may be unavailable.`,
-          retryAfter,
-        });
-      }
       throw createApiError(
         `Request failed with status ${response.status}`,
         'HTTP_ERROR',
@@ -342,6 +330,42 @@ export async function withRetry<T>(
 }
 
 /**
+ * Run a request with retry logic and report global API status only on final outcome:
+ * - Defer banner emission until retries exhaust so transient 5xx attempts that recover
+ *   transparently never raise a stale alert.
+ * - Clear an active banner when a reporting request succeeds again (opt-out fallback traffic
+ *   neither raises nor clears the primary backend banner).
+ */
+async function executeRequest<T>(
+  requestFn: () => Promise<ApiResponse<T>>,
+  config?: Pick<RequestConfig, 'retries' | 'retryOnTimeout' | 'reportStatus'>
+): Promise<ApiResponse<T>> {
+  const shouldReport = config?.reportStatus !== false;
+  try {
+    const response = await withRetry(requestFn, config?.retries, config?.retryOnTimeout);
+    if (shouldReport) {
+      clearApiStatus();
+    }
+    return response;
+  } catch (error) {
+    if (shouldReport && isApiError(error) && error.status !== undefined) {
+      const statusType = getStatusTypeFromCode(error.status);
+      if (statusType) {
+        emitApiStatus({
+          type: statusType,
+          statusCode: error.status,
+          message: error.status === 429
+            ? 'API rate limited. Requests may be slow.'
+            : `API error (${error.status}). Some features may be unavailable.`,
+          retryAfter: error.retryAfter,
+        });
+      }
+    }
+    throw error;
+  }
+}
+
+/**
  * Unified smart client that automatically selects appropriate timeouts
  * based on URL patterns and provides built-in retry logic
  */
@@ -353,13 +377,12 @@ export const apiClient = {
     const timeout = config?.timeout || getTimeoutForUrl(url);
     const fullUrl = buildUrl(url, config?.params);
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(() => fetchWithTimeout<T>(fullUrl, {
       method: 'GET',
       cache: config?.cache,
       headers: config?.headers ? { ...config.headers } : undefined,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -389,13 +412,12 @@ export const apiClient = {
       ? otherHeaders
       : { 'Content-Type': contentType, ...otherHeaders };
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(() => fetchWithTimeout<T>(fullUrl, {
       method: 'POST',
       headers,
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -408,7 +430,7 @@ export const apiClient = {
     // Use explicit null/undefined check to allow falsy values like 0, "", false
     const body = data !== null && data !== undefined ? JSON.stringify(data) : undefined;
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(() => fetchWithTimeout<T>(fullUrl, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -416,8 +438,7 @@ export const apiClient = {
       },
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -427,12 +448,11 @@ export const apiClient = {
     const timeout = config?.timeout || getTimeoutForUrl(url);
     const fullUrl = buildUrl(url, config?.params);
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(() => fetchWithTimeout<T>(fullUrl, {
       method: 'DELETE',
       headers: config?.headers ? { ...config.headers } : undefined,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 
   /**
@@ -445,7 +465,7 @@ export const apiClient = {
     // Use explicit null/undefined check to allow falsy values like 0, "", false
     const body = data !== null && data !== undefined ? JSON.stringify(data) : undefined;
 
-    return withRetry(() => fetchWithTimeout<T>(fullUrl, {
+    return executeRequest(() => fetchWithTimeout<T>(fullUrl, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -453,7 +473,6 @@ export const apiClient = {
       },
       body,
       timeout,
-      reportStatus: config?.reportStatus,
-    }, config?.signal), config?.retries, config?.retryOnTimeout);
+    }, config?.signal), config);
   },
 };

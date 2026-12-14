@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchFromXCPIO, getXCPPrice, getXcpStats } from "./price";
+import { fetchFromXCPIO, fetchTradingPair, getXCPPrice, getXcpPriceHistory, getXcpStats } from "./price";
 
 describe("canonical XCP price", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -15,7 +15,10 @@ describe("canonical XCP price", () => {
     vi.stubGlobal("fetch", fetch);
 
     await expect(fetchFromXCPIO()).resolves.toEqual({ xcp: { usd: 1.25 } });
-    expect(fetch).toHaveBeenCalledWith("https://api.xcp.io/v2/price/ticker");
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.xcp.io/v2/price/ticker",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it("rejects missing and non-positive quotes", async () => {
@@ -103,7 +106,10 @@ describe("XCP price source preference", () => {
     await expect(getXCPPrice(79_000)).resolves.toBe(2.87);
     // And the loser is never even asked for, so a slow exchange cannot delay us.
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith("https://api.xcp.io/v2/price/ticker");
+    expect(fetch).toHaveBeenCalledWith(
+      "https://api.xcp.io/v2/price/ticker",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it("falls back to the exchange only once the canonical ticker fails", async () => {
@@ -181,5 +187,52 @@ describe("XCP price source preference", () => {
 
     vi.stubGlobal("fetch", stub({ ticker: () => Response.json({ result: { xcp: { usd: 3 } } }), dexTrade: () => Response.json(EXCHANGE) }));
     await expect(getXCPPrice(null)).resolves.toBe(3);
+  });
+
+  it("times out a stalled canonical ticker and falls back to the exchange", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn((url: string, init?: RequestInit) => {
+        const { host } = new URL(url);
+        if (host === "api.xcp.io") {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            }, { once: true });
+          });
+        }
+        if (host === "api.dex-trade.com") {
+          return Promise.resolve(Response.json(EXCHANGE));
+        }
+        return Promise.reject(new Error(`unexpected fetch: ${url}`));
+      });
+      vi.stubGlobal("fetch", fetch);
+
+      const pending = getXCPPrice(79_000);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(pending).resolves.toBeCloseTo(1.817, 3);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("bounds stalled price history and trading pair fetches with a timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        }, { once: true });
+      })));
+
+      const historyPromise = getXcpPriceHistory().catch((error: unknown) => error);
+      const pairPromise = fetchTradingPair("XCP", "BTC").catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await historyPromise).toBeInstanceOf(Error);
+      expect(await pairPromise).toBeInstanceOf(Error);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -44,11 +44,95 @@ export interface ZeldAddressBalance {
 }
 
 const CACHE_MS = 30_000;
-const utxoCache = new Map<string, { expires: number; promise: Promise<ZeldUtxo[]>; token: object }>();
+/** Bound optional ZELD indexer calls so an outage fails fast without blocking wallet screens. */
+const ZELD_REQUEST_TIMEOUT_MS = 5_000;
+/** Brief host cooldown after direct rate-limit/outage failures so we stop hammering a down host. */
+const ZELD_OUTAGE_COOLDOWN_MS = 30_000;
+
+interface CachedZeldRead {
+  expires: number;
+  promise: Promise<ZeldUtxo[]>;
+  token: object;
+  controller: AbortController;
+  activeCallers: number;
+}
+
+const utxoCache = new Map<string, CachedZeldRead>();
+let outageCooldownUntil = 0;
 
 export function clearZeldCaches(address?: string): void {
+  outageCooldownUntil = 0;
   if (address === undefined) utxoCache.clear();
   else utxoCache.delete(address);
+}
+
+function isAbortError(error: unknown): boolean {
+  return (isApiError(error) && error.code === 'CANCELLED')
+    || (error instanceof DOMException && error.name === 'AbortError');
+}
+
+function isDirectHostFailure(error: unknown): boolean {
+  return isApiError(error) && (error.code === 'NETWORK_ERROR' || error.status === 429);
+}
+
+function isHostOutageError(error: unknown): boolean {
+  return isApiError(error) && (
+    error.code === 'NETWORK_ERROR'
+    || error.code === 'TIMEOUT'
+    || error.status === 429
+    || (error.status !== undefined && error.status >= 500)
+  );
+}
+
+function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException('Aborted', 'AbortError');
+}
+
+function awaitWithCallerAbort(entry: CachedZeldRead, signal?: AbortSignal): Promise<ZeldUtxo[]> {
+  if (signal?.aborted) {
+    return Promise.reject(abortReason(signal));
+  }
+  entry.activeCallers += 1;
+  return new Promise<ZeldUtxo[]>((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+    const releaseCaller = (reason?: unknown) => {
+      entry.activeCallers = Math.max(0, entry.activeCallers - 1);
+      // Only cancel the shared underlying request when no caller still wants its result.
+      if (entry.activeCallers === 0 && !entry.controller.signal.aborted) {
+        entry.controller.abort(reason);
+      }
+    };
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const reason = abortReason(signal!);
+      releaseCaller(reason);
+      reject(reason);
+    };
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    entry.promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        entry.activeCallers = Math.max(0, entry.activeCallers - 1);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        entry.activeCallers = Math.max(0, entry.activeCallers - 1);
+        reject(error);
+      },
+    );
+  });
 }
 
 /** A non-negative integer the indexer serialised as a JSON number, as a bigint. */
@@ -127,7 +211,7 @@ export async function fetchZeldOutpointBalances(
     signal?.throwIfAborted();
     const batch = outpoints.slice(offset, offset + 100);
     const response = await apiClient.post<unknown>(`${ZELD_API_BASE}/utxos`, { utxos: batch }, {
-      retries: 1, signal, reportStatus: false,
+      timeout: ZELD_REQUEST_TIMEOUT_MS, retries: 0, signal, reportStatus: false,
     });
     if (!Array.isArray(response.data)) throw new Error('ZELD indexer returned an unexpected shape');
     const remaining = new Set(batch);
@@ -146,31 +230,53 @@ export async function fetchZeldOutpointBalances(
 }
 
 async function readAddressUtxos(address: string, signal?: AbortSignal): Promise<ZeldUtxo[]> {
+  signal?.throwIfAborted();
+  if (Date.now() < outageCooldownUntil) {
+    throw new Error('ZELD indexer temporarily unavailable');
+  }
   try {
     const response = await apiClient.get<unknown>(
       `${ZELD_API_BASE}/addresses/${encodeURIComponent(address)}/utxos`,
-      { retries: 0, signal, reportStatus: false },
+      { timeout: ZELD_REQUEST_TIMEOUT_MS, retries: 0, signal, reportStatus: false },
     );
     return parseZeldUtxos(response.data);
   } catch (error) {
     signal?.throwIfAborted();
-    if ((isApiError(error) && error.code === 'CANCELLED')
-      || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+    if (isAbortError(error)) throw error;
+    // When the ZeldHash host itself rate-limits or is unreachable, falling back to explorer UTXO
+    // discovery + sequential POST /utxos against the same host only amplifies the outage.
+    if (isDirectHostFailure(error)) {
+      outageCooldownUntil = Date.now() + ZELD_OUTAGE_COOLDOWN_MS;
+      throw error;
+    }
     // The address route rejects >500 confirmed Bitcoin outputs and depends on its own explorer.
     // Our explorer fallback can still enumerate them; direct batches bypass both limitations.
     const bitcoin = await fetchUTXOs(address, signal);
-    return fetchZeldOutpointBalances(bitcoin.filter(coin => coin.status.confirmed), signal);
+    try {
+      return await fetchZeldOutpointBalances(bitcoin.filter(coin => coin.status.confirmed), signal);
+    } catch (batchError) {
+      if (!isAbortError(batchError) && isHostOutageError(batchError)) {
+        outageCooldownUntil = Date.now() + ZELD_OUTAGE_COOLDOWN_MS;
+      }
+      throw batchError;
+    }
   }
 }
 
 /** Outpoints of `address` that carry ZELD, per the indexer. Cached briefly per address. */
 export function fetchZeldUtxos(address: string, signal?: AbortSignal): Promise<ZeldUtxo[]> {
+  if (signal?.aborted) {
+    return Promise.reject(abortReason(signal));
+  }
   const key = address;
   const cached = utxoCache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.promise;
+  if (cached && cached.expires > Date.now()) {
+    return awaitWithCallerAbort(cached, signal);
+  }
   const token = {};
+  const controller = new AbortController();
   const promise = (async () => {
-    const utxos = await readAddressUtxos(address, signal);
+    const utxos = await readAddressUtxos(address, controller.signal);
     try {
       // A read started before refresh must not overwrite the newer record.
       if (utxoCache.get(key)?.token === token) utxoReadListener?.(address, utxos);
@@ -179,11 +285,18 @@ export function fetchZeldUtxos(address: string, signal?: AbortSignal): Promise<Z
     }
     return utxos;
   })();
-  utxoCache.set(key, { expires: Date.now() + CACHE_MS, promise, token });
+  const entry: CachedZeldRead = {
+    expires: Date.now() + CACHE_MS,
+    promise,
+    token,
+    controller,
+    activeCallers: 0,
+  };
+  utxoCache.set(key, entry);
   promise.catch(() => {
     if (utxoCache.get(key)?.promise === promise) utxoCache.delete(key);
   });
-  return promise;
+  return awaitWithCallerAbort(entry, signal);
 }
 
 export async function fetchZeldBalance(address: string, signal?: AbortSignal): Promise<ZeldAddressBalance> {
@@ -195,7 +308,7 @@ export async function fetchZeldBalance(address: string, signal?: AbortSignal): P
 export async function fetchZeldOutpointBalance(txid: string, vout: number, signal?: AbortSignal): Promise<bigint> {
   const response = await apiClient.get<unknown>(
     `${ZELD_API_BASE}/utxos/${encodeURIComponent(`${txid}:${vout}`)}`,
-    { retries: 0, signal, reportStatus: false },
+    { timeout: ZELD_REQUEST_TIMEOUT_MS, retries: 0, signal, reportStatus: false },
   );
   const data = response.data;
   if (!isRecord(data)) return 0n;
@@ -208,7 +321,7 @@ export async function fetchZeldRewards(address: string, limit = 10, signal?: Abo
     // The indexer defaults to newest first. Its optional sort accepts only "zero_count".
     const response = await apiClient.get<unknown>(
       `${ZELD_API_BASE}/addresses/${encodeURIComponent(address)}/rewards?limit=${limit}&offset=0`,
-      { retries: 0, signal, reportStatus: false },
+      { timeout: ZELD_REQUEST_TIMEOUT_MS, retries: 0, signal, reportStatus: false },
     );
     return parseZeldRewards(response.data).sort((a, b) => b.block_index - a.block_index);
   } catch (error) {

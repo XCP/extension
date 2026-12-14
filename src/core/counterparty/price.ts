@@ -1,6 +1,54 @@
+import { apiClient, isApiError } from "@/core/api/client";
 import type { PricePoint } from "@/core/bitcoin/price";
 import { DataFetchError } from "@/core/errors";
 import { toFiniteNumber } from "@/core/numeric";
+
+/** Bound every optional price/market lookup so a stalled host falls through rather than hanging. */
+const XCP_PRICE_TIMEOUT_MS = 5_000;
+
+async function fetchJson<T>(
+  url: string,
+  source: string,
+  endpoint: string,
+  errorMessage: string,
+  signal?: AbortSignal,
+): Promise<T> {
+  try {
+    const response = await apiClient.get<T | string>(url, {
+      timeout: XCP_PRICE_TIMEOUT_MS,
+      retries: 0,
+      reportStatus: false,
+      ...(signal ? { signal } : {}),
+    });
+    let payload: unknown = response.data;
+    if (typeof payload === "string") {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        throw new DataFetchError("Invalid response data", source, { endpoint });
+      }
+    }
+    if (typeof payload !== "object" || payload === null) {
+      throw new DataFetchError("Invalid response data", source, { endpoint });
+    }
+    return payload as T;
+  } catch (error) {
+    if (error instanceof DataFetchError) throw error;
+    if (isApiError(error) && error.code === "CANCELLED") throw error;
+    throw new DataFetchError(
+      isApiError(error) && error.status !== undefined
+        ? `${errorMessage}: ${error.status}`
+        : errorMessage,
+      source,
+      {
+        endpoint,
+        ...(isApiError(error) && error.status !== undefined
+          ? { statusCode: error.status }
+          : {}),
+      },
+    );
+  }
+}
 
 /**
  * Interface for XCP price data response from xcp.io API.
@@ -47,14 +95,7 @@ export interface XCPPriceData {
  * @throws {DataFetchError} If the API response is invalid.
  */
 export async function fetchFromXCPIO(): Promise<XCPPriceData> {
-  const response = await fetch("https://api.xcp.io/v2/price/ticker");
-  if (!response.ok) {
-    throw new DataFetchError("Failed to fetch XCP price", "xcp.io", {
-      endpoint: "/v2/price/ticker",
-      statusCode: response.status,
-    });
-  }
-  const data: XCPApiResponse = await response.json();
+  const data = await fetchTickerResponse();
 
   if (!data.result?.xcp || typeof data.result.xcp.usd !== "number") {
     throw new DataFetchError("Invalid response data", "xcp.io", {
@@ -86,16 +127,12 @@ export async function fetchFromXCPIO(): Promise<XCPPriceData> {
 export async function fetchFromDexTrade(
   btcPriceUsd: number,
 ): Promise<XCPPriceData> {
-  const response = await fetch(
+  const data = await fetchJson<DexTradeApiResponse>(
     "https://api.dex-trade.com/v1/public/ticker?pair=XCPBTC",
+    "dex-trade.com",
+    "/v1/public/ticker",
+    "Failed to fetch XCP/BTC price",
   );
-  if (!response.ok) {
-    throw new DataFetchError("Failed to fetch XCP/BTC price", "dex-trade.com", {
-      endpoint: "/v1/public/ticker",
-      statusCode: response.status,
-    });
-  }
-  const data: DexTradeApiResponse = await response.json();
 
   if (!data.status || !data.data?.last) {
     throw new DataFetchError("Invalid response data", "dex-trade.com", {
@@ -155,15 +192,22 @@ export async function getXcpStats(): Promise<XcpStats | null> {
   }
 }
 
+let tickerInflight: Promise<XCPApiResponse> | null = null;
+
 async function fetchTickerResponse(): Promise<XCPApiResponse> {
-  const response = await fetch("https://api.xcp.io/v2/price/ticker");
-  if (!response.ok) {
-    throw new DataFetchError("Failed to fetch XCP price", "xcp.io", {
-      endpoint: "/v2/price/ticker",
-      statusCode: response.status,
-    });
+  if (tickerInflight) return tickerInflight;
+  const request = fetchJson<XCPApiResponse>(
+    "https://api.xcp.io/v2/price/ticker",
+    "xcp.io",
+    "/v2/price/ticker",
+    "Failed to fetch XCP price",
+  );
+  tickerInflight = request;
+  try {
+    return await request;
+  } finally {
+    if (tickerInflight === request) tickerInflight = null;
   }
-  return response.json();
 }
 
 /**
@@ -192,14 +236,12 @@ export interface XcpPriceHistoryData {
  * @throws {DataFetchError} If the API response is invalid.
  */
 export async function getXcpPriceHistory(): Promise<XcpPriceHistoryData> {
-  const response = await fetch("https://api.xcp.io/v2/price");
-  if (!response.ok) {
-    throw new DataFetchError("Failed to fetch XCP price history", "xcp.io", {
-      endpoint: "/v2/price",
-      statusCode: response.status,
-    });
-  }
-  const data: XCPPricePageResponse = await response.json();
+  const data = await fetchJson<XCPPricePageResponse>(
+    "https://api.xcp.io/v2/price",
+    "xcp.io",
+    "/v2/price",
+    "Failed to fetch XCP price history",
+  );
 
   if (!Array.isArray(data.result?.history)) {
     throw new DataFetchError("Invalid response data", "xcp.io", {
@@ -334,14 +376,15 @@ export async function fetchTradingPair(
   signal?: AbortSignal,
 ): Promise<TradingPairData> {
   const endpoint = `/v2/markets/${encodeURIComponent(giveAsset)}/${encodeURIComponent(getAsset)}`;
-  const response = await fetch(`https://api.xcp.io${endpoint}`, { signal });
-  if (!response.ok) {
-    throw new DataFetchError(`Failed to fetch trading pair: ${response.status}`, "xcp.io", {
-      endpoint,
-      statusCode: response.status,
-    });
-  }
-  const json = await response.json();
+  const json = await fetchJson<{
+    result?: { lastPrice?: unknown; baseAsset?: string; quoteAsset?: string };
+  }>(
+    `https://api.xcp.io${endpoint}`,
+    "xcp.io",
+    endpoint,
+    "Failed to fetch trading pair",
+    signal,
+  );
   return {
     last_trade_price: json?.result?.lastPrice != null ? String(json.result.lastPrice) : null,
     name: json?.result ? `${json.result.baseAsset}/${json.result.quoteAsset}` : "",

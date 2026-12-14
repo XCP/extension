@@ -67,4 +67,25 @@ describe('current fiat quotes retain their currency identity', () => {
     await waitFor(() => expect(getXCPPrice).toHaveBeenCalledTimes(1));
     expect(getBtcPrice).toHaveBeenCalledTimes(1);
   });
+
+  it('publishes BTC immediately even while the XCP quote is still pending', async () => {
+    vi.mocked(getXCPPrice).mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useMarketPrices('usd'));
+    await waitFor(() => expect(result.current.btc).toBe(100000));
+    expect(result.current.xcp).toBeNull();
+  });
+
+  it('preserves BTC when XCP rejects instead of blanking both quotes', async () => {
+    vi.mocked(getXCPPrice).mockRejectedValue(new Error('xcp down'));
+    const { result } = renderHook(() => useMarketPrices('usd'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current).toMatchObject({ btc: 100000, xcp: null, currency: 'usd', error: null });
+  });
+
+  it('publishes non-USD BTC immediately even when XCP is slow or fails', async () => {
+    vi.mocked(getXCPPrice).mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(() => useMarketPrices('cny'));
+    await waitFor(() => expect(result.current.btc).toBe(700000));
+    expect(result.current.xcp).toBeNull();
+  });
 });

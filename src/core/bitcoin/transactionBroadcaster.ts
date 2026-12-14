@@ -7,6 +7,7 @@ import { recordSpentUtxos } from '@/core/bitcoin/spentUtxoCache';
 import { clearBitcoinCaches } from '@/core/bitcoin/utxo';
 import { clearApiCache, runCounterpartyRequest } from '@/core/counterparty/api';
 import { getActiveSettings } from '@/core/settings';
+import { clearZeldCaches } from '@/core/zeld/api';
 
 export interface TransactionResponse {
   txid: string;
@@ -175,12 +176,29 @@ const generateMockTxid = (signedTxHex: string): string => {
   return `${MOCK_TXID_PREFIX}${truncatedHex}_${timestamp}`;
 };
 
+type BroadcastSettledListener = () => void;
+let broadcastSettledListener: BroadcastSettledListener | null = null;
+
+/**
+ * Be notified whenever a broadcast settles in this context so the extension can signal other
+ * documents (popup / side panel / background) to drop stale in-memory balance and UTXO caches.
+ */
+export function setBroadcastSettledListener(listener: BroadcastSettledListener | null): void {
+  broadcastSettledListener = listener;
+}
+
 function settleLocalState(signedTxHex: string): void {
   // Clear all caches after successful transaction
   clearApiCache();
   clearBitcoinCaches();
   clearBalanceCache();
+  clearZeldCaches();
   recordSpentUtxos(extractInputsFromRawTx(signedTxHex));
+  try {
+    broadcastSettledListener?.();
+  } catch {
+    // Best-effort cross-context notification; local settlement already completed.
+  }
 }
 
 export async function broadcastTransaction(signedTxHex: string): Promise<TransactionResponse> {

@@ -6,7 +6,7 @@ import {
   ComboboxOptions,
   Label,
 } from "@headlessui/react";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 import { FaCheck, FaSpinner, FiChevronDown } from "@/components/icons";
 import { useSettings } from "@/contexts/settings-context";
 
@@ -57,17 +57,20 @@ export function AssetSelectInput({
 }: AssetSelectInputProps): ReactElement {
   const [query, setQuery] = useState("");
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const isInitialLoadRef = useRef(true);
   const [isLoading, setIsLoading] = useState(false);
   const { settings } = useSettings();
 
   useEffect(() => {
+    let active = true;
+    let timedOut = false;
     const controller = new AbortController();
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
     const searchAssets = async () => {
       if (query.length < 2) {
-        if (isInitialLoad && settings?.pinnedAssets) {
+        setIsLoading(false);
+        if (isInitialLoadRef.current && settings?.pinnedAssets) {
           const pinnedAssetsList = settings.pinnedAssets.map(
             (asset: string) => ({
               asset,
@@ -82,16 +85,22 @@ export function AssetSelectInput({
         }
         return;
       }
-      setIsInitialLoad(false);
+      isInitialLoadRef.current = false;
       setIsLoading(true);
-      timeoutId = setTimeout(() => controller.abort(), 10_000);
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 10_000);
       try {
         const response = await fetch(
           `https://api.xcp.io/v2/assets?query=${encodeURIComponent(query)}&limit=20`,
           { signal: controller.signal },
         );
+        if (!response.ok) {
+          throw new Error(`Failed to fetch assets: ${response.status}`);
+        }
         const data = await response.json();
-        if (controller.signal.aborted) return;
+        if (!active) return;
         const rows = Array.isArray(data.result) ? data.result : [];
         setAssets(
           rows.map(
@@ -108,22 +117,24 @@ export function AssetSelectInput({
           ),
         );
       } catch (error) {
-        if (controller.signal.aborted) return;
+        if (!active) return;
+        if (!timedOut && controller.signal.aborted) return;
         console.error("Failed to fetch assets:", error);
         setAssets([]);
       } finally {
         clearTimeout(timeoutId);
-        if (!controller.signal.aborted) setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
     const debounceTimeout = setTimeout(() => void searchAssets(), 300);
     return () => {
+      active = false;
       clearTimeout(debounceTimeout);
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [query, isInitialLoad, settings?.pinnedAssets]);
+  }, [query, settings?.pinnedAssets]);
 
   const handleComboboxButtonClick = () => {
     if (query.length < 2 && settings?.pinnedAssets) {
@@ -145,6 +156,9 @@ export function AssetSelectInput({
 
   const handleSearch = (searchQuery: string) => {
     setQuery(searchQuery);
+    if (searchQuery.length < 2) {
+      setIsLoading(false);
+    }
   };
 
   return (

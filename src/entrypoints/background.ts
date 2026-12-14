@@ -1,3 +1,4 @@
+import { setBroadcastSettledListener } from '@/core/bitcoin/transactionBroadcaster';
 import { setApiCacheBacking } from '@/core/counterparty/apiCache';
 import { recordZeldReads } from '@/core/zeld/recordReads';
 import { setKnownZeldOutpointSource } from '@/core/zeld/signRequestZeld';
@@ -12,6 +13,7 @@ import { markSessionRecovery } from '@/platform/auth/sessionReady';
 import { deliverProviderEvent, wereAccountsAnnounced } from '@/platform/browser';
 import { setCoinLockStore } from '@/platform/coinLockStore';
 import { markServicesReady, whenServicesReady } from '@/platform/serviceReadiness';
+import { signalBroadcastSettled } from '@/platform/storage/broadcastInvalidation';
 import { getCachedKeychainMasterKey } from '@/platform/storage/keyStorage';
 import { createSessionApiCache } from '@/platform/storage/sessionApiCache';
 import { getApprovalService, registerApprovalService } from '@/services/approvalService';
@@ -40,6 +42,10 @@ const LEGACY_ALARMS = [
 export default defineBackground(() => {
   // Share short-lived Counterparty read caches between background approvals and popup opens.
   setApiCacheBacking(createSessionApiCache());
+  // Signal open popup/sidepanel documents to drop stale in-memory caches after background broadcasts.
+  setBroadcastSettledListener(() => {
+    void signalBroadcastSettled();
+  });
   // No tab listeners here on purpose: every one of them wakes this worker on every page load in
   // the browser. Which tabs a provider event concerns is learned from provider ports instead
   // (see platform/browser.ts). Nor a runtime.onMessage one: nothing sends the worker one-off
