@@ -209,6 +209,9 @@ describe("private key screen", () => {
     const keyDisplay = await screen.findByTestId("private-key-display");
     expect(keyDisplay.tagName).not.toBe("BUTTON");
     expect(keyDisplay).toHaveTextContent(WIF);
+    // Selectable, so the key can still be copied by hand if the clipboard is unavailable.
+    expect(keyDisplay).toHaveClass("select-all");
+    expect(keyDisplay).not.toHaveClass("select-none");
 
     fireEvent.click(keyDisplay);
     expect(clipboard.copy).not.toHaveBeenCalled();
