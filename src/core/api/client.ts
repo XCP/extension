@@ -147,7 +147,7 @@ const RETRY_CONFIG = {
     if (error.code === 'CANCELLED') return false;
     // Counterparty Core 11.6+ returns 503 when an unsupported protocol change has activated or
     // compatibility cannot be verified; retrying cannot upgrade the remote node.
-    if (status === 503 && (error.protocolStatus === 'incompatible' || error.protocolStatus === 'unknown')) {
+    if (isProtocolUpgradeError(status, error.protocolStatus)) {
       return false;
     }
     // Retry on network errors
@@ -190,21 +190,60 @@ function parseRetryAfter(value: string | null, now: number): number | undefined 
 }
 
 const SEMVER_VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+const PROTOCOL_WARNING_STATES = new Set(['upgrade_pending', 'stale', 'bypassed']);
+const loggedProtocolWarnings = new Set<string>();
+
+/** Reset deduplicated protocol compatibility warning logs (intended for tests). */
+export function resetProtocolWarningLog(): void {
+  loggedProtocolWarnings.clear();
+}
+
+function readHeader(
+  headers: Headers | Record<string, string> | undefined,
+  name: string
+): string | undefined {
+  if (!headers) return undefined;
+  if (typeof (headers as Headers).get === 'function') {
+    return (headers as Headers).get(name)?.trim() || undefined;
+  }
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === lower && typeof value === 'string') {
+      return value.trim() || undefined;
+    }
+  }
+  return undefined;
+}
+
+function isProtocolUpgradeError(status?: number, protocolStatus?: string): boolean {
+  return status === 503 && (protocolStatus === 'incompatible' || protocolStatus === 'unknown');
+}
+
+function formatProtocolUpgradeMessage(
+  protocolStatus?: string,
+  requiredVersion?: string
+): string | undefined {
+  if (protocolStatus === 'incompatible') {
+    return requiredVersion
+      ? `Counterparty node requires upgrade to v${requiredVersion}.`
+      : 'Counterparty node requires a protocol upgrade.';
+  }
+  if (protocolStatus === 'unknown') {
+    return 'Counterparty node protocol compatibility could not be verified.';
+  }
+  return undefined;
+}
 
 /**
  * Extract Counterparty Core 11.6+ protocol compatibility metadata from CORS-exposed headers
  * or a 503 JSON error body so incompatible nodes fail fast with an actionable banner.
  */
 function parseProtocolUpgradeSignal(
-  headers: Headers | undefined,
+  headers: Headers | Record<string, string> | undefined,
   data: unknown
 ): { protocolStatus?: string; requiredVersion?: string } {
-  const headerStatus = typeof headers?.get === 'function'
-    ? headers.get('X-COUNTERPARTY-PROTOCOL-STATUS')?.trim().toLowerCase()
-    : undefined;
-  const headerVersion = typeof headers?.get === 'function'
-    ? headers.get('X-COUNTERPARTY-REQUIRED-VERSION')?.trim()
-    : undefined;
+  const headerStatus = readHeader(headers, 'X-COUNTERPARTY-PROTOCOL-STATUS')?.toLowerCase();
+  const headerVersion = readHeader(headers, 'X-COUNTERPARTY-REQUIRED-VERSION');
 
   let bodyStatus: string | undefined;
   let bodyVersion: string | undefined;
@@ -231,6 +270,35 @@ function parseProtocolUpgradeSignal(
   const rawVersion = headerVersion || bodyVersion;
   const requiredVersion = rawVersion && SEMVER_VERSION_RE.test(rawVersion) ? rawVersion : undefined;
   return { protocolStatus, requiredVersion };
+}
+
+/**
+ * Log a deduplicated console warning once per `(protocolStatus, requiredVersion)` when a primary
+ * Counterparty response succeeds with a non-blocking compatibility warning (`upgrade_pending`,
+ * `stale`, or `bypassed`). Does not raise a global error banner while the node serves 200s.
+ */
+function logProtocolStatusWarning(
+  headers: Headers | Record<string, string> | undefined,
+  data: unknown
+): void {
+  const { protocolStatus, requiredVersion } = parseProtocolUpgradeSignal(headers, data);
+  if (!protocolStatus || !PROTOCOL_WARNING_STATES.has(protocolStatus)) return;
+
+  const dedupeKey = `${protocolStatus}:${requiredVersion ?? ''}`;
+  if (loggedProtocolWarnings.has(dedupeKey)) return;
+  loggedProtocolWarnings.add(dedupeKey);
+
+  if (protocolStatus === 'upgrade_pending') {
+    console.warn(
+      requiredVersion
+        ? `[API] Counterparty node has a pending protocol upgrade to v${requiredVersion}.`
+        : '[API] Counterparty node has a pending protocol upgrade.'
+    );
+  } else if (protocolStatus === 'stale') {
+    console.warn('[API] Counterparty node protocol compatibility data is stale.');
+  } else if (protocolStatus === 'bypassed') {
+    console.warn('[API] Counterparty node protocol compatibility check is bypassed.');
+  }
 }
 
 /**
@@ -294,8 +362,12 @@ async function fetchWithTimeout<T>(
     if (!response.ok) {
       const retryAfter = parseRetryAfter(response.headers.get('Retry-After'), Date.now());
       const { protocolStatus, requiredVersion } = parseProtocolUpgradeSignal(response.headers, data);
+      const errorMessage = isProtocolUpgradeError(response.status, protocolStatus)
+        ? (formatProtocolUpgradeMessage(protocolStatus, requiredVersion)
+          ?? `Request failed with status ${response.status}`)
+        : `Request failed with status ${response.status}`;
       throw createApiError(
-        `Request failed with status ${response.status}`,
+        errorMessage,
         'HTTP_ERROR',
         {
           status: response.status,
@@ -430,32 +502,40 @@ async function executeRequest<T>(
   requestFn: () => Promise<ApiResponse<T>>,
   config?: Pick<RequestConfig, 'retries' | 'retryOnTimeout' | 'reportStatus'>
 ): Promise<ApiResponse<T>> {
-  const shouldReport = config?.reportStatus !== false && isPrimaryCounterpartyUrl(url);
+  const isPrimary = isPrimaryCounterpartyUrl(url);
+  const shouldReport = config?.reportStatus !== false && isPrimary;
   try {
     const response = await withRetry(requestFn, config?.retries, config?.retryOnTimeout);
     if (shouldReport) {
       clearApiStatus();
     }
+    if (isPrimary) {
+      logProtocolStatusWarning(response.headers, response.data);
+    }
     return response;
   } catch (error) {
     if (shouldReport && isApiError(error) && error.status !== undefined) {
-      const statusType = getStatusTypeFromCode(error.status);
-      if (statusType) {
-        const message = error.status === 429
-          ? 'API rate limited. Requests may be slow.'
-          : error.status === 503 && error.protocolStatus === 'incompatible'
-            ? (error.requiredVersion
-                ? `Counterparty API requires upgrade to v${error.requiredVersion}.`
-                : 'Counterparty API requires a protocol upgrade.')
-            : error.status === 503 && error.protocolStatus === 'unknown'
-              ? 'Counterparty API protocol compatibility is unknown.'
-              : `API error (${error.status}). Some features may be unavailable.`;
+      if (isProtocolUpgradeError(error.status, error.protocolStatus)) {
         emitApiStatus({
-          type: statusType,
-          statusCode: error.status,
-          message,
-          retryAfter: error.retryAfter,
+          type: 'protocol-upgrade',
+          statusCode: 503,
+          message: formatProtocolUpgradeMessage(error.protocolStatus, error.requiredVersion) ?? error.message,
+          requiredVersion: error.requiredVersion,
+          protocolStatus: error.protocolStatus,
         });
+      } else {
+        const statusType = getStatusTypeFromCode(error.status);
+        if (statusType) {
+          const message = error.status === 429
+            ? 'API rate limited. Requests may be slow.'
+            : `API error (${error.status}). Some features may be unavailable.`;
+          emitApiStatus({
+            type: statusType,
+            statusCode: error.status,
+            message,
+            retryAfter: error.retryAfter,
+          });
+        }
       }
     }
     throw error;

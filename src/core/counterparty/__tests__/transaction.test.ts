@@ -8,9 +8,11 @@ import { asBaseUnits, asDisplayUnits } from '@/core/numeric';
  */
 
 import * as btc from '@scure/btc-signer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from '@/core/api/client';
+import { clearApiStatus } from '@/core/api/status';
 import { fetchPreviousRawTransaction } from '@/core/bitcoin/utxo';
+import { clearSharedApiCache } from '@/core/counterparty/apiCache';
 import { getActiveSettings } from '@/core/settings';
 import {
   type DecodedBitcoinTransaction,
@@ -21,6 +23,7 @@ import {
   fetchInputValues,
   hasCounterpartyPrefix,
   type UnpackedCounterpartyData,
+  unpackCounterpartyData,
 } from '../transaction';
 import { COUNTERPARTY_PREFIX_HEX } from '../unpack/messageTypes';
 
@@ -51,10 +54,19 @@ const mockApiBase = 'https://api.counterparty.io';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearSharedApiCache();
+  clearApiStatus();
   mockedGetTrustedBroadcastPrevout.mockResolvedValue(null);
   mockedGetSettings.mockReturnValue({
     counterpartyApiBase: mockApiBase,
   } as any);
+});
+
+afterEach(() => {
+  clearSharedApiCache();
+  clearApiStatus();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 // ── hasCounterpartyPrefix ───────────────────────────────────────────
@@ -666,5 +678,74 @@ describe('decodeCounterpartyMessage', () => {
     // BTC and XCP should get asset_info injected
     expect(result!.messageData.give_asset_info).toEqual({ divisible: true });
     expect(result!.messageData.get_asset_info).toEqual({ divisible: true });
+  });
+});
+
+// ── unpackCounterpartyData ──────────────────────────────────────────
+
+describe('unpackCounterpartyData', () => {
+  it('returns null without retrying or caching on HTTP 200 structured MPMA message_data.error', async () => {
+    const { apiClient: realApiClient } = await vi.importActual<typeof import('@/core/api/client')>('@/core/api/client');
+    mockedApiClient.get.mockImplementation((...args) => realApiClient.get(...args));
+
+    const mpmaError = 'Invalid MPMA address table: recipient index out of range';
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn(async () => Response.json({
+      result: {
+        message_type: 'mpma_send',
+        message_type_id: 3,
+        message_data: { error: mpmaError },
+      },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const malformedMpmaHex = `${COUNTERPARTY_PREFIX_HEX}03ff01`;
+    const first = await unpackCounterpartyData(malformedMpmaHex, true);
+    expect(first).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Counterparty unpack error:', mpmaError);
+
+    // Structured unpack errors must not be cached: a subsequent call hits the API again.
+    const second = await unpackCounterpartyData(malformedMpmaHex, true);
+    expect(second).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails fast without retrying or caching on 503 protocol_upgrade_required', async () => {
+    const { apiClient: realApiClient } = await vi.importActual<typeof import('@/core/api/client')>('@/core/api/client');
+    mockedApiClient.get.mockImplementation((...args) => realApiClient.get(...args));
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({
+        error: 'protocol_upgrade_required',
+        protocol_status: { status: 'incompatible', required_version: '11.7.0' },
+      }),
+      {
+        status: 503,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'incompatible',
+          'X-COUNTERPARTY-REQUIRED-VERSION': '11.7.0',
+        },
+      }
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const payloadHex = `${COUNTERPARTY_PREFIX_HEX}020001`;
+    const result = await unpackCounterpartyData(payloadHex, true);
+    expect(result).toBeNull();
+    // unpackCounterpartyData passes retries: 1, yet 503 protocol_upgrade_required must not retry.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith('Failed to unpack Counterparty data:', expect.objectContaining({
+      status: 503,
+      protocolStatus: 'incompatible',
+      requiredVersion: '11.7.0',
+    }));
+
+    // Failed unpack responses must not be cached either.
+    const retryResult = await unpackCounterpartyData(payloadHex, true);
+    expect(retryResult).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

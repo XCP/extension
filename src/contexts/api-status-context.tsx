@@ -6,6 +6,8 @@ interface ApiStatusContextValue {
   statusCode?: number;
   message?: string;
   retryAfter?: number;
+  requiredVersion?: string;
+  protocolStatus?: string;
   dismiss: () => void;
 }
 
@@ -30,6 +32,8 @@ export function ApiStatusProvider({ children }: { children: ReactNode }): ReactE
     statusCode: event.statusCode,
     message: event.message,
     retryAfter: event.retryAfter,
+    requiredVersion: event.requiredVersion,
+    protocolStatus: event.protocolStatus,
     dismiss,
   };
 

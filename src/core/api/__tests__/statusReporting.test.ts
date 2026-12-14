@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient, isApiError } from '@/core/api/client';
+import { apiClient, isApiError, resetProtocolWarningLog } from '@/core/api/client';
 import { type ApiStatusEvent, clearApiStatus, subscribeApiStatus } from '@/core/api/status';
 import { DEFAULT_SETTINGS, setSettingsProvider } from '@/core/settings';
 import { fetchZeldBalance } from '@/core/zeld/api';
@@ -14,6 +14,7 @@ let unsubscribe: () => void;
 
 beforeEach(() => {
   clearApiStatus();
+  resetProtocolWarningLog();
   events = [];
   unsubscribe = subscribeApiStatus(event => { events.push(event); });
   events = [];
@@ -23,7 +24,9 @@ beforeEach(() => {
 afterEach(() => {
   unsubscribe();
   clearApiStatus();
+  resetProtocolWarningLog();
   setSettingsProvider(() => DEFAULT_SETTINGS);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -153,7 +156,7 @@ describe('API status banner', () => {
     }
   });
 
-  it('fails fast without retrying on Core 11.6+ 503 protocol_upgrade_required and surfaces upgrade guidance', async () => {
+  it('fails fast without retrying on Core 11.6+ 503 protocol_upgrade_required and emits protocol-upgrade', async () => {
     const fetchMock = vi.fn(async () => new Response(
       JSON.stringify({
         error: 'protocol_upgrade_required',
@@ -171,15 +174,118 @@ describe('API status banner', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(apiClient.get('https://api.counterparty.io:4000/v2/addresses/bc1qtest/balances', { retries: 3 }))
-      .rejects.toThrow();
+      .rejects.toThrow('Counterparty node requires upgrade to v11.7.0.');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(events).toEqual([
       expect.objectContaining({
-        type: 'server-error',
+        type: 'protocol-upgrade',
         statusCode: 503,
-        message: 'Counterparty API requires upgrade to v11.7.0.',
+        message: 'Counterparty node requires upgrade to v11.7.0.',
+        requiredVersion: '11.7.0',
+        protocolStatus: 'incompatible',
       }),
     ]);
+  });
+
+  it('fails fast without retrying on Core 11.6+ 503 protocol_status_unknown and emits protocol-upgrade', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({
+        error: 'protocol_status_unknown',
+      }),
+      {
+        status: 503,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'unknown',
+        },
+      }
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/addresses/bc1qtest/balances', { retries: 3 }))
+      .rejects.toThrow('Counterparty node protocol compatibility could not be verified.');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: 'protocol-upgrade',
+        statusCode: 503,
+        message: 'Counterparty node protocol compatibility could not be verified.',
+        protocolStatus: 'unknown',
+      }),
+    ]);
+  });
+
+  it('still retries ordinary 503 responses and emits server-error when retries exhaust', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async () => new Response('Service Unavailable', { status: 503 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = apiClient.get('https://api.counterparty.io:4000/v2/addresses/bc1qtest/balances', { retries: 1 });
+      const rejection = expect(pending).rejects.toThrow('Request failed with status 503');
+      await vi.runAllTimersAsync();
+      await rejection;
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(events).toEqual([
+        expect.objectContaining({
+          type: 'server-error',
+          statusCode: 503,
+        }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('succeeds without an error banner on 200 upgrade_pending, stale, and bypassed headers and logs once per tuple', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'upgrade_pending',
+          'X-COUNTERPARTY-REQUIRED-VERSION': '11.7.0',
+        },
+      }))
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'upgrade_pending',
+          'X-COUNTERPARTY-REQUIRED-VERSION': '11.7.0',
+        },
+      }))
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'stale',
+        },
+      }))
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'stale',
+        },
+      }))
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'bypassed',
+        },
+      }))
+      .mockResolvedValueOnce(Response.json({ ok: true }, {
+        headers: {
+          'X-COUNTERPARTY-PROTOCOL-STATUS': 'bypassed',
+        },
+      }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    for (let i = 0; i < 6; i++) {
+      await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 }))
+        .resolves.toMatchObject({ status: 200, data: { ok: true } });
+    }
+
+    expect(events).toEqual([]);
+    expect(warnSpy).toHaveBeenCalledTimes(3);
+    expect(warnSpy).toHaveBeenNthCalledWith(1, expect.stringContaining('11.7.0'));
+    expect(warnSpy).toHaveBeenNthCalledWith(2, expect.stringContaining('stale'));
+    expect(warnSpy).toHaveBeenNthCalledWith(3, expect.stringContaining('bypassed'));
   });
 });

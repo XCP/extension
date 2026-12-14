@@ -5,13 +5,15 @@
  * can subscribe to for displaying global error banners.
  */
 
-export type ApiStatusType = 'rate-limited' | 'server-error' | null;
+export type ApiStatusType = 'rate-limited' | 'server-error' | 'protocol-upgrade' | null;
 
 export interface ApiStatusEvent {
   type: ApiStatusType;
   statusCode?: number;
   message?: string;
   retryAfter?: number;
+  requiredVersion?: string;
+  protocolStatus?: string;
 }
 
 type Listener = (event: ApiStatusEvent) => void;
@@ -31,6 +33,8 @@ export function emitApiStatus(event: ApiStatusEvent): void {
     && currentStatus.statusCode === event.statusCode
     && currentStatus.message === event.message
     && currentStatus.retryAfter === event.retryAfter
+    && currentStatus.requiredVersion === event.requiredVersion
+    && currentStatus.protocolStatus === event.protocolStatus
   ) {
     return;
   }
