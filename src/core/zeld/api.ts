@@ -88,7 +88,7 @@ function abortReason(signal: AbortSignal): unknown {
   return signal.reason ?? new DOMException('Aborted', 'AbortError');
 }
 
-function awaitWithCallerAbort(entry: CachedZeldRead, signal?: AbortSignal): Promise<ZeldUtxo[]> {
+function awaitWithCallerAbort(key: string, entry: CachedZeldRead, signal?: AbortSignal): Promise<ZeldUtxo[]> {
   if (signal?.aborted) {
     return Promise.reject(abortReason(signal));
   }
@@ -102,6 +102,7 @@ function awaitWithCallerAbort(entry: CachedZeldRead, signal?: AbortSignal): Prom
       entry.activeCallers = Math.max(0, entry.activeCallers - 1);
       // Only cancel the shared underlying request when no caller still wants its result.
       if (entry.activeCallers === 0 && !entry.controller.signal.aborted) {
+        if (utxoCache.get(key)?.token === entry.token) utxoCache.delete(key);
         entry.controller.abort(reason);
       }
     };
@@ -270,8 +271,11 @@ export function fetchZeldUtxos(address: string, signal?: AbortSignal): Promise<Z
   }
   const key = address;
   const cached = utxoCache.get(key);
-  if (cached && cached.expires > Date.now()) {
-    return awaitWithCallerAbort(cached, signal);
+  if (cached && cached.expires > Date.now() && !cached.controller.signal.aborted) {
+    return awaitWithCallerAbort(key, cached, signal);
+  }
+  if (cached?.controller.signal.aborted) {
+    utxoCache.delete(key);
   }
   const token = {};
   const controller = new AbortController();
@@ -296,7 +300,7 @@ export function fetchZeldUtxos(address: string, signal?: AbortSignal): Promise<Z
   promise.catch(() => {
     if (utxoCache.get(key)?.promise === promise) utxoCache.delete(key);
   });
-  return awaitWithCallerAbort(entry, signal);
+  return awaitWithCallerAbort(key, entry, signal);
 }
 
 export async function fetchZeldBalance(address: string, signal?: AbortSignal): Promise<ZeldAddressBalance> {

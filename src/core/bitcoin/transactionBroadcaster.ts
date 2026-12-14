@@ -181,7 +181,7 @@ let broadcastSettledListener: BroadcastSettledListener | null = null;
 
 /**
  * Be notified whenever a broadcast settles in this context so the extension can signal other
- * documents (popup / side panel / background) to drop stale in-memory balance and UTXO caches.
+ * UI documents (popup / side panel) to drop stale in-memory balance and UTXO caches.
  */
 export function setBroadcastSettledListener(listener: BroadcastSettledListener | null): void {
   broadcastSettledListener = listener;

@@ -18,30 +18,41 @@ import { clearZeldCaches } from '@/core/zeld/api';
 
 export const BROADCAST_EPOCH_KEY = 'local:broadcastEpoch' as const;
 
-const broadcastEpochItem = storage.defineItem<number>(BROADCAST_EPOCH_KEY, {
-  fallback: 0,
+export interface BroadcastSignal {
+  epoch: number;
+  writer: string;
+}
+
+type StoredBroadcastSignal = BroadcastSignal | number | null;
+
+const broadcastEpochItem = storage.defineItem<StoredBroadcastSignal>(BROADCAST_EPOCH_KEY, {
+  fallback: null,
 });
 
+const WRITER_ID = crypto.randomUUID();
 let lastSignaledEpoch = 0;
-let activeWatchers = 0;
-const selfEpochs = new Set<number>();
+
+function extractEpoch(value: StoredBroadcastSignal): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  if (value && typeof value === 'object' && typeof value.epoch === 'number' && Number.isFinite(value.epoch) && value.epoch > 0) {
+    return value.epoch;
+  }
+  return 0;
+}
+
+function extractWriter(value: StoredBroadcastSignal): string | null {
+  return value && typeof value === 'object' && typeof value.writer === 'string' ? value.writer : null;
+}
 
 /**
  * Notify other extension contexts that a transaction broadcast settled.
  */
 export async function signalBroadcastSettled(): Promise<void> {
   try {
-    const current = await broadcastEpochItem.getValue().catch(() => 0);
-    const next = Math.max(Date.now(), current + 1, lastSignaledEpoch + 1);
+    const current = await broadcastEpochItem.getValue().catch(() => null);
+    const next = Math.max(Date.now(), extractEpoch(current) + 1, lastSignaledEpoch + 1);
     lastSignaledEpoch = next;
-    if (activeWatchers > 0) {
-      selfEpochs.add(next);
-      if (selfEpochs.size > 32) {
-        const oldest = selfEpochs.values().next().value;
-        if (oldest !== undefined) selfEpochs.delete(oldest);
-      }
-    }
-    await broadcastEpochItem.setValue(next);
+    await broadcastEpochItem.setValue({ epoch: next, writer: WRITER_ID });
   } catch {
     // Storage failures are best-effort; the broadcasting context already settled locally.
   }
@@ -64,18 +75,12 @@ export function clearLocalRuntimeCaches(): void {
 export function watchBroadcastInvalidation(
   onInvalidated: () => void = clearLocalRuntimeCaches,
 ): () => void {
-  activeWatchers += 1;
-  let active = true;
-  const unwatch = broadcastEpochItem.watch((next, prev) => {
-    if (next === prev || !next) return;
-    if (selfEpochs.has(next)) return;
+  return broadcastEpochItem.watch((next, prev) => {
+    const nextEpoch = extractEpoch(next);
+    if (!nextEpoch) return;
+    const nextWriter = extractWriter(next);
+    if (nextWriter === WRITER_ID) return;
+    if (nextEpoch === extractEpoch(prev) && nextWriter === extractWriter(prev)) return;
     onInvalidated();
   });
-  return () => {
-    if (!active) return;
-    active = false;
-    activeWatchers = Math.max(0, activeWatchers - 1);
-    if (activeWatchers === 0) selfEpochs.clear();
-    unwatch();
-  };
 }

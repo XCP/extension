@@ -270,4 +270,22 @@ describe('ZELD API client', () => {
     resolveRead({ data: [{ txid: TXID, vout: 0, balance: 50 }] } as never);
     await expect(callerB).resolves.toEqual([{ txid: TXID, vout: 0, balance: 50n }]);
   });
+
+  it('starts a fresh request if a same-tick caller arrives right after the sole caller aborts', async () => {
+    get
+      .mockImplementationOnce((_url, config) => new Promise((_resolve, reject) => {
+        config?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      }))
+      .mockResolvedValueOnce({ data: [{ txid: TXID, vout: 0, balance: 75 }] } as never);
+
+    const controller = new AbortController();
+    const first = fetchZeldUtxos(ADDRESS, controller.signal);
+    controller.abort();
+    // Same-tick re-subscription (e.g. React effect cleanup immediately followed by re-run).
+    const second = fetchZeldUtxos(ADDRESS);
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(second).resolves.toEqual([{ txid: TXID, vout: 0, balance: 75n }]);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
 });

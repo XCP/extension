@@ -13,6 +13,7 @@ import {
 import * as zeldApi from '@/core/zeld/api';
 import {
   BROADCAST_EPOCH_KEY,
+  type BroadcastSignal,
   clearLocalRuntimeCaches,
   signalBroadcastSettled,
   watchBroadcastInvalidation,
@@ -60,7 +61,10 @@ describe('broadcastInvalidation', () => {
     const unwatch = watchBroadcastInvalidation(clearLocalRuntimeCaches);
     try {
       // Simulate another extension context (e.g., background worker) signaling a settled broadcast.
-      await storage.setItem(BROADCAST_EPOCH_KEY, Date.now() + 10_000);
+      await storage.setItem<BroadcastSignal>(BROADCAST_EPOCH_KEY, {
+        epoch: Date.now() + 10_000,
+        writer: 'other-context-id',
+      });
 
       await vi.waitFor(() => {
         expect(clearBitcoinSpy).toHaveBeenCalledTimes(1);
@@ -75,19 +79,30 @@ describe('broadcastInvalidation', () => {
     }
   });
 
-  it('writes a strictly monotonic local epoch on signalBroadcastSettled without self-flushing', async () => {
+  it('writes a strictly monotonic writer-tagged local epoch without self-flushing, while still invalidating on a same-epoch write from another context', async () => {
     const onInvalidated = vi.fn();
     const unwatch = watchBroadcastInvalidation(onInvalidated);
     try {
       await signalBroadcastSettled();
-      const first = await storage.getItem<number>(BROADCAST_EPOCH_KEY);
+      const first = await storage.getItem<BroadcastSignal>(BROADCAST_EPOCH_KEY);
       await signalBroadcastSettled();
-      const second = await storage.getItem<number>(BROADCAST_EPOCH_KEY);
+      const second = await storage.getItem<BroadcastSignal>(BROADCAST_EPOCH_KEY);
 
-      expect(typeof first).toBe('number');
-      expect(typeof second).toBe('number');
-      expect(second!).toBeGreaterThan(first!);
+      expect(typeof first?.epoch).toBe('number');
+      expect(typeof second?.epoch).toBe('number');
+      expect(second!.epoch).toBeGreaterThan(first!.epoch);
+      expect(second!.writer).toBe(first!.writer);
       expect(onInvalidated).not.toHaveBeenCalled();
+
+      // Even if another context writes the exact same epoch in the same millisecond, a distinct
+      // writer id still triggers invalidation.
+      await storage.setItem<BroadcastSignal>(BROADCAST_EPOCH_KEY, {
+        epoch: second!.epoch,
+        writer: 'peer-context-writer',
+      });
+      await vi.waitFor(() => {
+        expect(onInvalidated).toHaveBeenCalledTimes(1);
+      });
     } finally {
       unwatch();
     }

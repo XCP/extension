@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '@/core/api/client';
+import { apiClient, isApiError } from '@/core/api/client';
 import { type ApiStatusEvent, clearApiStatus, subscribeApiStatus } from '@/core/api/status';
+import { DEFAULT_SETTINGS, setSettingsProvider } from '@/core/settings';
 import { fetchZeldBalance } from '@/core/zeld/api';
 
 /**
@@ -22,6 +23,7 @@ beforeEach(() => {
 afterEach(() => {
   unsubscribe();
   clearApiStatus();
+  setSettingsProvider(() => DEFAULT_SETTINGS);
   vi.unstubAllGlobals();
 });
 
@@ -95,5 +97,59 @@ describe('API status banner', () => {
       expect.objectContaining({ type: 'rate-limited', statusCode: 429, retryAfter: 5 }),
       expect.objectContaining({ type: 'rate-limited', statusCode: 429, retryAfter: 30 }),
     ]);
+  });
+
+  it('does not let non-primary traffic raise or clear the primary Counterparty banner', async () => {
+    // Non-primary 5xx without reportStatus:false must not raise a primary-backend outage banner.
+    await expect(apiClient.get('https://mempool.space/api/v1/fees/recommended', { retries: 0 })).rejects.toThrow();
+    await expect(apiClient.post('https://api.xcp.io/v1/consolidation/report', {}, { retries: 0 })).rejects.toThrow();
+    expect(events).toEqual([]);
+
+    // Primary Counterparty 503 raises the banner.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Service Unavailable', { status: 503 })));
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 })).rejects.toThrow();
+    expect(events).toEqual([expect.objectContaining({ type: 'server-error', statusCode: 503 })]);
+
+    // A non-primary 200 (even without reportStatus:false) leaves the primary banner up.
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true })));
+    await apiClient.get('https://mempool.space/api/tx/abcd', { retries: 0 });
+    expect(events).toHaveLength(1);
+
+    // Only a primary Counterparty 200 clears the banner.
+    await apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 });
+    expect(events).toEqual([
+      expect.objectContaining({ type: 'server-error', statusCode: 503 }),
+      { type: null },
+    ]);
+  });
+
+  it('follows a custom counterpartyApiBase origin for banner reporting', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, counterpartyApiBase: 'https://node.example.test:4000' }));
+
+    await expect(apiClient.get('https://api.counterparty.io:4000/v2/', { retries: 0 })).rejects.toThrow();
+    expect(events).toEqual([]);
+
+    await expect(apiClient.get('https://node.example.test:4000/v2/', { retries: 0 })).rejects.toThrow();
+    expect(events).toEqual([expect.objectContaining({ type: 'server-error', statusCode: 502 })]);
+  });
+
+  it('preserves HTTP_ERROR status when a 5xx HTML page is mislabeled as application/json', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    })));
+
+    let caught: unknown;
+    try {
+      await apiClient.get('https://api.zeldhash.com/addresses/test/utxos', { retries: 0, reportStatus: false });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(isApiError(caught)).toBe(true);
+    if (isApiError(caught)) {
+      expect(caught.code).toBe('HTTP_ERROR');
+      expect(caught.status).toBe(502);
+    }
   });
 });
