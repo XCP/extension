@@ -12,6 +12,7 @@ import { hash160, taprootTweakPrivKey, taprootTweakPubkey } from '@scure/btc-sig
 import { decodeAddressFromScript, encodeAddress, normalizeAddressForComparison } from '@/core/bitcoin/address';
 import { AddressFormat } from '@/core/bitcoin/addressFormat';
 import { signInputWithUncompressedKey } from '@/core/bitcoin/uncompressedSigner';
+import { extractOpReturnPayload } from '@/core/counterparty/unpack/opReturn';
 import { SigningError, ValidationError } from '@/core/errors';
 import { toSafeInteger } from '@/core/numeric';
 
@@ -357,63 +358,16 @@ export function parsePSBT(psbt: string): Transaction {
 export function getScriptType(scriptHex: string): DecodedOutput['type'] {
   if (scriptHex.startsWith('6a')) {
     return 'op_return';
-  } else if (scriptHex.startsWith('76a914') && scriptHex.endsWith('88ac')) {
+  } else if (scriptHex.length === 50 && scriptHex.startsWith('76a914') && scriptHex.endsWith('88ac')) {
     return 'p2pkh';
   } else if (scriptHex.startsWith('0014') && scriptHex.length === 44) {
     return 'p2wpkh';
-  } else if (scriptHex.startsWith('a914') && scriptHex.endsWith('87')) {
+  } else if (scriptHex.length === 46 && scriptHex.startsWith('a914') && scriptHex.endsWith('87')) {
     return 'p2sh';
   } else if (scriptHex.startsWith('5120') && scriptHex.length === 68) {
     return 'p2tr';
   }
   return 'unknown';
-}
-
-/**
- * Extract raw data from an OP_RETURN script.
- *
- * OP_RETURN scripts have the structure:
- *   6a [push_opcode] [data]
- *
- * Where push_opcode can be:
- *   - 0x01-0x4b: Direct push (opcode IS the length)
- *   - 0x4c (OP_PUSHDATA1): Next 1 byte is length
- *   - 0x4d (OP_PUSHDATA2): Next 2 bytes are length (little-endian)
- *   - 0x4e (OP_PUSHDATA4): Next 4 bytes are length (little-endian)
- *
- * This function strips the OP_RETURN opcode and push operation,
- * returning only the raw data bytes.
- *
- * @param scriptHex - Full OP_RETURN script in hex (starting with 6a)
- * @returns Raw data bytes in hex (without opcodes)
- */
-function extractOpReturnData(scriptHex: string): string {
-  // Remove OP_RETURN opcode (6a)
-  const afterOpReturn = scriptHex.slice(2);
-
-  if (afterOpReturn.length < 2) {
-    return '';
-  }
-
-  // Parse the push opcode
-  const pushOpcode = parseInt(afterOpReturn.slice(0, 2), 16);
-
-  if (pushOpcode >= 0x01 && pushOpcode <= 0x4b) {
-    // Direct push: opcode IS the length, data follows immediately
-    return afterOpReturn.slice(2);
-  } else if (pushOpcode === 0x4c) {
-    // OP_PUSHDATA1: next 1 byte is length, then data
-    return afterOpReturn.slice(4); // Skip 4c + 1 byte length
-  } else if (pushOpcode === 0x4d) {
-    // OP_PUSHDATA2: next 2 bytes are length (little-endian), then data
-    return afterOpReturn.slice(6); // Skip 4d + 2 byte length
-  } else if (pushOpcode === 0x4e) {
-    // OP_PUSHDATA4: next 4 bytes are length (little-endian), then data
-    return afterOpReturn.slice(10); // Skip 4e + 4 byte length
-  }
-
-  // Unknown format - return as-is (shouldn't happen for valid scripts)
-  return afterOpReturn;
 }
 
 /**
@@ -443,7 +397,8 @@ export function extractPsbtDetails(psbtHex: string): PsbtDetails {
       // witnessUtxo for SegWit.
       const prevout = (input.index !== undefined ? input.nonWitnessUtxo?.outputs[input.index] : undefined)
         ?? input.witnessUtxo;
-      const value = prevout?.amount !== undefined ? Number(prevout.amount) : undefined;
+      // An amount no output can hold is unknown, not a number to add up.
+      const value = prevout?.amount !== undefined ? toSafeInteger(prevout.amount) : undefined;
       const prevoutScriptHex = prevout?.script ? bytesToHex(prevout.script) : undefined;
       const address = prevoutScriptHex
         ? decodeAddressFromScript(prevoutScriptHex) ?? undefined
@@ -496,7 +451,7 @@ export function extractPsbtDetails(psbtHex: string): PsbtDetails {
     if (type === 'op_return') {
       hasOpReturn = true;
       // Extract raw data bytes (strip OP_RETURN opcode AND push operation)
-      const opReturnData = extractOpReturnData(scriptHex);
+      const opReturnData = extractOpReturnPayload(scriptHex) ?? '';
       outputs.push({
         index: i,
         value,

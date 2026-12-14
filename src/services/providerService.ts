@@ -459,6 +459,11 @@ export function createProviderService(): ProviderService {
           if (!activeAddress || !activeWallet) {
             throw walletLocked();
           }
+          // A hardware wallet signs from a PSBT, which a bare transaction does not carry: refuse
+          // here rather than open an approval that can only fail at the last step.
+          if (activeWallet.type === 'hardware') {
+            throw invalidParams('The active wallet signs PSBTs only: send this transaction with xcp_signPsbt');
+          }
 
           return await runSignFlow({
             origin,

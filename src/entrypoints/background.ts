@@ -1,8 +1,8 @@
 import { setBroadcastSettledListener } from '@/core/bitcoin/transactionBroadcaster';
 import { setApiCacheBacking } from '@/core/counterparty/apiCache';
 import { setSourcePubkeyProvider } from '@/core/counterparty/sourcePubkeyProvider';
+import { setKnownZeldOutpointSource } from '@/core/zeld/protection';
 import { recordZeldReads } from '@/core/zeld/recordReads';
-import { setKnownZeldOutpointSource } from '@/core/zeld/signRequestZeld';
 import {
   checkSessionRecovery,
   expireSessionIfNeeded,

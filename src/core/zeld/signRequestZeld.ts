@@ -76,18 +76,6 @@ export interface ZeldLookupOptions extends Pick<AssessZeldExposureOptions, 'fetc
   packageParents?: ReadonlyMap<string, ZeldPackageParent>;
 }
 
-type KnownOutpointSource = (address: string) => KnownZeldOutpoint[] | Promise<KnownZeldOutpoint[]>;
-let knownOutpointSource: KnownOutpointSource | null = null;
-
-/**
- * Where the wallet's own ZELD record is read from. The background installs this once from its
- * composition root; without it (tests, other contexts) an indexer outage falls back to the txid
- * heuristic alone.
- */
-export function setKnownZeldOutpointSource(source: KnownOutpointSource | null): void {
-  knownOutpointSource = source;
-}
-
 const ZELD_PREFIX = '5a454c44';
 
 /** Base sighash type: ALL, NONE or SINGLE. Taproot's default (0) is ALL. */
@@ -226,7 +214,6 @@ async function classifySignedInputs(input: ZeldSignRequestInput, options: ZeldLo
   const fromIndexer = Promise.all([...byAddress].map(async ([address, spent]) => {
     const classified = await classifyZeldOutpoints(spent, address, {
       ...options,
-      knownOutpoints: options.knownOutpoints ?? knownOutpointSource ?? undefined,
     });
     const bearingSet = new Set(classified.bearing.map(outpoint => outpoint.toLowerCase()));
     const uncheckedSet = new Set((classified.unchecked ?? []).map(outpoint => outpoint.toLowerCase()));

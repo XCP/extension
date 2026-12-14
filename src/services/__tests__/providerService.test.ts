@@ -2727,6 +2727,18 @@ describe('ProviderService', () => {
       expect(signFlow.beginSignFlow).not.toHaveBeenCalled();
     });
 
+    it('refuses a bare transaction for a hardware wallet before opening an approval', async () => {
+      connect();
+      vi.mocked(walletService.getWalletService)().getActiveWallet = vi.fn().mockResolvedValue({
+        id: 'trezor', name: 'Trezor', type: 'hardware', addressFormat: 'p2wpkh', addressCount: 1, addresses: [],
+      });
+      const answer = await seen(providerService.handleRequest(origin, 'xcp_signTransaction', [{ hex: '0200' }]));
+      expect(answer).toEqual({
+        code: -32602, message: 'The active wallet signs PSBTs only: send this transaction with xcp_signPsbt',
+      });
+      expect(signFlow.beginSignFlow).not.toHaveBeenCalled();
+    });
+
     it('tells the site the request expired (4001) when nobody unlocks in time', async () => {
       vi.useFakeTimers();
       vi.mocked(walletService.getWalletService)().isKeychainUnlocked = vi.fn().mockResolvedValue(false);
