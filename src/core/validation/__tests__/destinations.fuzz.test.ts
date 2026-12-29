@@ -3,7 +3,7 @@
  * Tests multi-destination validation, parsing, and limits
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   areDestinationsComplete,
@@ -34,8 +34,8 @@ const destinationArb = (addressArb: fc.Arbitrary<string>) =>
 
 describe('Destinations Validation Fuzz Tests', () => {
   describe('validateDestinations', () => {
-    it('should handle arbitrary destination arrays without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary destination arrays without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.array(
             fc.record({
@@ -60,8 +60,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should validate arrays of valid addresses', () => {
-      fc.assert(
+    it('should validate arrays of valid addresses', async () => {
+      await fc.assert(
         fc.property(
           fc.array(destinationArb(validAddressArb), { minLength: 1, maxLength: 10 })
             .filter(dests => {
@@ -80,8 +80,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should detect duplicate addresses', () => {
-      fc.assert(
+    it('should detect duplicate addresses', async () => {
+      await fc.assert(
         fc.property(
           validAddressArb,
           fc.integer({ min: 0, max: 100 }),
@@ -142,8 +142,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       expect(result.isValid).toBe(false);
     });
 
-    it('should handle mixed valid and invalid addresses', () => {
-      fc.assert(
+    it('should handle mixed valid and invalid addresses', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(validAddressArb, fc.string({ maxLength: 20 })),
           ([validAddress, randomString]) => {
@@ -200,8 +200,8 @@ describe('Destinations Validation Fuzz Tests', () => {
   });
 
   describe('areDestinationsComplete', () => {
-    it('should handle arbitrary destination arrays without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary destination arrays without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.array(
             fc.record({
@@ -223,8 +223,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should return true when all destinations have addresses', () => {
-      fc.assert(
+    it('should return true when all destinations have addresses', async () => {
+      await fc.assert(
         fc.property(
           fc.array(destinationArb(validAddressArb), { minLength: 1, maxLength: 10 }),
           (destinations) => {
@@ -253,8 +253,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       });
     });
 
-    it('should handle whitespace-only addresses correctly', () => {
-      fc.assert(
+    it('should handle whitespace-only addresses correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.constantFrom(' ', '\t', '\n', '\r'), { minLength: 0, maxLength: 10 }).map(arr => arr.join('')),
           (whitespace: string) => {
@@ -268,8 +268,8 @@ describe('Destinations Validation Fuzz Tests', () => {
   });
 
   describe('validateDestinationCount', () => {
-    it('should handle arbitrary numbers without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary numbers without crashing', async () => {
+      await fc.assert(
         fc.property(fc.integer(), (count) => {
           expect(() => {
             validateDestinationCount(count);
@@ -283,8 +283,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should accept valid counts (1-1000)', () => {
-      fc.assert(
+    it('should accept valid counts (1-1000)', async () => {
+      await fc.assert(
         fc.property(fc.integer({ min: 1, max: 1000 }), (count) => {
           const result = validateDestinationCount(count);
           expect(result.isValid).toBe(true);
@@ -294,8 +294,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject zero and negative counts', () => {
-      fc.assert(
+    it('should reject zero and negative counts', async () => {
+      await fc.assert(
         fc.property(fc.integer({ max: 0 }), (count) => {
           const result = validateDestinationCount(count);
           expect(result.isValid).toBe(false);
@@ -305,8 +305,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject counts over 1000', () => {
-      fc.assert(
+    it('should reject counts over 1000', async () => {
+      await fc.assert(
         fc.property(fc.integer({ min: 1001, max: 100000 }), (count) => {
           const result = validateDestinationCount(count);
           expect(result.isValid).toBe(false);
@@ -326,8 +326,8 @@ describe('Destinations Validation Fuzz Tests', () => {
   });
 
   describe('parseMultiLineDestinations', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(fc.string(), (text) => {
           expect(() => {
             parseMultiLineDestinations(text);
@@ -340,8 +340,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       );
     });
 
-    it('should split on newlines correctly', () => {
-      fc.assert(
+    it('should split on newlines correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.string({ minLength: 1 }).filter(s => s.trim().length > 0), {
             minLength: 1,
@@ -428,8 +428,8 @@ describe('Destinations Validation Fuzz Tests', () => {
   });
 
   describe('isMPMASupported', () => {
-    it('should handle arbitrary asset names without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary asset names without crashing', async () => {
+      await fc.assert(
         fc.property(fc.string(), (asset) => {
           expect(() => {
             isMPMASupported(asset);
@@ -488,8 +488,8 @@ describe('Destinations Validation Fuzz Tests', () => {
       expect(() => validateDestinations(destinations)).not.toThrow();
     });
 
-    it('should maintain consistency across multiple calls', () => {
-      fc.assert(
+    it('should maintain consistency across multiple calls', async () => {
+      await fc.assert(
         fc.property(
           fc.array(
             fc.record({

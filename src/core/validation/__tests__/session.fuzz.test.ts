@@ -3,7 +3,7 @@
  * Tests wallet ID, secret, timeout, and secret-count validation
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   assertSecretLimit,
@@ -24,8 +24,8 @@ const validWalletIdArb: fc.Arbitrary<string> = fc.array(hexCharArb, { minLength:
 
 describe('Session Validation Fuzz Tests', () => {
   describe('validateWalletId', () => {
-    it('should accept valid SHA-256 wallet IDs', () => {
-      fc.assert(
+    it('should accept valid SHA-256 wallet IDs', async () => {
+      await fc.assert(
         fc.property(validWalletIdArb, (walletId) => {
           expect(() => validateWalletId(walletId)).not.toThrow();
         }),
@@ -33,7 +33,7 @@ describe('Session Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject non-hex strings', () => {
+    it('should reject non-hex strings', async () => {
       // Generate a 64-char string with at least one non-hex char
       // by inserting a non-hex char at a random position in a hex string
       const nonHexChar = fc.constantFrom(...'ghijklmnopqrstuvwxyzGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()'.split(''));
@@ -47,7 +47,7 @@ describe('Session Validation Fuzz Tests', () => {
         return result.join('');
       });
 
-      fc.assert(
+      await fc.assert(
         fc.property(invalidIdArb, (invalidId) => {
           expect(() => validateWalletId(invalidId)).toThrow('Invalid wallet ID format');
         }),
@@ -55,13 +55,13 @@ describe('Session Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject wrong-length strings', () => {
+    it('should reject wrong-length strings', async () => {
       // Create a hex string of variable length that's not 64 characters
       const wrongLengthHexArb = fc.integer({ min: 1, max: MAX_WALLET_ID_LENGTH - 1 })
         .filter(len => len !== 64)
         .chain(len => fc.array(hexCharArb, { minLength: len, maxLength: len }).map(arr => arr.join('')));
 
-      fc.assert(
+      await fc.assert(
         fc.property(
           wrongLengthHexArb,
           (wrongLength: string) => {
@@ -74,8 +74,8 @@ describe('Session Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject IDs exceeding max length', () => {
-      fc.assert(
+    it('should reject IDs exceeding max length', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: MAX_WALLET_ID_LENGTH + 1, maxLength: MAX_WALLET_ID_LENGTH + 100 }),
           (longId) => {
@@ -129,8 +129,8 @@ describe('Session Validation Fuzz Tests', () => {
   });
 
   describe('validateSecret', () => {
-    it('should accept valid non-empty secrets', () => {
-      fc.assert(
+    it('should accept valid non-empty secrets', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: MAX_SECRET_LENGTH }),
           (secret) => {
@@ -145,8 +145,8 @@ describe('Session Validation Fuzz Tests', () => {
       expect(() => validateSecret('')).toThrow('Secret cannot be empty');
     });
 
-    it('should reject secrets exceeding max length', () => {
-      fc.assert(
+    it('should reject secrets exceeding max length', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: MAX_SECRET_LENGTH + 1, maxLength: MAX_SECRET_LENGTH + 100 }),
           (longSecret) => {
@@ -187,8 +187,8 @@ describe('Session Validation Fuzz Tests', () => {
       });
     });
 
-    it('should handle typical mnemonic phrases', () => {
-      fc.assert(
+    it('should handle typical mnemonic phrases', async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.constantFrom(
             'abandon', 'ability', 'able', 'about', 'above', 'absent',
@@ -205,8 +205,8 @@ describe('Session Validation Fuzz Tests', () => {
   });
 
   describe('validateTimeout', () => {
-    it('should accept valid timeouts', () => {
-      fc.assert(
+    it('should accept valid timeouts', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: MIN_TIMEOUT_MS, max: MAX_TIMEOUT_MS }),
           (timeout) => {
@@ -217,8 +217,8 @@ describe('Session Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject timeouts below minimum', () => {
-      fc.assert(
+    it('should reject timeouts below minimum', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: MIN_TIMEOUT_MS - 1 }),
           (timeout) => {
@@ -229,8 +229,8 @@ describe('Session Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject timeouts above maximum', () => {
-      fc.assert(
+    it('should reject timeouts above maximum', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: MAX_TIMEOUT_MS + 1, max: MAX_TIMEOUT_MS * 2 }),
           (timeout) => {
@@ -262,8 +262,8 @@ describe('Session Validation Fuzz Tests', () => {
       expect(() => validateTimeout(MAX_TIMEOUT_MS + 1)).toThrow();
     });
 
-    it('should reject negative timeouts', () => {
-      fc.assert(
+    it('should reject negative timeouts', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: -1000000, max: -1 }),
           (timeout) => {
@@ -276,8 +276,8 @@ describe('Session Validation Fuzz Tests', () => {
   });
 
   describe('validateSessionMetadata', () => {
-    it('should accept valid metadata', () => {
-      fc.assert(
+    it('should accept valid metadata', async () => {
+      await fc.assert(
         fc.property(
           fc.record({
             unlockedAt: fc.integer({ min: 1 }),
@@ -342,8 +342,8 @@ describe('Session Validation Fuzz Tests', () => {
   });
 
   describe('assertSecretLimit', () => {
-    it('should allow new secrets under limit', () => {
-      fc.assert(
+    it('should allow new secrets under limit', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: MAX_STORED_SECRETS - 1 }),
           validWalletIdArb,

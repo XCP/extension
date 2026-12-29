@@ -3,7 +3,7 @@
  * Tests private key format validation with random inputs
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   containsDangerousChars,
@@ -28,8 +28,8 @@ const alphaNumString = (min: number, max: number) => fc.array(alphaNumChar, { mi
 
 describe('Private Key Validation Fuzz Tests', () => {
   describe('validatePrivateKeyFormat', () => {
-    it('should handle arbitrary string inputs without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary string inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -46,8 +46,8 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should accept valid 64-char hex private keys', () => {
-      fc.assert(
+    it('should accept valid 64-char hex private keys', async () => {
+      await fc.assert(
         fc.property(
           hexString(64),
           (hex) => {
@@ -60,8 +60,8 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject hex keys with 0x prefix', () => {
-      fc.assert(
+    it('should reject hex keys with 0x prefix', async () => {
+      await fc.assert(
         fc.property(
           hexString(64),
           (hex) => {
@@ -75,8 +75,8 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject hex keys with wrong length', () => {
-      fc.assert(
+    it('should reject hex keys with wrong length', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             hexStringRange(1, 63),
@@ -98,10 +98,10 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject formula injection attempts', () => {
+    it('should reject formula injection attempts', async () => {
       const injectionPrefixes = ['=', '@', '+', '-'];
       
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.constantFrom(...injectionPrefixes),
@@ -144,11 +144,11 @@ describe('Private Key Validation Fuzz Tests', () => {
       });
     });
 
-    it('should accept valid WIF formats', () => {
+    it('should accept valid WIF formats', async () => {
       // Valid WIF formats start with specific characters and have specific lengths
       const wifPrefixes = ['5', 'K', 'L']; // Mainnet WIF prefixes
       
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.constantFrom(...wifPrefixes),
@@ -168,8 +168,8 @@ describe('Private Key Validation Fuzz Tests', () => {
   });
 
   describe('sanitizePrivateKey', () => {
-    it('should handle arbitrary inputs without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -185,8 +185,8 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should remove whitespace and normalize', () => {
-      fc.assert(
+    it('should remove whitespace and normalize', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string({ minLength: 1, maxLength: 100 }),
@@ -206,11 +206,11 @@ describe('Private Key Validation Fuzz Tests', () => {
   });
 
   describe('containsDangerousChars', () => {
-    it('should detect dangerous control characters', () => {
+    it('should detect dangerous control characters', async () => {
       // The function checks for control characters (\x00-\x08, \x0B, \x0C, \x0E-\x1F, \x7F)
       const dangerousChars = ['\x00', '\x01', '\x07', '\x0B', '\x0C', '\x0E', '\x1F', '\x7F'];
       
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.tuple(
             alphaNumString(0, 50),  // Safe prefix
@@ -227,8 +227,8 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should accept safe characters', () => {
-      fc.assert(
+    it('should accept safe characters', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             hexStringRange(0, 100),
@@ -245,8 +245,8 @@ describe('Private Key Validation Fuzz Tests', () => {
   });
 
   describe('validatePrivateKeyLength', () => {
-    it('should validate key length', () => {
-      fc.assert(
+    it('should validate key length', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 0, maxLength: 200 }),
           (str) => {
@@ -273,8 +273,8 @@ describe('Private Key Validation Fuzz Tests', () => {
   });
 
   describe('detectPrivateKeyFormat', () => {
-    it('should detect hex format', () => {
-      fc.assert(
+    it('should detect hex format', async () => {
+      await fc.assert(
         fc.property(
           hexString(64),
           (hex) => {
@@ -286,11 +286,11 @@ describe('Private Key Validation Fuzz Tests', () => {
       );
     });
 
-    it('should detect WIF format by prefix', () => {
+    it('should detect WIF format by prefix', async () => {
       const wifPrefixes = ['5', 'K', 'L'];
       
-      wifPrefixes.forEach(prefix => {
-        fc.assert(
+      for (const prefix of wifPrefixes) {
+        await fc.assert(
           fc.property(
             fc.oneof(base58String(50), base58String(51)),
             (suffix) => {
@@ -301,11 +301,11 @@ describe('Private Key Validation Fuzz Tests', () => {
           ),
           { numRuns: 10 }
         );
-      });
+      }
     });
 
-    it('should return unknown for invalid formats', () => {
-      fc.assert(
+    it('should return unknown for invalid formats', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             fc.string({ minLength: 1, maxLength: 30 }),

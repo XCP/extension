@@ -3,7 +3,7 @@
  * Tests address validation with various inputs including edge cases and malicious inputs
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { 
   isValidBitcoinAddress, 
@@ -144,8 +144,8 @@ describe('Bitcoin Address Validation Fuzz Tests', () => {
     });
 
     // Fast-check property-based testing with reduced iterations
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -167,8 +167,8 @@ describe('Bitcoin Address Validation Fuzz Tests', () => {
     });
 
     // Test with injection patterns using fast-check
-    it('should reject addresses with injection patterns', () => {
-      fc.assert(
+    it('should reject addresses with injection patterns', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 10 }).map(s => 
             '1A1zP1eP5QGefi2D' + s + 'MPTfTL5SLmv7DivfNa'
@@ -256,8 +256,8 @@ describe('Bitcoin Address Validation Fuzz Tests', () => {
     });
 
     // Consistency test
-    it('should be consistent across multiple calls', () => {
-      fc.assert(
+    it('should be consistent across multiple calls', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ maxLength: 100 }),
           (input) => {

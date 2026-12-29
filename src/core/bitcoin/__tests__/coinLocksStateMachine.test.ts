@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   COIN_LOCK_EXPIRY_GRACE_SECONDS,
@@ -276,7 +276,7 @@ class AdvanceClockCmd implements fc.Command<RefModel, RealSystem> {
 }
 
 describe('coinLocks stateful security model', () => {
-  it('preserves manual locks, cross-origin isolation, durable signatures, and review agreement across random interleavings', () => {
+  it('preserves manual locks, cross-origin isolation, durable signatures, and review agreement across random interleavings', async () => {
     const outpointArb = fc.constantFrom(...OUTPOINTS);
     const originArb = fc.constantFrom(...ORIGINS);
     const commandsArb = fc.commands(
@@ -296,7 +296,7 @@ describe('coinLocks stateful security model', () => {
       { maxCommands: 25 },
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(commandsArb, (cmds) => {
         const setup = () => ({
           model: { coins: new Map<string, RefCoin>() },

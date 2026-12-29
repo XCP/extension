@@ -66,7 +66,7 @@ tests from a run. `node scripts/e2e.mjs run 1/4 --list` lists an individual shar
 
 ### Checking test order dependencies
 
-Playwright (pinned to 1.66.0) can shuffle a focused run without adding another full CI run. After building,
+Playwright (pinned to 1.66.1) can shuffle a focused run without adding another full CI run. After building,
 pass `--shuffle` to exercise a different order, or supply a seed to reproduce that order:
 
 ```bash

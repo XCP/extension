@@ -83,8 +83,8 @@ describe('Private Key Validation Security Tests', () => {
     });
 
     // Fuzz testing for various edge cases
-    it('should handle random invalid inputs safely', () => {
-      fc.assert(fc.property(
+    it('should handle random invalid inputs safely', async () => {
+      await fc.assert(fc.property(
         fc.string({ minLength: 1, maxLength: 100 })
           .filter(s => !/^[0-9a-fA-F]{64}$/.test(s.trim()) && !/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(s.trim())),
         (invalidInput) => {
@@ -107,8 +107,8 @@ describe('Private Key Validation Security Tests', () => {
     });
 
     // Fuzz test for potential injection attempts
-    it('should reject all formula injection patterns', () => {
-      fc.assert(fc.property(
+    it('should reject all formula injection patterns', async () => {
+      await fc.assert(fc.property(
         fc.oneof(
           fc.string({ minLength: 1 }).map(s => '=' + s),
           fc.string({ minLength: 1 }).map(s => '@' + s),
@@ -129,8 +129,8 @@ describe('Private Key Validation Security Tests', () => {
       expect(sanitizePrivateKey(withWhitespace)).toBe('test');
     });
 
-    it('should handle various whitespace characters', () => {
-      fc.assert(fc.property(
+    it('should handle various whitespace characters', async () => {
+      await fc.assert(fc.property(
         fc.string(),
         fc.string({ minLength: 1 }),
         fc.string(),
@@ -158,8 +158,8 @@ describe('Private Key Validation Security Tests', () => {
     });
 
     // Fuzz test for control character detection
-    it('should detect all control characters', () => {
-      fc.assert(fc.property(
+    it('should detect all control characters', async () => {
+      await fc.assert(fc.property(
         fc.string(),
         fc.integer({ min: 0, max: 31 }).filter(x => x !== 9 && x !== 10 && x !== 13), // Exclude tab, LF, CR
         fc.string(),
@@ -205,8 +205,8 @@ describe('Private Key Validation Security Tests', () => {
     });
 
     // Fuzz test for length validation
-    it('should correctly validate all possible lengths', () => {
-      fc.assert(fc.property(
+    it('should correctly validate all possible lengths', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 0, max: 2000 }),
         (length) => {
           const input = 'a'.repeat(length);
@@ -246,8 +246,8 @@ describe('Private Key Validation Security Tests', () => {
     });
 
     // Fuzz test for format detection
-    it('should correctly classify random inputs', () => {
-      fc.assert(fc.property(
+    it('should correctly classify random inputs', async () => {
+      await fc.assert(fc.property(
         fc.string({ minLength: 1, maxLength: 100 }),
         (input) => {
           const result = detectPrivateKeyFormat(input);

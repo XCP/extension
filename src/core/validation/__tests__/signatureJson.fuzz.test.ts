@@ -3,7 +3,7 @@
  * Tests for malformed input, boundary conditions, and security edge cases
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   parseAndValidateSignatureJson,
@@ -14,8 +14,8 @@ import {
 
 describe('signatureJson fuzz tests', () => {
   describe('validateJsonText', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (text) => {
@@ -32,7 +32,7 @@ describe('signatureJson fuzz tests', () => {
       );
     });
 
-    it('should handle unicode and special character strings safely', () => {
+    it('should handle unicode and special character strings safely', async () => {
       // Test with various string types including unicode
       const specialStrings = [
         '测试文件',
@@ -52,7 +52,7 @@ describe('signatureJson fuzz tests', () => {
       });
 
       // Also run property-based tests with random strings
-      fc.assert(
+      await fc.assert(
         fc.property(
           fc.string(),
           (text) => {
@@ -67,8 +67,8 @@ describe('signatureJson fuzz tests', () => {
   });
 
   describe('validateSignatureJson', () => {
-    it('should handle arbitrary objects without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary objects without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.anything(),
           (data) => {
@@ -85,8 +85,8 @@ describe('signatureJson fuzz tests', () => {
       );
     });
 
-    it('should handle deeply nested objects', () => {
-      fc.assert(
+    it('should handle deeply nested objects', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 1, max: 20 }),
           (depth) => {
@@ -114,8 +114,8 @@ describe('signatureJson fuzz tests', () => {
       );
     });
 
-    it('should handle arrays of various types in fields', () => {
-      fc.assert(
+    it('should handle arrays of various types in fields', async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.anything(), { minLength: 0, maxLength: 10 }),
           (arr) => {
@@ -137,8 +137,8 @@ describe('signatureJson fuzz tests', () => {
       );
     });
 
-    it('should handle objects with many random extra fields', () => {
-      fc.assert(
+    it('should handle objects with many random extra fields', async () => {
+      await fc.assert(
         fc.property(
           fc.dictionary(fc.string(), fc.anything()),
           (extraFields) => {
@@ -167,8 +167,8 @@ describe('signatureJson fuzz tests', () => {
       );
     });
 
-    it('should handle strings of varying lengths in all fields', () => {
-      fc.assert(
+    it('should handle strings of varying lengths in all fields', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 0, maxLength: SIGNATURE_JSON_LIMITS.MAX_MESSAGE_LENGTH + 100 }),
           fc.string({ minLength: 0, maxLength: SIGNATURE_JSON_LIMITS.MAX_ADDRESS_LENGTH + 100 }),
@@ -286,8 +286,8 @@ describe('signatureJson fuzz tests', () => {
   });
 
   describe('parseAndValidateSignatureJson', () => {
-    it('should handle arbitrary JSON-like strings', () => {
-      fc.assert(
+    it('should handle arbitrary JSON-like strings', async () => {
+      await fc.assert(
         fc.property(
           fc.json(),
           (jsonString) => {
@@ -331,8 +331,8 @@ describe('signatureJson fuzz tests', () => {
       });
     });
 
-    it('should handle valid JSON with invalid structure', () => {
-      fc.assert(
+    it('should handle valid JSON with invalid structure', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             fc.integer(),

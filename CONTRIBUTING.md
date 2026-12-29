@@ -12,10 +12,10 @@ XCP Wallet is a Manifest V3 extension built for Chrome (Chromium) only.
 
 ## Setup
 
-Use Node 26.13.0 and npm 12.2.2 (`.nvmrc` and `package.json` pin the toolchain CI uses).
+Use Node 26.15.1 and npm 12.2.3 (`.nvmrc` and `package.json` pin the toolchain CI uses).
 
 ```bash
-npm install --global npm@12.2.2 --ignore-scripts
+npm install --global npm@12.2.3 --ignore-scripts
 npm install        # plain install: never --legacy-peer-deps, it prunes @testing-library/dom
 ```
 
@@ -39,12 +39,12 @@ npm run check:lockfile
 **Regenerate the lockfile with Linux npm.** npm on Windows drops platform-specific optional
 entries (such as `@emnapi/core`, `@emnapi/runtime` and `@emnapi/wasi-threads`) that CI's Linux
 `npm ci` requires, and every CI job then fails with "Missing: ... from lock file". Start from
-`main`'s lock, make the `package.json` change, and regenerate it in a `node:26.13.0` container:
+`main`'s lock, make the `package.json` change, and regenerate it in a `node:26.15.1` container:
 
 ```bash
 tar cf - package.json package-lock.json \
-  | docker run --rm -i node:26.13.0 sh -c 'mkdir /app && cd /app && tar xf - \
-      && npm install --global npm@12.2.2 --ignore-scripts >&2 \
+  | docker run --rm -i node:26.15.1 sh -c 'mkdir /app && cd /app && tar xf - \
+      && npm install --global npm@12.2.3 --ignore-scripts >&2 \
       && npm install --package-lock-only --ignore-scripts >&2 \
       && npm ci --ignore-scripts >&2 \
       && cat package-lock.json' > package-lock.new.json

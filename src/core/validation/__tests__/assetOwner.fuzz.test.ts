@@ -3,7 +3,7 @@
  * Tests asset name detection and lookup trigger logic
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   looksLikeAssetName,
@@ -22,8 +22,8 @@ const _validNumericAssetArb = fc.integer({ min: 0, max: 999999999 })
 
 describe('Asset Owner Validation Fuzz Tests', () => {
   describe('looksLikeAssetName', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(fc.string(), (input) => {
           expect(() => looksLikeAssetName(input)).not.toThrow();
           const result = looksLikeAssetName(input);
@@ -33,8 +33,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
       );
     });
 
-    it('should accept valid ASSET.xcp format', () => {
-      fc.assert(
+    it('should accept valid ASSET.xcp format', async () => {
+      await fc.assert(
         fc.property(validParentAssetArb, (parentAsset) => {
           const assetName = `${parentAsset}.xcp`;
           expect(looksLikeAssetName(assetName)).toBe(true);
@@ -51,8 +51,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
       });
     });
 
-    it('should reject strings not ending in .xcp', () => {
-      fc.assert(
+    it('should reject strings not ending in .xcp', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => !s.toLowerCase().endsWith('.xcp')),
           (input) => {
@@ -153,8 +153,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
   });
 
   describe('shouldTriggerAssetLookup', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(fc.string(), (input) => {
           expect(() => shouldTriggerAssetLookup(input)).not.toThrow();
           const result = shouldTriggerAssetLookup(input);
@@ -164,8 +164,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
       );
     });
 
-    it('should trigger for valid ASSET.xcp format', () => {
-      fc.assert(
+    it('should trigger for valid ASSET.xcp format', async () => {
+      await fc.assert(
         fc.property(validParentAssetArb, (parentAsset) => {
           const assetName = `${parentAsset}.xcp`;
           expect(shouldTriggerAssetLookup(assetName)).toBe(true);
@@ -174,8 +174,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
       );
     });
 
-    it('should not trigger for short strings', () => {
-      fc.assert(
+    it('should not trigger for short strings', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ maxLength: 7 }),
           (short) => {
@@ -234,8 +234,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
   });
 
   describe('Consistency tests', () => {
-    it('should return consistent results for same input', () => {
-      fc.assert(
+    it('should return consistent results for same input', async () => {
+      await fc.assert(
         fc.property(fc.string({ maxLength: 100 }), (input) => {
           const result1 = looksLikeAssetName(input);
           const result2 = looksLikeAssetName(input);
@@ -245,8 +245,8 @@ describe('Asset Owner Validation Fuzz Tests', () => {
       );
     });
 
-    it('looksLikeAssetName and shouldTriggerAssetLookup should be consistent', () => {
-      fc.assert(
+    it('looksLikeAssetName and shouldTriggerAssetLookup should be consistent', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 8, maxLength: 50 }),
           (input) => {

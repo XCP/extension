@@ -3,7 +3,7 @@
  * Tests REAL validation logic
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   getMemoByteLength,
@@ -17,8 +17,8 @@ import {
 
 describe('Memo Validation Fuzz Tests', () => {
   describe('isHexMemo', () => {
-    it('should correctly identify hex strings', () => {
-      fc.assert(
+    it('should correctly identify hex strings', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => /^[0-9a-fA-F]*$/.test(s) && s.length > 0),
           (hex) => {
@@ -38,8 +38,8 @@ describe('Memo Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject non-hex strings', () => {
-      fc.assert(
+    it('should reject non-hex strings', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => {
             const trimmed = s.trim();
@@ -80,8 +80,8 @@ describe('Memo Validation Fuzz Tests', () => {
   });
 
   describe('stripHexPrefix', () => {
-    it('should strip hex prefixes correctly', () => {
-      fc.assert(
+    it('should strip hex prefixes correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => /^[0-9a-fA-F]*$/.test(s) && s.length > 0),
           (hex) => {
@@ -102,8 +102,8 @@ describe('Memo Validation Fuzz Tests', () => {
   });
 
   describe('validateMemoLength', () => {
-    it('should validate hex memo lengths correctly', () => {
-      fc.assert(
+    it('should validate hex memo lengths correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string().filter(s => /^[0-9a-fA-F]*$/.test(s) && s.length > 0),
@@ -121,8 +121,8 @@ describe('Memo Validation Fuzz Tests', () => {
       );
     });
 
-    it('should validate text memo lengths with UTF-8', () => {
-      fc.assert(
+    it('should validate text memo lengths with UTF-8', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -157,8 +157,8 @@ describe('Memo Validation Fuzz Tests', () => {
   });
 
   describe('getMemoByteLength', () => {
-    it('should calculate hex byte length correctly', () => {
-      fc.assert(
+    it('should calculate hex byte length correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.uint8Array({ maxLength: 100 }),
           (bytes) => {
@@ -174,8 +174,8 @@ describe('Memo Validation Fuzz Tests', () => {
       );
     });
 
-    it('should calculate text byte length correctly', () => {
-      fc.assert(
+    it('should calculate text byte length correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (text) => {
@@ -191,8 +191,8 @@ describe('Memo Validation Fuzz Tests', () => {
   });
 
   describe('validateMemo', () => {
-    it('should validate memos comprehensively', () => {
-      fc.assert(
+    it('should validate memos comprehensively', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (memo) => {
@@ -215,8 +215,8 @@ describe('Memo Validation Fuzz Tests', () => {
       );
     });
 
-    it('should enforce max byte limits', () => {
-      fc.assert(
+    it('should enforce max byte limits', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -270,8 +270,8 @@ describe('Memo Validation Fuzz Tests', () => {
   });
 
   describe('hexToText and textToHex', () => {
-    it('should round-trip correctly', () => {
-      fc.assert(
+    it('should round-trip correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (text) => {
@@ -285,8 +285,8 @@ describe('Memo Validation Fuzz Tests', () => {
       );
     });
 
-    it('should handle binary data', () => {
-      fc.assert(
+    it('should handle binary data', async () => {
+      await fc.assert(
         fc.property(
           fc.uint8Array({ maxLength: 100 }),
           (bytes) => {
@@ -355,8 +355,8 @@ describe('Memo Validation Fuzz Tests', () => {
       expect(elapsed).toBeLessThan(50);
     });
 
-    it('should maintain consistency', () => {
-      fc.assert(
+    it('should maintain consistency', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (memo) => {

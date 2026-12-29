@@ -334,8 +334,8 @@ describe('Button', () => {
   });
 
   describe('Property-based Testing', () => {
-    it('should handle various text content correctly', () => {
-      fc.assert(
+    it('should handle various text content correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 50 }).filter(s => s.trim().length > 0),
           (text: string) => {
@@ -358,8 +358,8 @@ describe('Button', () => {
       );
     });
 
-    it('should handle various color and variant combinations', () => {
-      fc.assert(
+    it('should handle various color and variant combinations', async () => {
+      await fc.assert(
         fc.property(
           fc.constantFrom('blue', 'gray', 'green', 'red'),
           fc.constantFrom('solid', 'transparent', 'icon', 'header', 'menu', 'menu-item', 'input'),

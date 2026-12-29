@@ -3,15 +3,15 @@
  * Tests fee rate validation, calculation, and related functions with random inputs
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { formatFee } from '@/core/format';
 import { MAX_FEE_RATE, validateFeeRate } from '@/core/validation/fee';
 
 describe('Fee Validation Fuzz Tests', () => {
   describe('validateFeeRate', () => {
-    it('should handle arbitrary inputs without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(fc.string(), fc.float(), fc.integer()),
           (input) => {
@@ -28,8 +28,8 @@ describe('Fee Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject negative fee rates', () => {
-      fc.assert(
+    it('should reject negative fee rates', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: Math.fround(-10000), max: Math.fround(-0.01), noNaN: true }),
           (feeRate) => {
@@ -52,8 +52,8 @@ describe('Fee Validation Fuzz Tests', () => {
     const typedRate = (minHundredths: number, maxHundredths: number) =>
       fc.integer({ min: minHundredths, max: maxHundredths }).map(n => (n / 100).toFixed(2));
 
-    it('should enforce min and max limits', () => {
-      fc.assert(
+    it('should enforce min and max limits', async () => {
+      await fc.assert(
         fc.property(
           typedRate(1, 10_000_000).map(Number),
           (feeRate) => {
@@ -78,8 +78,8 @@ describe('Fee Validation Fuzz Tests', () => {
       );
     });
 
-    it('should add warning for high fees', () => {
-      fc.assert(
+    it('should add warning for high fees', async () => {
+      await fc.assert(
         fc.property(
           typedRate(10_100, MAX_FEE_RATE * 100).map(Number),
           (feeRate) => {
@@ -95,8 +95,8 @@ describe('Fee Validation Fuzz Tests', () => {
       );
     });
 
-    it('should refuse more than 8 decimals as a format error, never a silent rounding', () => {
-      fc.assert(
+    it('should refuse more than 8 decimals as a format error, never a silent rounding', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 1, max: 1000 }), fc.integer({ min: 9, max: 16 }),
           (whole, places) => {
@@ -128,8 +128,8 @@ describe('Fee Validation Fuzz Tests', () => {
   });
 
   describe('formatFee', () => {
-    it('should format fees correctly for display', () => {
-      fc.assert(
+    it('should format fees correctly for display', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: 100000000 }), // up to 1 BTC in sats
           (satoshis) => {
