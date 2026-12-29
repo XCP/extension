@@ -138,6 +138,8 @@ export interface HardwareSignResult {
 export interface HardwareMessageSignRequest {
   message: string;
   path: number[];
+  /** Whether this wallet was connected as a passphrase wallet. Off, the device is never asked for one. */
+  usePassphrase?: boolean;
 }
 
 /**
@@ -154,6 +156,8 @@ export interface HardwarePsbtSignRequest {
   inputPaths: Map<number, number[]>;
   /** Optional sighash types per input */
   sighashTypes?: number[];
+  /** Whether this wallet was connected as a passphrase wallet. Off, the device is never asked for one. */
+  usePassphrase?: boolean;
   /** Reconstruct and return a signed PSBT for the external provider contract. */
   resultFormat?: 'raw_transaction' | 'signed_psbt';
 }

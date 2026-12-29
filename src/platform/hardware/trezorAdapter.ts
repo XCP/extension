@@ -665,6 +665,8 @@ export class TrezorAdapter implements IHardwareWalletAdapter {
       path: request.path,
       message: request.message,
       coin: 'btc',
+      // The same passphrase choice the address was read with: a different one is a different wallet.
+      device: { useEmptyPassphrase: !request.usePassphrase },
     }));
 
     if (!result.success) {
@@ -708,7 +710,7 @@ export class TrezorAdapter implements IHardwareWalletAdapter {
   async signPsbt(request: HardwarePsbtSignRequest): Promise<HardwarePsbtSignResult> {
     this.ensureInitialized();
 
-    const { psbtHex, inputPaths, sighashTypes, resultFormat = 'raw_transaction' } = request;
+    const { psbtHex, inputPaths, sighashTypes, resultFormat = 'raw_transaction', usePassphrase = false } = request;
 
     const transaction = parsePSBT(psbtHex);
     // Build the SDK's transaction in parallel. This catches any script/amount normalization
@@ -887,6 +889,8 @@ export class TrezorAdapter implements IHardwareWalletAdapter {
       push: false,
       version: transaction.version,
       locktime: transaction.lockTime,
+      // The same passphrase choice the address was read with: a different one is a different wallet.
+      device: { useEmptyPassphrase: !usePassphrase },
     };
 
     const result = await this.callSuite(() => TrezorConnect.signTransaction(signRequest));

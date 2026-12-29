@@ -43,7 +43,7 @@ import {
 import { APPROVAL_WINDOW_FAILED_MESSAGE, PROVIDER_ERROR_CODES, ProviderError } from '@/core/rpcErrors';
 import { getSessionGeneration } from '@/platform/auth/sessionManager';
 import { analytics, classifyProviderErrorCategory } from '@/platform/fathom';
-import { continuationUnlockPath, openExtensionPopup, reusePopupWindow } from '@/platform/popup';
+import { continuationUnlockPath, focusPopupWindow, openExtensionPopup, type PopupWindow } from '@/platform/popup';
 import { beginSignFlow } from '@/platform/provider/signFlow';
 import { defineProxyServer } from '@/platform/proxy/server';
 import { keychainExists } from '@/platform/storage/walletStorage';
@@ -132,7 +132,18 @@ function watchWindowClosed(windowId: number, onClosed: () => void): () => void {
 }
 
 
+/** One unlock window, shared by every connect request that is waiting for the wallet to unlock. */
+interface PendingUnlock {
+  window: Promise<PopupWindow>;
+  /** Requests still waiting on it. The last to give up closes it. */
+  waiting: number;
+  /** Set by the first request to resume after unlock: it alone may continue in the window. */
+  taken: boolean;
+}
+
 export function createProviderService(): ProviderService {
+  let pendingUnlock: PendingUnlock | null = null;
+
   async function getAccounts(origin: string): Promise<string[]> {
     const walletService = getWalletService();
     const connectionService = getConnectionService();
@@ -309,12 +320,26 @@ export function createProviderService(): ProviderService {
 
           const isUnlocked = await walletService.isKeychainUnlocked();
           if (!isUnlocked) {
-            const requestId = generateRequestId(`${origin}-unlock`);
-
-            // Open the regular popup - it shows the unlock screen. After unlock the connection
-            // approval continues in this same window rather than opening a second one; the marked
-            // path tells the unlock screen to wait for that instead of going home.
-            const unlockWindow = await openExtensionPopup(continuationUnlockPath(requestId));
+            // One unlock window at a time: a request that finds one open waits on it with the rest.
+            // After unlock the connection approval continues in that window rather than opening
+            // another; the marked path tells the unlock screen to wait for that instead of going home.
+            const joined = pendingUnlock;
+            const unlock: PendingUnlock = joined ?? {
+              window: openExtensionPopup(continuationUnlockPath(generateRequestId(`${origin}-unlock`))),
+              waiting: 0,
+              taken: false,
+            };
+            pendingUnlock = unlock;
+            const retire = () => { if (pendingUnlock === unlock) pendingUnlock = null; };
+            unlock.waiting += 1;
+            let unlockWindow: PopupWindow;
+            try {
+              unlockWindow = await unlock.window;
+            } catch (error) {
+              retire();
+              throw error;
+            }
+            if (joined) void focusPopupWindow(unlockWindow.id);
 
             return await new Promise((resolve, reject) => {
               let settled = false;
@@ -324,32 +349,37 @@ export function createProviderService(): ProviderService {
                 if (timeout) clearTimeout(timeout);
                 stopWatchingWindow();
                 eventEmitterService.off('wallet-unlocked', handleUnlock);
+                unlock.waiting -= 1;
               };
 
               const handleUnlock = async () => {
                 if (settled) return;
                 settled = true;
                 cleanup();
+                retire();
+                const ownsWindow = !unlock.taken;
+                unlock.taken = true;
 
                 const nowUnlocked = await walletService.isKeychainUnlocked();
                 if (!nowUnlocked) {
+                  if (ownsWindow) void unlockWindow.close();
                   reject(new ProviderError(PROVIDER_ERROR_CODES.UNAUTHORIZED, 'Wallet still locked after unlock attempt'));
                   return;
                 }
 
-                // Continue with connection flow, in the window the user just unlocked
+                // Continue with connection flow, in the window the user just unlocked when it is ours
                 let continued = false;
                 try {
-                  resolve(await completeConnection(origin, pairedAddresses, undefined, {
+                  resolve(await completeConnection(origin, pairedAddresses, undefined, ownsWindow ? {
                     reuseWindowId: unlockWindow.id,
                     onReused: () => { continued = true; },
-                  }));
+                  } : {}));
                 } catch (error) {
                   reject(error);
                 } finally {
-                  // No approval took the window (already connected, or the flow failed first):
-                  // release the waiting unlock screen to the home page.
-                  if (!continued) void reusePopupWindow(unlockWindow.id, '#/index');
+                  // No approval took the window (already connected, or the flow failed first). It was
+                  // opened only for this unlock, so close it: left open, one piles up per auto-lock.
+                  if (ownsWindow && !continued) void unlockWindow.close();
                 }
               };
 
@@ -357,6 +387,10 @@ export function createProviderService(): ProviderService {
                 if (settled) return;
                 settled = true;
                 cleanup();
+                if (unlock.waiting === 0) {
+                  retire();
+                  void unlockWindow.close();
+                }
                 reject(expired('Unlock timeout - please try again'));
               }, 5 * 60 * 1000); // 5 minute timeout
 
@@ -364,6 +398,7 @@ export function createProviderService(): ProviderService {
                 if (settled) return;
                 settled = true;
                 cleanup();
+                retire();
                 reject(new ProviderError(PROVIDER_ERROR_CODES.USER_REJECTED, 'User closed the unlock window'));
               });
               eventEmitterService.on('wallet-unlocked', handleUnlock);
@@ -465,9 +500,10 @@ export function createProviderService(): ProviderService {
             throw walletLocked();
           }
           // A hardware wallet signs from a PSBT, which a bare transaction does not carry: refuse
-          // here rather than open an approval that can only fail at the last step.
+          // here rather than open an approval that can only fail at the last step. "Unsupported
+          // method" (4200) is the code wallet-sdk answers by sending the PSBT form instead.
           if (activeWallet.type === 'hardware') {
-            throw invalidParams('The active wallet signs PSBTs only: send this transaction with xcp_signPsbt');
+            throw new ProviderError(PROVIDER_ERROR_CODES.UNSUPPORTED_METHOD, 'The active wallet signs PSBTs only: send this transaction with xcp_signPsbt');
           }
 
           return await runSignFlow({
