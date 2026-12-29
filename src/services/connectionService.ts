@@ -17,6 +17,7 @@ import { analytics } from '@/platform/fathom';
 import { createWriteLock } from '@/platform/storage/mutex';
 import { type ApprovalPlacement, getApprovalService } from '@/services/approvalService';
 import { eventEmitterService } from '@/services/eventEmitterService';
+import { walletLocked } from '@/services/provider/signingIdentity';
 import { getWalletService } from '@/services/walletService';
 import type { ApprovalResult } from '@/types/provider';
 
@@ -279,8 +280,17 @@ export class ConnectionService {
   private async disconnectInternal(origin: string): Promise<void> {
     console.debug('[ConnectionService] Disconnecting dApp:', origin);
 
-    // Remove from connected websites and all associated capabilities.
+    // Hydrate an unlocked session's keychain after an MV3 service-worker restart.
+    // connectedWebsites lives inside the encrypted keychain, so revocation requires
+    // an unlocked wallet; throwing a typed ProviderError avoids leaking an internal
+    // "Keychain not loaded" error or pretending a locked disconnect succeeded.
     const walletService = getWalletService();
+    await walletService.ensureKeychainLoaded?.();
+    if (typeof walletService.isKeychainUnlocked === 'function' && !(await walletService.isKeychainUnlocked())) {
+      throw walletLocked();
+    }
+
+    // Remove from connected websites and all associated capabilities.
     await walletService.removeConnectedWebsite(origin);
 
     // Track disconnect event

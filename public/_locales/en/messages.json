@@ -911,6 +911,22 @@
     "message": "The server used a different wire encoding than expected, but every decoded field, output, and fee matches your request. Review carefully before signing.",
     "description": "contexts/composer-context.tsx"
   },
+  "dispenser_form_insufficient_balance": {
+    "message": "Insufficient $1 balance. Available: $2",
+    "description": "pages/compose/dispenser/form.tsx. $1 = asset name, $2 = availableBalance"
+  },
+  "dispenser_form_invalid_escrow_quantity": {
+    "message": "Enter a valid escrow amount greater than 0",
+    "description": "pages/compose/dispenser/form.tsx"
+  },
+  "dispenser_form_invalid_give_quantity": {
+    "message": "Enter a valid amount per dispense greater than 0",
+    "description": "pages/compose/dispenser/form.tsx"
+  },
+  "dispenser_form_invalid_price": {
+    "message": "Enter a valid BTC price greater than 0 (up to 8 decimal places)",
+    "description": "pages/compose/dispenser/form.tsx"
+  },
   "file_validation_invalid_file": {
     "message": "This file could not be read.",
     "description": "core/validation/file.ts, shown by the MPMA CSV upload."
@@ -954,6 +970,14 @@
   "file_validation_double_extension": {
     "message": "Suspicious double extension detected.",
     "description": "core/validation/file.ts, shown by the MPMA CSV upload."
+  },
+  "order_form_total_must_be_whole": {
+    "message": "Order total ($1 $2) must be a whole number because $2 is indivisible.",
+    "description": "pages/compose/order/form.tsx. $1 = calculated order total, $2 = quoteAsset"
+  },
+  "order_form_total_precision": {
+    "message": "Order total ($1 $2) has too many decimal places or is out of range. Adjust the amount or price.",
+    "description": "pages/compose/order/form.tsx. $1 = calculated order total, $2 = quoteAsset"
   },
   "provider_review_transaction_data_mismatch": {
     "message": "The site's transaction data does not match the blockchain. Ask the site to rebuild it.",
@@ -6730,6 +6754,10 @@
   },
   "sweep_form_btc_to_send_alongside_the": {
     "message": "BTC to send alongside the sweep to the same destination.",
+    "description": "pages/compose/sweep/form.tsx"
+  },
+  "sweep_form_cannot_sweep_to_same_address": {
+    "message": "Destination address cannot be the same as the source address.",
     "description": "pages/compose/sweep/form.tsx"
   },
   "sweep_form_choose_whether_to_sweep_asset": {

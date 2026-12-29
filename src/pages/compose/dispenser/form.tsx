@@ -7,10 +7,12 @@ import { AddressHeader } from "@/components/domain/address/address-header";
 import { AssetSelectInput } from "@/components/domain/asset/asset-select-input";
 import { AmountWithMaxInput } from "@/components/domain/balance/amount-with-max-input";
 import { BalanceHeader } from "@/components/domain/balance/balance-header";
+import { ErrorAlert } from "@/components/ui/error-alert";
 import { PriceWithSuggestInput } from "@/components/ui/inputs/price-with-suggest-input";
 import { TextField } from "@/components/ui/inputs/text-field";
 import { useComposer } from "@/contexts/composer-context-object";
 import type { DispenserOptions } from "@/core/counterparty/compose";
+import { isComposableAmount } from "@/core/format";
 import { asDisplayUnits, toBigNumber } from '@/core/numeric';
 import { useAssetDetails } from "@/hooks/useAssetDetails";
 import { useTradingPair } from "@/hooks/useTradingPair";
@@ -67,7 +69,9 @@ export const DispenserForm = memo(function DispenserForm({
   const { data: tradingPairData } = useTradingPair(selectedAsset, 'BTC');
 
   // Computed values
+  const assetReady = assetDetails?.assetInfo?.asset === selectedAsset && typeof assetDetails.assetInfo.divisible === "boolean";
   const isDivisible = assetDetails?.assetInfo?.divisible ?? false;
+  const assetDecimals = assetReady ? (isDivisible ? 8 : 0) : 8;
   // The escrow comes out of the same balance, so what can be escrowed is what is spendable. Falls
   // back to the confirmed figure, which is what this offered before pending was tracked.
   const availableBalance = assetDetails?.spendableBalance ?? assetDetails?.availableBalance ?? "0";
@@ -106,12 +110,32 @@ export const DispenserForm = memo(function DispenserForm({
       setSubmitError({ message: t('dispenser_form_cannot_create_a_dispenser_for') });
       return;
     }
-    
-    const cleanEscrow = toBigNumber(escrowQuantity || "0");
-    const cleanGive = toBigNumber(giveQuantity || "0");
 
-    if (!cleanEscrow.isNaN() && !cleanGive.isNaN() && cleanEscrow.isLessThan(cleanGive)) {
+    if (!isComposableAmount(escrowQuantity, assetDecimals) || !toBigNumber(escrowQuantity).isGreaterThan(0)) {
+      setSubmitError({ message: t('dispenser_form_invalid_escrow_quantity') });
+      return;
+    }
+
+    if (!isComposableAmount(mainchainRate, 8) || !toBigNumber(mainchainRate).isGreaterThan(0)) {
+      setSubmitError({ message: t('dispenser_form_invalid_price') });
+      return;
+    }
+
+    if (!isComposableAmount(giveQuantity, assetDecimals) || !toBigNumber(giveQuantity).isGreaterThan(0)) {
+      setSubmitError({ message: t('dispenser_form_invalid_give_quantity') });
+      return;
+    }
+
+    const cleanEscrow = toBigNumber(escrowQuantity);
+    const cleanGive = toBigNumber(giveQuantity);
+
+    if (cleanEscrow.isLessThan(cleanGive)) {
       setSubmitError({ message: t('dispenser_form_escrow_quantity_must_be_greater') });
+      return;
+    }
+
+    if (assetReady && cleanEscrow.isGreaterThan(toBigNumber(availableBalance))) {
+      setSubmitError({ message: t('dispenser_form_insufficient_balance', [selectedAsset, String(availableBalance)]) });
       return;
     }
     setSubmitError(null);
@@ -135,7 +159,7 @@ export const DispenserForm = memo(function DispenserForm({
     
     // Call the original formAction with the processed data
     formAction(processedFormData);
-  }, [selectedAsset, escrowQuantity, mainchainRate, giveQuantity, formAction]);
+  }, [selectedAsset, escrowQuantity, mainchainRate, giveQuantity, assetDecimals, assetReady, availableBalance, formAction]);
 
   // Validation for submit button - ensure all required fields have values
   const isFormValid = escrowQuantity.trim() !== "" &&
@@ -181,6 +205,13 @@ export const DispenserForm = memo(function DispenserForm({
         ) : null
       }
     >
+          {submitError && (
+            <ErrorAlert
+              message={submitError.message}
+              onClose={() => setSubmitError(null)}
+            />
+          )}
+          {assetErrorMessage && <ErrorAlert message={assetErrorMessage} />}
           {!asset && (
             <AssetSelectInput
               selectedAsset={selectedAsset}
@@ -218,7 +249,10 @@ export const DispenserForm = memo(function DispenserForm({
           />
           <PriceWithSuggestInput
             value={mainchainRate}
-            onChange={setMainchainRate}
+            onChange={(next) => {
+              setMainchainRate(next);
+              setSubmitError(null);
+            }}
             tradingPairData={tradingPairData}
             showHelpText={showHelpText}
             label={t('dispenser_form_price_in_bitcoin')}

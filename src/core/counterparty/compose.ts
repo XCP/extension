@@ -27,7 +27,8 @@ import type { ZeldHuntMetadata, ZeldProtectionMetadata, ZeldSendMetadata } from 
  * Type guard to check if an error has a response with data
  */
 function isApiErrorWithResponse(error: unknown): error is {
-  response?: { data?: { error?: string } };
+  response?: { status?: number; data?: { error?: string } };
+  status?: number;
   code?: string;
   message?: string;
 } {
@@ -870,15 +871,17 @@ export async function composeUtxoTransaction<T extends Record<string, unknown>>(
 
     // Handle timeout errors specifically
     if (isApiErrorWithResponse(error)) {
+      const statusCode = error.status ?? error.response?.status;
       if (error.code === 'TIMEOUT') {
         throw new CounterpartyApiError(
           'Transaction composition timed out',
           endpoint,
-          { cause: error instanceof Error ? error : undefined }
+          { statusCode: statusCode ?? 408, cause: error instanceof Error ? error : undefined }
         );
       }
       if (error.response?.data?.error) {
         throw new CounterpartyApiError(error.response.data.error, endpoint, {
+          statusCode,
           cause: error instanceof Error ? error : undefined,
         });
       }
@@ -886,6 +889,7 @@ export async function composeUtxoTransaction<T extends Record<string, unknown>>(
 
     const message = error instanceof Error ? error.message : 'Transaction composition failed';
     throw new CounterpartyApiError(message, endpoint, {
+      statusCode: isApiErrorWithResponse(error) ? (error.status ?? error.response?.status) : undefined,
       cause: error instanceof Error ? error : undefined,
     });
   }

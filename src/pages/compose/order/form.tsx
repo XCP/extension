@@ -76,7 +76,6 @@ export function OrderForm({
   // Data fetching hooks - use current quoteAsset state for reactivity
   const { data: giveAssetDetails } = useAssetDetails(baseAsset);
   const { data: quoteAssetDetails } = useAssetDetails(quoteAsset);
-  const { data: getAssetDetails } = useAssetDetails(baseAsset);
 
   // A pool for this pair unlocks the Swap tab (BTC pairs never have pools)
   const hasBtcInPair = baseAsset === "BTC" || quoteAsset === "BTC";
@@ -133,18 +132,34 @@ export function OrderForm({
 
   // Computed values
   const isBuy = activeTab === "buy";
-  const isGiveAssetDivisible = giveAssetDetails?.isDivisible ?? true;
-  const isGetAssetDivisible = getAssetDetails?.isDivisible ?? true;
+  const isBaseAssetDivisible = giveAssetDetails?.isDivisible ?? true;
+  const isQuoteAssetDivisible = quoteAssetDetails?.isDivisible ?? true;
+  const baseDecimals = isBaseAssetDivisible ? 8 : 0;
+  const quoteDecimals = isQuoteAssetDivisible ? 8 : 0;
   const availableBalance = giveAssetDetails?.spendableBalance ?? giveAssetDetails?.availableBalance ?? "0";
   const quoteAssetBalance = quoteAssetDetails?.spendableBalance ?? quoteAssetDetails?.availableBalance ?? "0";
 
   const baseReady = giveAssetDetails?.assetInfo?.asset === baseAsset && typeof giveAssetDetails.assetInfo.divisible === "boolean";
   const quoteReady = quoteAssetDetails?.assetInfo?.asset === quoteAsset && typeof quoteAssetDetails.assetInfo.divisible === "boolean";
   const validPrice = isComposableAmount(price, 8) && toBigNumber(price).isGreaterThan(0);
-  const validAmount = isComposableAmount(amount, isGiveAssetDivisible ? 8 : 0) && toBigNumber(amount).isGreaterThan(0);
+  const validAmount = isComposableAmount(amount, baseDecimals) && toBigNumber(amount).isGreaterThan(0);
+  // The Counterparty order encodes give_quantity and get_quantity separately, so the product
+  // `amount * price` must itself fit the quote asset's divisibility and uint63 range.
+  const totalQuote = validPrice && validAmount
+    ? toBigNumber(amount).multipliedBy(toBigNumber(price))
+    : null;
+  const totalQuoteStr = totalQuote ? totalQuote.toFixed() : "";
+  const validTotalQuote = totalQuote !== null
+    && totalQuote.isGreaterThan(0)
+    && isComposableAmount(totalQuoteStr, quoteDecimals);
+  const totalQuoteError = baseReady && quoteReady && totalQuote !== null && !validTotalQuote
+    ? (quoteDecimals === 0 && !totalQuote.isInteger()
+      ? t('order_form_total_must_be_whole', [totalQuoteStr, quoteAsset])
+      : t('order_form_total_precision', [totalQuoteStr, quoteAsset]))
+    : null;
   // Buying Max is derived: floor in the base asset's units, never in the quote asset's units.
   const buyMaximum = validPrice && baseReady && quoteReady
-    ? formatForInput(toBigNumber(quoteAssetBalance).dividedBy(price).decimalPlaces(isGiveAssetDivisible ? 8 : 0, 1), isGiveAssetDivisible ? 8 : 0)
+    ? formatForInput(toBigNumber(quoteAssetBalance).dividedBy(price).decimalPlaces(baseDecimals, 1), baseDecimals)
     : "";
 
   // Trading pair data - for orders, swap direction depends on buy/sell
@@ -289,7 +304,7 @@ export function OrderForm({
       ) : (
         <ComposerForm
           formAction={(formData) => {
-            if (!validPrice || !validAmount || !baseReady || !quoteReady) return;
+            if (!validPrice || !validAmount || !validTotalQuote || !baseReady || !quoteReady || baseAsset === quoteAsset) return;
             // Store user-facing values for form persistence
             formData.set('amount', amount);
             formData.set('price', price);
@@ -329,13 +344,13 @@ export function OrderForm({
             
             formAction(formData);
           }}
-          submitDisabled={!baseAsset || !baseReady || !quoteReady || !validPrice || !validAmount}
+          submitDisabled={!baseAsset || !baseReady || !quoteReady || baseAsset === quoteAsset || !validPrice || !validAmount || !validTotalQuote}
         >
-          {validationError && (
+          {(validationError || totalQuoteError) && (
             <div className="mb-4">
               <ErrorAlert
-                message={validationError}
-                onClose={() => setValidationError(null)}
+                message={validationError || totalQuoteError!}
+                onClose={validationError ? () => setValidationError(null) : undefined}
               />
             </div>
           )}
@@ -373,10 +388,10 @@ export function OrderForm({
               label={t('common_amount')}
               name="amount"
               description={isBuy
-                ? (isGetAssetDivisible ? t('order_form_amount_to_buy_enter_up') : t('order_form_amount_to_buy_enter_whole'))
-                : (isGiveAssetDivisible ? t('common_amount_to_sell_enter_up') : t('common_amount_to_sell_enter_whole'))}
+                ? (isBaseAssetDivisible ? t('order_form_amount_to_buy_enter_up') : t('order_form_amount_to_buy_enter_whole'))
+                : (isBaseAssetDivisible ? t('common_amount_to_sell_enter_up') : t('common_amount_to_sell_enter_whole'))}
               disabled={false}
-              isDivisible={isBuy ? isGetAssetDivisible : isGiveAssetDivisible}
+              isDivisible={isBaseAssetDivisible}
             />
             <AssetSelectInput
               selectedAsset={quoteAsset}

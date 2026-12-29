@@ -686,6 +686,18 @@
     "message": "服务器使用了与预期不同的编码格式，但所有解码字段、输出和手续费均与您的请求一致。请在签名前仔细核对。",
     "description": "contexts/composer-context.tsx"
   },
+  "dispenser_form_insufficient_balance": {
+    "message": "$1 余额不足。可用：$2"
+  },
+  "dispenser_form_invalid_escrow_quantity": {
+    "message": "请输入大于 0 的有效托管数量"
+  },
+  "dispenser_form_invalid_give_quantity": {
+    "message": "请输入大于 0 的有效单次发放数量"
+  },
+  "dispenser_form_invalid_price": {
+    "message": "请输入大于 0 的有效 BTC 价格（最多 8 位小数）"
+  },
   "file_validation_invalid_file": {
     "message": "无法读取此文件。"
   },
@@ -718,6 +730,12 @@
   },
   "file_validation_double_extension": {
     "message": "检测到可疑的双重扩展名。"
+  },
+  "order_form_total_must_be_whole": {
+    "message": "由于 $2 不可分割，订单总额（$1 $2）必须为整数。"
+  },
+  "order_form_total_precision": {
+    "message": "订单总额（$1 $2）小数位过多或超出范围，请调整数量或价格。"
   },
   "provider_review_transaction_data_mismatch": {
     "message": "网站的交易数据与区块链不符。请让网站重新构建交易。"
@@ -5061,6 +5079,9 @@
   },
   "sweep_form_btc_to_send_alongside_the": {
     "message": "与清扫一起发送到同一接收地址的 BTC。"
+  },
+  "sweep_form_cannot_sweep_to_same_address": {
+    "message": "目标地址不能与源地址相同。"
   },
   "sweep_form_choose_whether_to_sweep_asset": {
     "message": "选择仅清扫资产余额、仅清扫资产所有权，或两者都清扫。"

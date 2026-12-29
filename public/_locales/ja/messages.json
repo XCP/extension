@@ -686,6 +686,18 @@
     "message": "サーバーは想定と異なるエンコード形式を使用しましたが、デコードされた全フィールド・出力・手数料はリクエストと一致しています。署名前に慎重にご確認ください。",
     "description": "contexts/composer-context.tsx"
   },
+  "dispenser_form_insufficient_balance": {
+    "message": "$1の残高が不足しています。利用可能: $2"
+  },
+  "dispenser_form_invalid_escrow_quantity": {
+    "message": "0より大きい有効なエスクロー数量を入力してください"
+  },
+  "dispenser_form_invalid_give_quantity": {
+    "message": "0より大きい有効な1回あたりの配布数量を入力してください"
+  },
+  "dispenser_form_invalid_price": {
+    "message": "0より大きい有効なBTC価格（小数点以下8桁まで）を入力してください"
+  },
   "file_validation_invalid_file": {
     "message": "ファイルを読み込めませんでした。"
   },
@@ -718,6 +730,12 @@
   },
   "file_validation_double_extension": {
     "message": "不審な二重拡張子が検出されました。"
+  },
+  "order_form_total_must_be_whole": {
+    "message": "$2は分割不可のため、注文合計（$1 $2）は整数である必要があります。"
+  },
+  "order_form_total_precision": {
+    "message": "注文合計（$1 $2）の小数桁数が多すぎるか範囲外です。数量または価格を調整してください。"
   },
   "provider_review_transaction_data_mismatch": {
     "message": "サイトの取引データがブロックチェーンと一致しません。取引を作り直すようサイトに依頼してください。"
@@ -5061,6 +5079,9 @@
   },
   "sweep_form_btc_to_send_alongside_the": {
     "message": "スイープと一緒に同じ送信先へ送る BTC。"
+  },
+  "sweep_form_cannot_sweep_to_same_address": {
+    "message": "送信先アドレスに送信元と同じアドレスは指定できません。"
   },
   "sweep_form_choose_whether_to_sweep_asset": {
     "message": "アセット残高のみ、アセットの所有権のみ、または両方をスイープするかを選択します。"

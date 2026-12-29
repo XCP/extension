@@ -556,6 +556,35 @@ describe('ConnectionService', () => {
         providerCapabilities: {},
       });
     });
+
+    it('rehydrates an unlocked keychain before revoking and rejects cleanly with walletLocked when locked', async () => {
+      const { getWalletService } = await import('@/services/walletService');
+      const { PROVIDER_ERROR_CODES, ProviderError } = await import('@/core/rpcErrors');
+      const ensureKeychainLoaded = vi.fn().mockResolvedValue(undefined);
+      const isKeychainUnlocked = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+      const removeConnectedWebsite = vi.fn().mockResolvedValue(undefined);
+
+      const lockedMock = {
+        ensureKeychainLoaded,
+        isKeychainUnlocked,
+        removeConnectedWebsite,
+        getSettings: () => walletManager.getSettings(),
+      };
+      (getWalletService as unknown as Mock)
+        .mockReturnValueOnce(lockedMock)
+        .mockReturnValueOnce(lockedMock);
+
+      await connectionService.disconnect('https://connected.com');
+      expect(ensureKeychainLoaded).toHaveBeenCalledTimes(1);
+      expect(removeConnectedWebsite).toHaveBeenCalledWith('https://connected.com');
+
+      removeConnectedWebsite.mockClear();
+      await expect(connectionService.disconnect('https://connected.com')).rejects.toSatisfy(
+        (err: unknown) => err instanceof ProviderError && err.code === PROVIDER_ERROR_CODES.UNAUTHORIZED && /locked/i.test(err.message)
+      );
+      expect(ensureKeychainLoaded).toHaveBeenCalledTimes(2);
+      expect(removeConnectedWebsite).not.toHaveBeenCalled();
+    });
   });
 
   describe('getConnectedOrigins', () => {

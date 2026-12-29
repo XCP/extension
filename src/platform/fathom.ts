@@ -29,6 +29,7 @@
 
 import { AmountValidationError } from '@/core/amount-contract/amounts';
 import { isApiError } from '@/core/api/client';
+import { CounterpartyApiError } from '@/core/errors';
 import { hardwareErrorMetadata } from '@/core/hardware/errorMetadata';
 import { providerMethodPath } from '@/core/providerAnalytics';
 import { providerReviewCode } from '@/core/providerReviewErrors';
@@ -229,17 +230,17 @@ function classifyTransactionErrorMessage(message: string): string {
   if (/fee verification failed|abnormally high|exceeds.*selected.*rate|inputs.*unavailable/.test(msg)) return 'verify_fee';
   if (/taproot.*(reveal|envelope)|bad.*reveal|inscription.*envelope|reveal.*no longer matches/.test(msg)) return 'verify_reveal';
   if (/transaction verification failed|composed message does not match|failed to unpack|mpma.*table|unable to verify transaction funding/.test(msg)) return 'verify_payload';
-  if (/min.?relay|feerate|fee.*(low|below|insufficient)|insufficient.*fee|absurdly-high-fee|max-tx-fee|dust/.test(msg)) return 'fee';
+  if (/min.?relay|feerate|fee.*(low|below|insufficient)|insufficient.*fee|absurdly-high-fee|max-tx-fee|dust|sweep fee/.test(msg)) return 'fee';
   if (/script-verify|signature|no inputs signed|sighash/.test(msg)) return 'signature';
   if (/still being indexed|recovery fee configuration is unavailable/.test(msg)) return 'indexing';
   if (/not asset-free|carries attached asset|also holds zeld|every output.*holds zeld|carrying a counterparty attachment/.test(msg)) return 'asset_utxo';
   if (/public key not found|cannot sign utxo|previous transaction data does not match|hardware wallet.*not support/.test(msg)) return 'sign_key';
   if (/user (rejected|denied|cancelled|canceled)|cancelled by user|canceled by user|action cancelled/.test(msg)) return 'user_rejected';
   if (/trezor|ledger|hardware wallet|device disconnected|device busy|suite access/.test(msg)) return 'hardware';
-  if (/wallet.*locked|keychain.*locked|active address changed|wallet.*not ready/.test(msg)) return 'wallet_locked';
+  if (/wallet.*locked|keychain.*locked|keychain not loaded|cannot persist keychain|active address changed|wallet.*not ready/.test(msg)) return 'wallet_locked';
   if (/insufficient|not enough|no utxos|no unspent|no spendable|coins you locked|\b(no|zero|low)\s+(balance|funds)\b|\b(balance|funds)\s+(too low|insufficient|exceeded)\b/.test(msg)) return 'insufficient_funds';
-  if (/not open|already closed|already filled|already cancelled|already canceled|already locked|already exists|does not exist|not found|not the issuer|not owned|(order|match|dispenser|fairminter|mint|offer|lock).*expired|has expired|minting has ended|hard cap|max mint|locked asset|cannot (cancel|close|dispense|mint|destroy|lock|reset)/.test(msg)) return 'protocol_state';
-  if (/invalid|malformed|bad address|checksum|\bexpected\b|must be|cannot be|could not be decoded|out of range|divisible|subasset|quantity.*(zero|negative|too|exceed)|select the asset utxo/.test(msg)) return 'invalid_params';
+  if (/not open|already closed|already filled|already cancelled|already canceled|already locked|already exists|already (has an |an )?open dispenser|dispenser.*already open|open dispenser.*exists|nothing to sweep|no (assets|balances|ownerships?) to sweep|cannot sweep|does not exist|not found|not the issuer|not owned|(order|match|dispenser|fairminter|mint|offer|lock).*expired|has expired|minting has ended|hard cap|max mint|locked asset|cannot (cancel|close|dispense|mint|destroy|lock|reset)/.test(msg)) return 'protocol_state';
+  if (/invalid|malformed|bad address|checksum|\bexpected\b|must be|cannot be|could not be decoded|out of range|divisible|subasset|quantity.*(zero|negative|too|exceed)|select the asset utxo|same address|source and destination.*same|a dispenser needs a/.test(msg)) return 'invalid_params';
   if (/network|fetch|timeout|timed out|unavailable|could not verify the inputs|unable to fetch|econn|offline|unreachable|50\d|429|rate.?limit/.test(msg)) return 'network';
   if (/failed to broadcast|all broadcast.*failed|bad-txns-|non-final|non-bip68|tx-size|oversize/.test(msg)) return 'broadcast_rejected';
   return 'other';
@@ -265,6 +266,19 @@ export function classifyTransactionError(error: unknown): string {
     if (hardware.code === 'USER_CANCELLED') return 'user_rejected';
     if (hardware.code === 'TAPROOT_SIGNING_NOT_SUPPORTED') return 'sign_key';
     return 'hardware';
+  }
+
+  if (error instanceof CounterpartyApiError) {
+    const msgCategory = classifyTransactionErrorMessage(error.message);
+    if (msgCategory !== 'other') return msgCategory;
+    if (error.statusCode !== undefined) {
+      if (error.statusCode === 408 || error.statusCode === 429 || error.statusCode >= 500) return 'network';
+      if (error.statusCode === 400 || error.statusCode === 422) return 'invalid_params';
+    }
+    if (error.cause && error.cause !== error) {
+      const causeCategory = classifyTransactionError(error.cause);
+      if (causeCategory !== 'other') return causeCategory;
+    }
   }
 
   if (isApiError(error)) {
