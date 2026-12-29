@@ -620,4 +620,22 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
       vi.useRealTimers();
     }
   });
+
+  it('classifies CounterpartyApiError status codes, dispenser/sweep errors, and unloaded keychain errors', async () => {
+    const { CounterpartyApiError } = await import('@/core/errors');
+    const { classifyProviderErrorCategory, classifyTransactionError } = await import('@/platform/fathom');
+
+    // Wrapped HTTP 400/5xx CounterpartyApiErrors must use statusCode instead of collapsing to 'other'
+    expect(classifyTransactionError(new CounterpartyApiError('unrecognized rule violation', '/compose/sweep', { statusCode: 400 }))).toBe('invalid_params');
+    expect(classifyTransactionError(new CounterpartyApiError('upstream gateway error', '/compose/dispenser', { statusCode: 502 }))).toBe('network');
+    expect(classifyTransactionError(new CounterpartyApiError('address already has an open dispenser', '/compose/dispenser', { statusCode: 400 }))).toBe('protocol_state');
+    expect(classifyTransactionError(new CounterpartyApiError('nothing to sweep', '/compose/sweep', { statusCode: 400 }))).toBe('protocol_state');
+    expect(classifyTransactionError(new CounterpartyApiError('source and destination are the same address', '/compose/sweep', { statusCode: 400 }))).toBe('invalid_params');
+    expect(classifyTransactionError(new CounterpartyApiError('sweep fee required', '/compose/sweep', { statusCode: 400 }))).toBe('fee');
+
+    // Unloaded/unpersistable keychain errors classify as wallet_locked instead of other
+    expect(classifyTransactionError(new Error('Keychain not loaded'))).toBe('wallet_locked');
+    expect(classifyProviderErrorCategory(new Error('Keychain not loaded'))).toBe('wallet_locked');
+    expect(classifyProviderErrorCategory(new Error('Cannot persist keychain: keychain locked'))).toBe('wallet_locked');
+  });
 });

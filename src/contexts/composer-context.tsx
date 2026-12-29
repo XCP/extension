@@ -207,6 +207,10 @@ export function ComposerProvider<T>({
 
     setState(prev => ({ ...prev, isComposing: true, error: null, formData: userData }));
 
+    // Capture the compose route upfront so async errors (e.g., if auto-lock redirects to
+    // /keychain/unlock while a request is in flight) still attribute to the compose page.
+    const originPath = window.location.hash.replace(/^#/, '') || window.location.pathname || '/';
+
     try {
 
       // Normalization validates drafts and fee rates before any request. A
@@ -570,7 +574,7 @@ export function ComposerProvider<T>({
       if (signal.aborted) return;
 
       // Track successful compose (form → review)
-      void analytics.track('compose');
+      void analytics.track('compose', undefined, originPath);
 
       // Update state to review step with API response
       setState(prev => ({
@@ -601,7 +605,7 @@ export function ComposerProvider<T>({
         errorMessage = transactionErrorMessage(error) ?? error.message;
       }
 
-      void analytics.track(`compose_error_${classifyTransactionError(error)}`);
+      void analytics.track(`compose_error_${classifyTransactionError(error)}`, undefined, originPath);
 
       // Don't update state if aborted
       if (signal.aborted) return;
@@ -650,7 +654,9 @@ export function ComposerProvider<T>({
       sourceUtxo: state.formData && 'sourceUtxo' in state.formData ? state.formData.sourceUtxo : undefined,
     });
 
-    // For hardware wallets, pause idle timer during signing
+    // For hardware wallets, hold the idle-lock deferral lease across both device signing and
+    // immediate broadcast so a slow hardware confirmation does not lock and abort right before
+    // broadcasting the freshly signed transaction.
     const isHardwareWallet = activeWallet?.type === 'hardware';
     if (isHardwareWallet) {
       setHardwareOperationInProgress(true);
@@ -658,9 +664,9 @@ export function ComposerProvider<T>({
 
     const signal = abortControllerRef.current?.signal;
     signal?.throwIfAborted();
-    let signedTxHex: string;
-    let revealHex: string | null = null;
     try {
+      let signedTxHex: string;
+      let revealHex: string | null = null;
       if (unsignedReveal) {
         // Commit and reveal are signed in one background request under one session guard, so a
         // lock or identity change stops both. Never with a ZELD nonce: the reveal spends the
@@ -682,81 +688,81 @@ export function ComposerProvider<T>({
             : {}),
         });
       }
-    } finally {
-      if (isHardwareWallet) setHardwareOperationInProgress(false);
-    }
-    // Navigating away or changing identity while a hunt/signature is pending must not broadcast.
-    signal?.throwIfAborted();
-    // The reveal spends the commit by txid. If anything between compose and signature changed the
-    // commit, the reveal spends nothing and the commit alone would strand its value, so neither
-    // goes out.
-    if (unsignedReveal && (!revealHex || !revealSpendsTransaction(revealHex, signedTxHex))) {
-      throw new Error(t('composer_context_reveal_no_longer_matches'));
-    }
-    // Record transaction before broadcast to prevent double-broadcast
-    // Use timestamp + random suffix to avoid any collision risk
-    const placeholderTxid = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    recordTransaction(
-      placeholderTxid,
-      window.location.origin,
-      'broadcast_transaction',
-      [rawTxHex],
-      { status: 'pending' }
-    );
-
-    // A failed attempt must not hold the record 'pending', or the same transaction is refused as a
-    // replay for five minutes although nothing went out.
-    let broadcastResponse: Awaited<ReturnType<typeof broadcastTransaction>>;
-    try {
-      broadcastResponse = await broadcastTransaction(signedTxHex);
-    } catch (error) {
-      markTransactionFailed(placeholderTxid);
-      throw error;
-    }
-    // What this spent and left of the address's ZELD, for approvals to fall back on while the
-    // indexer is down or has not yet seen this transaction.
-    void recordZeldOutpoints(activeAddress.address,
-      zeldRecordAfterBroadcast(signedTxHex, activeAddress.address, state.apiResponse.result));
-
-    // Record the real txid as broadcasted (the placeholder stays as 'pending'
-    // but will be cleaned up automatically; replay prevention matches on params)
-    if (broadcastResponse.txid) {
+      // Navigating away or changing identity while a hunt/signature is pending must not broadcast.
+      signal?.throwIfAborted();
+      // The reveal spends the commit by txid. If anything between compose and signature changed the
+      // commit, the reveal spends nothing and the commit alone would strand its value, so neither
+      // goes out.
+      if (unsignedReveal && (!revealHex || !revealSpendsTransaction(revealHex, signedTxHex))) {
+        throw new Error(t('composer_context_reveal_no_longer_matches'));
+      }
+      // Record transaction before broadcast to prevent double-broadcast
+      // Use timestamp + random suffix to avoid any collision risk
+      const placeholderTxid = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       recordTransaction(
-        broadcastResponse.txid,
+        placeholderTxid,
         window.location.origin,
         'broadcast_transaction',
         [rawTxHex],
-        { status: 'broadcasted' }
+        { status: 'pending' }
       );
-    }
 
-    // A Taproot compose is two transactions: the commit just went out, and the reveal publishes the
-    // message. The reveal was checked at compose time against core's construction, signed with the
-    // source key only after passing core's source-signature rule, and checked again above against the
-    // signed commit. It goes out only now, after the commit was accepted, because it spends the
-    // commit's output. Without it the message never lands.
-    let revealBroadcast: { txid?: string } | undefined;
-    let broadcastWarning: string | undefined;
-    if (revealHex) {
+      // A failed attempt must not hold the record 'pending', or the same transaction is refused as a
+      // replay for five minutes although nothing went out.
+      let broadcastResponse: Awaited<ReturnType<typeof broadcastTransaction>>;
       try {
-        revealBroadcast = await broadcastTransaction(revealHex);
+        broadcastResponse = await broadcastTransaction(signedTxHex);
       } catch (error) {
-        // The commit is already on the network and cannot be recalled, so this must not throw:
-        // surface it as a warning with the reveal hex so the transaction can still be completed.
-        const detail = error instanceof Error ? error.message : String(error);
-        broadcastWarning = envelopeKind(state.apiResponse.result.envelope_script ?? '') === 'ord'
-          ? t('composer_context_the_inscription_s_commit_transaction', [String(detail), String(revealHex)])
-          : t('composer_context_the_reveal_was_not_accepted', [String(detail), String(revealHex)]);
+        markTransactionFailed(placeholderTxid);
+        throw error;
       }
-    }
+      // What this spent and left of the address's ZELD, for approvals to fall back on while the
+      // indexer is down or has not yet seen this transaction.
+      void recordZeldOutpoints(activeAddress.address,
+        zeldRecordAfterBroadcast(signedTxHex, activeAddress.address, state.apiResponse.result));
 
-    // Return the updated apiResponse with broadcast info
-    return {
-      ...state.apiResponse,
-      broadcast: broadcastResponse,
-      ...(revealBroadcast ? { revealBroadcast } : {}),
-      broadcastWarning,
-    };
+      // Record the real txid as broadcasted (the placeholder stays as 'pending'
+      // but will be cleaned up automatically; replay prevention matches on params)
+      if (broadcastResponse.txid) {
+        recordTransaction(
+          broadcastResponse.txid,
+          window.location.origin,
+          'broadcast_transaction',
+          [rawTxHex],
+          { status: 'broadcasted' }
+        );
+      }
+
+      // A Taproot compose is two transactions: the commit just went out, and the reveal publishes the
+      // message. The reveal was checked at compose time against core's construction, signed with the
+      // source key only after passing core's source-signature rule, and checked again above against the
+      // signed commit. It goes out only now, after the commit was accepted, because it spends the
+      // commit's output. Without it the message never lands.
+      let revealBroadcast: { txid?: string } | undefined;
+      let broadcastWarning: string | undefined;
+      if (revealHex) {
+        try {
+          revealBroadcast = await broadcastTransaction(revealHex);
+        } catch (error) {
+          // The commit is already on the network and cannot be recalled, so this must not throw:
+          // surface it as a warning with the reveal hex so the transaction can still be completed.
+          const detail = error instanceof Error ? error.message : String(error);
+          broadcastWarning = envelopeKind(state.apiResponse.result.envelope_script ?? '') === 'ord'
+            ? t('composer_context_the_inscription_s_commit_transaction', [String(detail), String(revealHex)])
+            : t('composer_context_the_reveal_was_not_accepted', [String(detail), String(revealHex)]);
+        }
+      }
+
+      // Return the updated apiResponse with broadcast info
+      return {
+        ...state.apiResponse,
+        broadcast: broadcastResponse,
+        ...(revealBroadcast ? { revealBroadcast } : {}),
+        broadcastWarning,
+      };
+    } finally {
+      if (isHardwareWallet) setHardwareOperationInProgress(false);
+    }
   }, [state.apiResponse, state.formData, activeAddress, activeWallet, composeType, signTransaction, signCommitAndReveal, broadcastTransaction, setHardwareOperationInProgress]);
 
   const signAndBroadcast = useCallback(async () => {
@@ -786,6 +792,8 @@ export function ComposerProvider<T>({
 
     setState(prev => ({ ...prev, isSigning: true, error: null }));
 
+    const originPath = window.location.hash.replace(/^#/, '') || window.location.pathname || '/';
+
     try {
       // Note: We don't check signal.aborted after performSignAndBroadcast
       // because once broadcast, the transaction is on the network regardless
@@ -794,7 +802,7 @@ export function ComposerProvider<T>({
       // Track successful broadcast with fee bucket
       const btcFee = apiResponseWithBroadcast?.result?.btc_fee || 0;
       const btcFeeAmount = fromSatoshis(btcFee, { asNumber: true });
-      void analytics.track('broadcast', getBtcBucket(btcFeeAmount));
+      void analytics.track('broadcast', getBtcBucket(btcFeeAmount), originPath);
 
       // Only skip state update if aborted (user navigated away)
       if (signal.aborted) return;
@@ -821,7 +829,7 @@ export function ComposerProvider<T>({
         errorMessage = transactionErrorMessage(error) ?? error.message;
       }
 
-      void analytics.track(`broadcast_error_${classifyTransactionError(error)}`);
+      void analytics.track(`broadcast_error_${classifyTransactionError(error)}`, undefined, originPath);
 
       // Don't update state if aborted
       if (signal.aborted) return;

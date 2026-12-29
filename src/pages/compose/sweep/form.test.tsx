@@ -1,12 +1,14 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { SweepOptions } from "@/core/counterparty/compose";
 import { SweepForm } from "./form";
 
+let mockActiveAddress = "1CounterpartyXXXXXXXXXXXXXXXUWLpVr";
+
 vi.mock("@/contexts/composer-context-object", () => ({
   useComposer: () => ({
     state: { error: null, isComposing: false }, clearError: vi.fn(),
-    activeAddress: { address: "1CounterpartyXXXXXXXXXXXXXXXUWLpVr" }, activeWallet: { name: "Test" },
+    activeAddress: { address: mockActiveAddress }, activeWallet: { name: "Test" },
     showHelpText: false, feeRate: 1, setFeeRate: vi.fn(), settings: {},
   }),
 }));
@@ -33,6 +35,21 @@ describe("SweepForm", () => {
     [6, "2"],
     [undefined, "3"],
   ])("restores the sweep type from flags %j", (flags, expected) => {
+    mockActiveAddress = "1CounterpartyXXXXXXXXXXXXXXXUWLpVr";
     expect(restoredFlags(flags)).toBe(expected);
+  });
+
+  it("blocks sweeping to the same source address (including case-insensitive Bech32)", () => {
+    mockActiveAddress = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
+    const formAction = vi.fn();
+    render(<SweepForm formAction={formAction} initialFormData={null} />);
+
+    const input = screen.getByPlaceholderText(/destination address/i);
+    fireEvent.change(input, { target: { value: "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4" } });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/cannot be the same as the source address/i);
+    const submit = screen.getByRole("button", { name: /^sweep$/i });
+    expect(submit).toBeDisabled();
+    expect(formAction).not.toHaveBeenCalled();
   });
 });

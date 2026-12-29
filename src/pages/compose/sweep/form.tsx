@@ -18,6 +18,7 @@ import { ErrorAlert } from "@/components/ui/error-alert";
 import { DestinationInput } from "@/components/ui/inputs/destination-input";
 import { MemoInput } from "@/components/ui/inputs/memo-input";
 import { useComposer } from "@/contexts/composer-context-object";
+import { normalizeAddressForComparison } from "@/core/bitcoin/address";
 import type { SweepOptions } from "@/core/counterparty/compose";
 import { formatMoreOutputs } from "@/core/format";
 import { toFiniteNumber } from "@/core/numeric";
@@ -78,11 +79,17 @@ export function SweepForm({
     destinationRef.current?.focus();
   }, []);
 
+  const isSameAddress = Boolean(
+    activeAddress?.address
+    && destination.trim() !== ""
+    && normalizeAddressForComparison(destination.trim()) === normalizeAddressForComparison(activeAddress.address)
+  );
   const moreOutputs = showBtcOutput ? formatMoreOutputs(btcAmount, destination) : undefined;
   const isBtcAmountValid = !showBtcOutput || validateAmount(btcAmount).isValid;
-  const isSubmitDisabled = !destinationValid || !memoValid || !isBtcAmountValid;
+  const isSubmitDisabled = !destinationValid || isSameAddress || !memoValid || !isBtcAmountValid;
 
   const handleFormAction = (formData: FormData) => {
+    if (isSameAddress) return;
     if (moreOutputs) {
       formData.set("more_outputs", moreOutputs);
     } else {
@@ -170,6 +177,7 @@ export function SweepForm({
           ) : undefined
         }
       />
+      {isSameAddress && <ErrorAlert message={t('sweep_form_cannot_sweep_to_same_address')} />}
 
       {enableMoreOutputs && showBtcOutput && (
         <AmountWithMaxInput
