@@ -192,11 +192,11 @@ walletTest.describe('Advanced Settings', () => {
     await settings.advancedOption(page).click();
     await expect(page).toHaveURL(/advanced/);
 
-    await expect(common.backButton(page)).toBeVisible();
+    // The URL changes before the page does. Until then Back is still the Settings page's own.
+    await expect(page.locator('header')).toContainText('Advanced');
     await common.backButton(page).click();
 
-    const isOnSettingsIndex = page.url().includes('settings') && !page.url().includes('advanced');
-    expect(isOnSettingsIndex).toBe(true);
+    await expect(page).toHaveURL(/#\/settings$/);
   });
 });
 

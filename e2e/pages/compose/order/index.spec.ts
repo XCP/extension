@@ -12,6 +12,10 @@ import {
 } from '../../../compose-test-helpers';
 
 walletTest.describe('Compose Order Page (/compose/order)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   // Helper to navigate to order form with asset parameter
   const goToOrderForm = async (page: any) => {
     const hashIndex = page.url().indexOf('#');

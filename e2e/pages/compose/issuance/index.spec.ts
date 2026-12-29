@@ -13,6 +13,10 @@ import {
 } from '../../../compose-test-helpers';
 
 walletTest.describe('Compose Issuance Page (/compose/issuance)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   walletTest('can navigate to issuance from actions', async ({ page }) => {
     await navigateTo(page, 'actions');
     await expect(page).toHaveURL(/actions/);

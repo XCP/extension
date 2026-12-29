@@ -13,6 +13,10 @@ import {
 } from '../../../compose-test-helpers';
 
 walletTest.describe('Compose Dispenser Page (/compose/dispenser)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   walletTest('create dispenser form has required fields', async ({ page }) => {
     await page.goto(page.url().replace(/\/index.*/, '/compose/dispenser/XCP'));
     await page.waitForLoadState('networkidle');

@@ -128,6 +128,33 @@ export const roundDownToMultiple = (value: BigNumber, multiple: BigNumber): BigN
 };
 
 /**
+ * Largest amount up to `maximum` whose product with `price` is exact in the quote asset's units.
+ * An order encodes both sides as whole base units, so flooring the amount alone can still leave a
+ * total (3333.33333333 * 0.03) that no order can carry.
+ *
+ * @param maximum - Upper bound, in display units
+ * @param price - Quote per base, at most 8 decimals and greater than zero
+ * @param baseDecimals - Divisibility of the amount (0 or 8)
+ * @param quoteDecimals - Divisibility of the total (0 or 8)
+ * @returns The amount in display units, or zero when no positive amount fits
+ */
+export const largestExactOrderAmount = (
+  maximum: BigNumber,
+  price: BigNumber,
+  baseDecimals: number,
+  quoteDecimals: number,
+): BigNumber => {
+  // amount and price in integer units multiply to `scale` times the total in quote units, so the
+  // total is whole exactly when the amount is a multiple of scale / gcd(price, scale).
+  const scale = 10n ** BigInt(baseDecimals + 8 - quoteDecimals);
+  let divisor = scale;
+  let remainder = BigInt(price.shiftedBy(8).toFixed(0));
+  while (remainder > 0n) [divisor, remainder] = [remainder, divisor % remainder];
+  const step = new BigNumber((scale / divisor).toString()).shiftedBy(-baseDecimals);
+  return roundDownToMultiple(maximum, step);
+};
+
+/**
  * Converts a value to satoshis (multiplies by 1e8), ensuring an integer result
  *
  * @param value - The value in BTC (or other divisible unit)

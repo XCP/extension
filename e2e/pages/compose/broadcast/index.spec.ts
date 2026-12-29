@@ -14,6 +14,10 @@ import {
 } from '../../../compose-test-helpers';
 
 walletTest.describe('Compose Broadcast Page (/compose/broadcast)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   walletTest('can navigate to broadcast from actions', async ({ page }) => {
     await navigateTo(page, 'actions');
 
@@ -141,6 +145,10 @@ walletTest.describe('Broadcast Flow - Full Compose Flow', () => {
 });
 
 walletTest.describe('Broadcast Inscription (File Upload)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   walletTest('inscription toggle shows file uploader when available', async ({ page }) => {
     await navigateTo(page, 'actions');
     await actions.broadcastOption(page).click();

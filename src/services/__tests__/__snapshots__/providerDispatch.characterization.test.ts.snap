@@ -22,9 +22,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "connection refuses": {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "limiterCharges": {
       "api": 1,
     },
@@ -40,9 +38,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "signPopup refuses": {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "limiterCharges": {
       "api": 1,
     },
@@ -58,9 +54,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
     },
   },
   "transaction refuses": {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "limiterCharges": {
       "api": 1,
     },
@@ -1865,9 +1859,7 @@ exports[`provider dispatch characterization > rate limits (connected · unlocked
 exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -1885,9 +1877,7 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -1906,9 +1896,7 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -1928,9 +1916,7 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -1955,9 +1941,7 @@ exports[`provider dispatch characterization > xcp_accounts > empty params 1`] = 
 exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -1975,9 +1959,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -1996,9 +1978,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2018,9 +1998,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2045,9 +2023,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [[]] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2065,9 +2041,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2086,9 +2060,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2108,9 +2080,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2135,9 +2105,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [{}] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2155,9 +2123,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2176,9 +2142,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2198,9 +2162,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2225,9 +2187,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [1,2,3,4,5] 1`
 exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2245,9 +2205,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2266,9 +2224,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2288,9 +2244,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2315,9 +2269,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk [null] 1`] = `
 exports[`provider dispatch characterization > xcp_accounts > junk 10k-char string 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2335,9 +2287,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2356,9 +2306,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2378,9 +2326,7 @@ exports[`provider dispatch characterization > xcp_accounts > junk 10k-char strin
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2473,9 +2419,7 @@ exports[`provider dispatch characterization > xcp_accounts > oversize: 1MB+1 str
 exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2493,9 +2437,7 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2514,9 +2456,7 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2536,9 +2476,7 @@ exports[`provider dispatch characterization > xcp_accounts > params omitted 1`] 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2597,9 +2535,7 @@ exports[`provider dispatch characterization > xcp_accounts > unserializable: cir
 exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: number } 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2617,9 +2553,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2638,9 +2572,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2660,9 +2592,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2687,9 +2617,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: { hex: 
 exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2707,9 +2635,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2728,9 +2654,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2750,9 +2674,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2777,9 +2699,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: boolean
 exports[`provider dispatch characterization > xcp_accounts > wrong type: number 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2797,9 +2717,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2818,9 +2736,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2840,9 +2756,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",
@@ -2867,9 +2781,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: number 
 exports[`provider dispatch characterization > xcp_accounts > wrong type: object instead of params array 1`] = `
 [
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · unlocked P2WPKH",
       "not connected · unlocked P2TR",
@@ -2887,9 +2799,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "not connected · locked",
       "connected · locked",
@@ -2908,9 +2818,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2WPKH",
       "connected + paired grant · unlocked P2WPKH",
@@ -2930,9 +2838,7 @@ exports[`provider dispatch characterization > xcp_accounts > wrong type: object 
     },
   },
   {
-    "analytics": [
-      "provider_request_xcp_accounts",
-    ],
+    "analytics": [],
     "environments": [
       "connected · unlocked P2TR",
       "connected + paired grant · unlocked P2TR",

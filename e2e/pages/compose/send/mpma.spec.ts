@@ -11,9 +11,14 @@
  * - Text area for pasting CSV data
  */
 
+import { enableValidationBypass } from '@e2e/compose-test-helpers';
 import { expect, sharedWalletTest } from '@e2e/fixtures';
 
 sharedWalletTest.describe('Compose Send MPMA Page (/compose/send/mpma)', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   sharedWalletTest.beforeEach(async ({ page }) => {
     // Navigate directly to MPMA page
     await page.goto(page.url().replace(/\/index.*/, '/compose/send/mpma'));

@@ -9,9 +9,14 @@
  * Tests check the initial page structure before fairminter selection.
  */
 
+import { enableValidationBypass } from '@e2e/compose-test-helpers';
 import { expect, sharedWalletTest } from '@e2e/fixtures';
 
 sharedWalletTest.describe('Compose Fairmint Page (/compose/fairmint)', () => {
+  sharedWalletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   sharedWalletTest.beforeEach(async ({ page }) => {
     // Navigate directly to fairmint page
     // Route is /compose/fairmint/:asset? (not /compose/fairminter/fairmint)

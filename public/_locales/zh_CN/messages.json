@@ -731,6 +731,9 @@
   "file_validation_double_extension": {
     "message": "检测到可疑的双重扩展名。"
   },
+  "order_form_insufficient_balance": {
+    "message": "$1 余额不足。可用：$2"
+  },
   "order_form_total_must_be_whole": {
     "message": "由于 $2 不可分割，订单总额（$1 $2）必须为整数。"
   },

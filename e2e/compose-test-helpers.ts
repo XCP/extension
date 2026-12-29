@@ -283,6 +283,17 @@ export async function enableValidationBypass(page: Page): Promise<void> {
         TESTUNLOCKED: { divisible: true, supply: 100000000000, locked: false },
       };
 
+      // /dividends, /issuances and the other sub-resources are paginated lists. Answering them with
+      // the asset object crashes pages that render the rows.
+      if (knownAssets[assetName] && /\/v2\/assets\/[^/?]+\/[^/?]/.test(url)) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ result: [], next_cursor: null, result_count: 0 }),
+        });
+        return;
+      }
+
       if (knownAssets[assetName]) {
         console.log(`[E2E Mock] Asset details for ${assetName} - returning mock data (locked: ${knownAssets[assetName].locked})`);
         await route.fulfill({

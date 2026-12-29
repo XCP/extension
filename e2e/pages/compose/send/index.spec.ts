@@ -15,6 +15,10 @@ import {
 } from '../../../compose-test-helpers';
 
 walletTest.describe('Compose Send Page (/compose/send)', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   // Ensure we start from the index (wallet) page for each test
   walletTest.beforeEach(async ({ page }) => {
     // Navigate to wallet/index if not already there
@@ -178,6 +182,10 @@ walletTest.describe('Compose Send Page (/compose/send)', () => {
 });
 
 walletTest.describe('Send Flow - Address Type Compatibility', () => {
+  walletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   walletTest.beforeEach(async ({ page }) => {
     await index.sendButton(page).click();
     await expect(page).toHaveURL(/compose\/send/, { timeout: 5000 });

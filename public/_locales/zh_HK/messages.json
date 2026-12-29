@@ -731,6 +731,9 @@
   "file_validation_double_extension": {
     "message": "偵測到可疑的雙重副檔名。"
   },
+  "order_form_insufficient_balance": {
+    "message": "$1 餘額不足。可用：$2"
+  },
   "order_form_total_must_be_whole": {
     "message": "由於 $2 不可分割，訂單總額（$1 $2）必須為整數。"
   },

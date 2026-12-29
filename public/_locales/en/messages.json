@@ -971,6 +971,10 @@
     "message": "Suspicious double extension detected.",
     "description": "core/validation/file.ts, shown by the MPMA CSV upload."
   },
+  "order_form_insufficient_balance": {
+    "message": "Insufficient $1 balance. Available: $2",
+    "description": "pages/compose/order/form.tsx. $1 = asset given, $2 = its spendable balance"
+  },
   "order_form_total_must_be_whole": {
     "message": "Order total ($1 $2) must be a whole number because $2 is indivisible.",
     "description": "pages/compose/order/form.tsx. $1 = calculated order total, $2 = quoteAsset"
