@@ -10,9 +10,15 @@
  * - Success state: "Asset Details" heading with Supply, Divisible, Locked, Issuer fields
  */
 
+import { enableValidationBypass } from '@e2e/compose-test-helpers';
 import { expect, sharedWalletTest } from '@e2e/fixtures';
 
 sharedWalletTest.describe('View Asset Page (/assets/:asset)', () => {
+  // Answer asset reads locally: the page is under test here, not the live API's response time.
+  sharedWalletTest.beforeEach(async ({ page }) => {
+    await enableValidationBypass(page);
+  });
+
   // Helper to navigate to asset page and wait for content to load
   async function navigateToAsset(page: any, asset: string) {
     await page.goto(page.url().replace(/\/index.*/, `/assets/${asset}`));
@@ -209,9 +215,12 @@ sharedWalletTest.describe('View Asset Page (/assets/:asset)', () => {
 
     await expect(page.locator('text="Asset Details"')).toBeVisible({ timeout: 10000 });
 
-    // Click to expand
+    // Click to expand, and let the rows arrive: a page that cannot render them must fail here
     const dividendButton = page.locator('button:has-text("Dividend History")');
+    const dividendsLoaded = page.waitForResponse(response => response.url().includes('/v2/assets/XCP/dividends'));
     await dividendButton.click();
+    await dividendsLoaded;
+    await expect(page.getByText('No dividends have been distributed for this asset')).toBeVisible();
 
     // Should now be expanded
     await expect(dividendButton).toHaveAttribute('aria-expanded', 'true', { timeout: 5000 });

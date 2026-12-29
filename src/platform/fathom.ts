@@ -273,7 +273,9 @@ export function classifyTransactionError(error: unknown): string {
     if (msgCategory !== 'other') return msgCategory;
     if (error.statusCode !== undefined) {
       if (error.statusCode === 408 || error.statusCode === 429 || error.statusCode >= 500) return 'network';
-      if (error.statusCode === 400 || error.statusCode === 422) return 'invalid_params';
+      // Core refused it for a reason no pattern above knows. Kept apart from invalid_params so a new
+      // kind of rejection shows up instead of blending into a known one.
+      if (error.statusCode === 400 || error.statusCode === 422) return 'api_rejected';
     }
     if (error.cause && error.cause !== error) {
       const causeCategory = classifyTransactionError(error.cause);
@@ -290,7 +292,7 @@ export function classifyTransactionError(error: unknown): string {
     if (error.code === 'TIMEOUT' || error.code === 'NETWORK_ERROR') return 'network';
     if (error.status !== undefined) {
       if (error.status === 408 || error.status === 429 || error.status >= 500) return 'network';
-      if (error.status === 400 || error.status === 422) return 'invalid_params';
+      if (error.status === 400 || error.status === 422) return 'api_rejected';
     }
   }
 

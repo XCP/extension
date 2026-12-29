@@ -731,6 +731,9 @@
   "file_validation_double_extension": {
     "message": "不審な二重拡張子が検出されました。"
   },
+  "order_form_insufficient_balance": {
+    "message": "$1の残高が不足しています。利用可能: $2"
+  },
   "order_form_total_must_be_whole": {
     "message": "$2は分割不可のため、注文合計（$1 $2）は整数である必要があります。"
   },

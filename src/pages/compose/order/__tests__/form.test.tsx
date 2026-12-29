@@ -20,6 +20,12 @@ const mockAssetDetails: Record<string, {
     spendableBalance: "500",
     assetInfo: { asset: "PEPECASH", divisible: true, locked: true, supply: "700000000", issuer: "", description: "", asset_longname: null },
   },
+  BTC: {
+    isDivisible: true,
+    availableBalance: "0.5",
+    spendableBalance: "0.5",
+    assetInfo: { asset: "BTC", divisible: true, locked: true, supply: "21000000", issuer: "", description: "", asset_longname: null },
+  },
   RAREPEPE: {
     isDivisible: false,
     availableBalance: "10",
@@ -103,5 +109,67 @@ describe("OrderForm total precision validation", () => {
     fireEvent.change(priceInput, { target: { value: "2" } });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: /continue/i })).not.toBeDisabled();
+  });
+});
+
+describe("OrderForm balance limits", () => {
+  const setup = (type: "buy" | "sell", quote: string) => {
+    const { container } = render(
+      <OrderForm formAction={vi.fn()} initialFormData={null} giveAsset="PEPECASH" urlParams={{ type, quote }} />
+    );
+    const amount = container.querySelector<HTMLInputElement>('input[name="amount"]')!;
+    const price = container.querySelector<HTMLInputElement>('input[name="price"]')!;
+    return {
+      amount,
+      set: (a: string, p: string) => {
+        fireEvent.change(amount, { target: { value: a } });
+        fireEvent.change(price, { target: { value: p } });
+      },
+      max: () => fireEvent.click(screen.getByRole("button", { name: /max/i })),
+      submit: () => screen.getByRole("button", { name: /continue/i }),
+    };
+  };
+
+  it("blocks selling more than the balance and allows exactly the balance", () => {
+    const form = setup("sell", "XCP");
+    form.set("500.00000001", "1");
+    expect(screen.getByRole("alert")).toHaveTextContent("Insufficient PEPECASH balance. Available: 500");
+    expect(form.submit()).toBeDisabled();
+
+    form.set("500", "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(form.submit()).not.toBeDisabled();
+  });
+
+  it("blocks buying when the total exceeds the quote balance", () => {
+    const form = setup("buy", "XCP");
+    form.set("101", "1");
+    expect(screen.getByRole("alert")).toHaveTextContent("Insufficient XCP balance. Available: 100");
+    expect(form.submit()).toBeDisabled();
+
+    form.set("100", "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(form.submit()).not.toBeDisabled();
+  });
+
+  it("does not hold an order giving BTC to the balance, since BTC is not escrowed", () => {
+    const form = setup("buy", "BTC");
+    form.set("10", "1");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(form.submit()).not.toBeDisabled();
+  });
+
+  it.each([
+    ["0.03", "3333.33333300"],
+    ["0.7", "142.85714280"],
+    ["0.00012345", "810044.4"],
+    ["0.5", "200"],
+  ])("fills a submittable buy Max at a price of %s", (price, expected) => {
+    const form = setup("buy", "XCP");
+    form.set("", price);
+    form.max();
+    expect(Number(form.amount.value)).toBe(Number(expected));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(form.submit()).not.toBeDisabled();
   });
 });

@@ -457,7 +457,7 @@ describe('classifyTransactionError', () => {
       status: 400,
       response: { status: 400, data: { error: 'unrecognized validation problem' } },
     }) as ApiError;
-    expect(classifyTransactionError(apiBadRequest)).toBe('invalid_params');
+    expect(classifyTransactionError(apiBadRequest)).toBe('api_rejected');
   });
 
   it('falls back to other', () => {
@@ -626,7 +626,7 @@ describe('currentSanitizedPath and analytics.track wire params', () => {
     const { classifyProviderErrorCategory, classifyTransactionError } = await import('@/platform/fathom');
 
     // Wrapped HTTP 400/5xx CounterpartyApiErrors must use statusCode instead of collapsing to 'other'
-    expect(classifyTransactionError(new CounterpartyApiError('unrecognized rule violation', '/compose/sweep', { statusCode: 400 }))).toBe('invalid_params');
+    expect(classifyTransactionError(new CounterpartyApiError('unrecognized rule violation', '/compose/sweep', { statusCode: 400 }))).toBe('api_rejected');
     expect(classifyTransactionError(new CounterpartyApiError('upstream gateway error', '/compose/dispenser', { statusCode: 502 }))).toBe('network');
     expect(classifyTransactionError(new CounterpartyApiError('address already has an open dispenser', '/compose/dispenser', { statusCode: 400 }))).toBe('protocol_state');
     expect(classifyTransactionError(new CounterpartyApiError('nothing to sweep', '/compose/sweep', { statusCode: 400 }))).toBe('protocol_state');

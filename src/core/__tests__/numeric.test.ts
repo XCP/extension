@@ -13,6 +13,7 @@ import {
   isLessThanOrEqualToSatoshis,
   isLessThanSatoshis,
   isValidPositiveNumber,
+  largestExactOrderAmount,
   roundDownToMultiple,
   subtractSatoshis,
   toBigNumber,
@@ -573,5 +574,33 @@ describe('numeric utilities', () => {
       // Total payout should equal the balance (within precision)
       expect(totalPayout.toString()).toBe(balance);
     });
+  });
+});
+
+describe('largestExactOrderAmount', () => {
+  it('returns the largest amount whose total is whole in quote units', () => {
+    const cases: Array<[string, string, number, number]> = [
+      ['3333.33333333', '0.03', 8, 8],
+      ['0.00000101', '0.07', 8, 8],
+      ['12.3', '1.5', 8, 0],
+      ['7', '0.00000001', 0, 8],
+      ['7', '0.5', 0, 0],
+    ];
+    for (const [maximum, price, baseDecimals, quoteDecimals] of cases) {
+      const isExact = (amount: BigNumber) => amount.times(price).shiftedBy(quoteDecimals).isInteger();
+      const result = largestExactOrderAmount(new BigNumber(maximum), new BigNumber(price), baseDecimals, quoteDecimals);
+      expect(isExact(result)).toBe(true);
+      expect(result.isLessThanOrEqualTo(maximum)).toBe(true);
+      // Nothing between the result and the maximum also works (bounded scan of base units).
+      const unit = new BigNumber(1).shiftedBy(-baseDecimals);
+      let next = result.plus(unit);
+      for (let i = 0; i < 1000 && next.isLessThanOrEqualTo(maximum); i++, next = next.plus(unit)) {
+        expect(isExact(next)).toBe(false);
+      }
+    }
+  });
+
+  it('returns zero when no positive amount fits', () => {
+    expect(largestExactOrderAmount(new BigNumber('5'), new BigNumber('0.00000001'), 8, 0).toFixed()).toBe('0');
   });
 });
