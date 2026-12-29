@@ -29,7 +29,7 @@ export default defineConfig({
     pool: 'forks', // Process isolation prevents memory buildup between tests
     // GitHub ubuntu-latest runners have 4 vCPUs / 16 GB RAM; 3 workers keeps memory well under
     // the 4 GB heap ceiling while cutting unit-test wall clock and runner minutes.
-    // Locally, half the logical cores: on 16 threads the suite takes about 4 minutes instead of 8.
+    // Locally, half the logical cores.
     maxWorkers: process.env.CI ? 3 : Math.max(4, Math.floor(availableParallelism() / 2)),
     fileParallelism: true,
     // Isolate test files to prevent shared state memory buildup
