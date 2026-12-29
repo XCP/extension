@@ -499,15 +499,15 @@ const TREZOR_PRESIGNED_PSBT = '70736274ff01009a020000000286dda36eec7b6757f3bb122
 
 const TREZOR_GOLDEN = {
   /** signTransaction: the completed PSBT and a path per input; no sighash list, raw transaction result. */
-  'trezor/signTransaction': { psbtHex: TREZOR_COMPLETED_PSBT, inputPaths: [[0, TREZOR_PATH], [1, TREZOR_PATH]] },
+  'trezor/signTransaction': { psbtHex: TREZOR_COMPLETED_PSBT, inputPaths: [[0, TREZOR_PATH], [1, TREZOR_PATH]], usePassphrase: false },
   /** signPsbt, both inputs requested with no sighash list: a signed PSBT result. */
   'trezor/signPsbt': {
-    psbtHex: TREZOR_COMPLETED_PSBT, inputPaths: [[0, TREZOR_PATH], [1, TREZOR_PATH]], sighashTypes: undefined, resultFormat: 'signed_psbt',
+    psbtHex: TREZOR_COMPLETED_PSBT, inputPaths: [[0, TREZOR_PATH], [1, TREZOR_PATH]], sighashTypes: undefined, usePassphrase: false, resultFormat: 'signed_psbt',
   },
   /** signPsbt, input 1 requested with explicit SIGHASH_ALL; presigned input 0 gets no path. */
   'trezor/signPsbt/presigned-input-0': {
-    psbtHex: TREZOR_PRESIGNED_PSBT, inputPaths: [[1, TREZOR_PATH]], sighashTypes: [0x01, 0x01], resultFormat: 'signed_psbt',
+    psbtHex: TREZOR_PRESIGNED_PSBT, inputPaths: [[1, TREZOR_PATH]], sighashTypes: [0x01, 0x01], usePassphrase: false, resultFormat: 'signed_psbt',
   },
   /** signMessage: the message verbatim and the address path. */
-  'trezor/signMessage': { message: MESSAGE, path: TREZOR_PATH },
+  'trezor/signMessage': { message: MESSAGE, path: TREZOR_PATH, usePassphrase: false },
 };

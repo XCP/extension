@@ -601,7 +601,18 @@ describe('TrezorAdapter', () => {
         path: expect.any(Array),
         message: 'test',
         coin: 'btc',
+        device: { useEmptyPassphrase: true },
       });
+    });
+
+    it('asks for a passphrase only for a wallet connected with one', async () => {
+      mockSignMessage.mockResolvedValue({ success: true, payload: { signature: '...', address: '...' } });
+      const request = { message: 'test', path: [84 | 0x80000000, 0x80000000, 0x80000000, 0, 0] };
+      await adapter.signMessage({ ...request, usePassphrase: true });
+      await adapter.signMessage({ ...request, usePassphrase: false });
+      expect(mockSignMessage.mock.calls.map(([call]) => call.device)).toEqual([
+        { useEmptyPassphrase: false }, { useEmptyPassphrase: true },
+      ]);
     });
   });
 

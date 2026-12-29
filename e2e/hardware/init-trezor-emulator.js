@@ -45,27 +45,35 @@ async function sendCommand(ws, command) {
   });
 }
 
+/**
+ * Connect once the controller greets us. A container that has just started accepts connections
+ * before its controller is listening, so an attempt without a greeting is dropped and repeated.
+ */
+async function connectController(deadline = Date.now() + 90000) {
+  for (;;) {
+    const ws = new WebSocket(CONTROLLER_URL);
+    try {
+      const welcome = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('No greeting from the controller')), 5000);
+        ws.once('message', (data) => { clearTimeout(timer); resolve(JSON.parse(data.toString())); });
+        ws.once('close', () => { clearTimeout(timer); reject(new Error('Connection closed')); });
+        ws.on('error', () => {}); // always followed by 'close'
+      });
+      return { ws, firmwares: Object.keys(welcome.firmwares || {}) };
+    } catch (error) {
+      ws.terminate();
+      if (Date.now() > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
 async function main() {
   console.log('Connecting to Trezor emulator controller...');
 
-  const ws = new WebSocket(CONTROLLER_URL);
-
-  await new Promise((resolve, reject) => {
-    ws.on('open', resolve);
-    ws.on('error', reject);
-    setTimeout(() => reject(new Error('Connection timeout')), 10000);
-  });
-
+  const { ws, firmwares } = await connectController();
   console.log('Connected!');
-
-  // Wait for welcome message
-  await new Promise((resolve) => {
-    ws.once('message', (data) => {
-      const msg = JSON.parse(data.toString());
-      console.log(`Firmware versions available: ${Object.keys(msg.firmwares || {}).join(', ')}`);
-      resolve();
-    });
-  });
+  console.log(`Firmware versions available: ${firmwares.join(', ')}`);
 
   try {
     // Start the emulator (Trezor Model T)

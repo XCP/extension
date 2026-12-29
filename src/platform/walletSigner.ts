@@ -217,7 +217,7 @@ export class WalletSigner {
       const reviewed = parseTransactionForIntegrity(rawTxHex);
       assertTransactionMatchesReviewed(parsePSBT(completedPsbtHex), reviewed);
 
-      const { trezor, DerivationPaths } = await this.getInitializedTrezor(wallet.id);
+      const { trezor, DerivationPaths, hardwareData } = await this.getInitializedTrezor(wallet.id);
       // Device init awaits; a lock during it empties the address list, so check the session
       // before mapping paths from that list.
       assertStillAuthorized();
@@ -232,6 +232,7 @@ export class WalletSigner {
       const result = await trezor.signPsbt({
         psbtHex: completedPsbtHex,
         inputPaths,
+        usePassphrase: hardwareData.usePassphrase,
       });
 
       assertStillAuthorized();
@@ -507,7 +508,7 @@ export class WalletSigner {
         );
       }
 
-      const { trezor, DerivationPaths } = await this.getInitializedTrezor(wallet.id);
+      const { trezor, DerivationPaths, hardwareData } = await this.getInitializedTrezor(wallet.id);
 
       // Convert derivation path string to number array
       const pathArray = DerivationPaths.stringToPath(targetAddress.path);
@@ -517,9 +518,14 @@ export class WalletSigner {
       const result = await trezor.signMessage({
         message,
         path: pathArray,
+        usePassphrase: hardwareData.usePassphrase,
       });
 
       assertStillAuthorized();
+      // Another Trezor, or another passphrase, signs with a different key at the same path.
+      if (normalizeAddressForComparison(result.address) !== normalizeAddressForComparison(address)) {
+        throw new Error('The Trezor signed with a different address. Check that this is the device and passphrase the wallet was connected with.');
+      }
       return {
         signature: result.signature,
         address: result.address,
@@ -617,7 +623,7 @@ export class WalletSigner {
       const completedPsbtHex = completePsbtWithInputValues(verified.hex,
         verified.prevouts.map(prevout => Number(prevout.amount)),
         verified.prevouts.map(prevout => bytesToHex(prevout.script)));
-      const { trezor, DerivationPaths } = await this.getInitializedTrezor(wallet.id);
+      const { trezor, DerivationPaths, hardwareData } = await this.getInitializedTrezor(wallet.id);
       // Device init awaits; a lock during it empties the address list, so check the session
       // before mapping paths from that list.
       assertStillAuthorized();
@@ -631,6 +637,7 @@ export class WalletSigner {
         psbtHex: completedPsbtHex,
         inputPaths,
         sighashTypes,
+        usePassphrase: hardwareData.usePassphrase,
         resultFormat: 'signed_psbt',
       });
       assertStillAuthorized();

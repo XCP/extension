@@ -8,12 +8,12 @@ import { WalletManager } from '@/platform/walletManager';
 import type { Wallet } from '@/types/wallet';
 
 const { hardware } = vi.hoisted(() => ({
-  hardware: { init: vi.fn(), signPsbt: vi.fn() },
+  hardware: { init: vi.fn(), signPsbt: vi.fn(), signMessage: vi.fn() },
 }));
 vi.mock('@/platform/hardware/trezorAdapter', () => ({ getTrezorAdapter: () => hardware }));
 vi.mock('@/platform/auth/sessionManager', async (original) => ({
   ...(await original<typeof import('@/platform/auth/sessionManager')>()),
-  getUnlockedSecret: vi.fn(async () => JSON.stringify({ deviceType: 'trezor' })),
+  getUnlockedSecret: vi.fn(async () => JSON.stringify({ deviceType: 'trezor', usePassphrase: false })),
 }));
 
 describe('WalletManager hardware input derivation', () => {
@@ -56,6 +56,7 @@ describe('WalletManager hardware input derivation', () => {
         [0, [0x80000054, 0x80000000, 0x80000000, 0, 0]],
         [1, [0x80000054, 0x80000000, 0x80000000, 0, 7]],
       ]),
+      usePassphrase: false,
     }));
 
     hardware.signPsbt.mockImplementationOnce(async () => {
@@ -68,6 +69,24 @@ describe('WalletManager hardware input derivation', () => {
     await expect(manager.signTransaction(bytesToHex(spending.unsignedTx), owners[0]!.address, {
       psbtHex, inputValues: [50_000, 50_000], lockScripts: owners.map(owner => bytesToHex(owner.script)),
     })).rejects.toThrow('A selected coin was locked');
+  });
+
+  it('refuses a message signature made by a different address', async () => {
+    const [own, other] = ['04', '05'].map(key =>
+      p2wpkh(secp256k1.getPublicKey(hexToBytes(key.padStart(64, '0')))).address!) as [string, string];
+    hardware.init.mockResolvedValue(undefined);
+    hardware.signMessage.mockResolvedValue({ signature: 'device-signature', address: other });
+    const manager = new WalletManager();
+    manager['wallets'] = [{
+      id: 'hardware-message', name: 'Hardware', type: 'hardware', addressFormat: AddressFormat.P2WPKH, addressCount: 1,
+      addresses: [{ address: own, name: 'Address 1', path: "m/84'/0'/0'/0/0", pubKey: '' }],
+    }];
+    manager['activeWalletId'] = 'hardware-message';
+
+    await expect(manager.signMessage('hello', own)).rejects.toThrow('The Trezor signed with a different address');
+    hardware.signMessage.mockResolvedValue({ signature: 'device-signature', address: own });
+    await expect(manager.signMessage('hello', own)).resolves.toEqual({ signature: 'device-signature', address: own });
+    expect(hardware.signMessage).toHaveBeenLastCalledWith(expect.objectContaining({ usePassphrase: false }));
   });
 
   it('refuses before touching the device when Trezor Suite access is not granted', async () => {

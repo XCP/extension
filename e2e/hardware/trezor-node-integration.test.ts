@@ -15,9 +15,9 @@
  * Run with: npx vitest run e2e/hardware/trezor-node-integration.test.ts
  */
 
-import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { schnorr, secp256k1 } from '@noble/curves/secp256k1.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
-import { Address, OutScript, p2wpkh, RawWitness, SigHash, Transaction } from '@scure/btc-signer';
+import { Address, OutScript, p2pkh, p2wpkh, RawWitness, Script, SigHash, Transaction } from '@scure/btc-signer';
 import TrezorConnect, { UI_EVENTS } from '@trezor/connect';
 import { BridgeTransport } from '@trezor/transport-common';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -34,6 +34,7 @@ vi.mock('@trezor/connect-webextension', async () => {
   const { default: sdk } = await import('@trezor/connect');
   return { default: { ...sdk, init: async () => {},
     signTransaction: (params: Parameters<typeof sdk.signTransaction>[0]) => sdk.signTransaction(params),
+    signMessage: (params: Parameters<typeof sdk.signMessage>[0]) => sdk.signMessage(params),
   } };
 });
 
@@ -494,6 +495,66 @@ describe('Trezor Node.js Integration Tests', () => {
       }, 60000);
     });
 
+    describe('Counterparty sends from the wallet', () => {
+      const H = 0x80000000;
+      const SENDS: Array<[AddressFormat, number]> = [
+        [AddressFormat.P2PKH, 44], [AddressFormat.P2SH_P2WPKH, 49], [AddressFormat.P2WPKH, 84], [AddressFormat.P2TR, 86],
+      ];
+
+      /** Throws unless the device's own signature on `index` commits to exactly this transaction. */
+      function assertSigned(signed: Transaction, index: number, script: Uint8Array, amounts: bigint[], scripts: Uint8Array[], purpose: number) {
+        const input = signed.getInput(index);
+        if (purpose === 86) {
+          const signature = input.finalScriptWitness![0]!;
+          const hash = signed.preimageWitnessV1(index, scripts, signature[64] ?? SigHash.DEFAULT, amounts);
+          expect(schnorr.verify(signature.subarray(0, 64), hash, script.subarray(2))).toBe(true);
+          return;
+        }
+        const [signature, pubkey] = purpose === 44
+          ? Script.decode(input.finalScriptSig!) as Uint8Array[] : input.finalScriptWitness!;
+        expect(signature!.at(-1)).toBe(SigHash.ALL);
+        const keyScript = p2pkh(pubkey!).script;
+        const hash = purpose === 44
+          ? signed['preimageLegacy'](index, keyScript, SigHash.ALL)
+          : signed.preimageWitnessV0(index, keyScript, SigHash.ALL, amounts[index]!);
+        if (purpose === 44) expect(bytesToHex(keyScript)).toBe(bytesToHex(script));
+        expect(secp256k1.verify(signature!.subarray(0, -1), hash, pubkey!, { format: 'der', prehash: false })).toBe(true);
+      }
+
+      for (const [format, purpose] of SENDS) {
+        it(`signs a two-input ${format} send carrying an 80-byte message`, async () => {
+          const path = [(purpose | H) >>> 0, H, H, 0, 0];
+          const own = await TrezorConnect.getAddress({ path, coin: 'btc', showOnTrezor: false });
+          if (!own.success) throw new Error(JSON.stringify(own));
+          const script = OutScript.encode(Address().decode(own.payload.address));
+          const fundings = [syntheticFundingTransaction(0x81, 60_000n, script), syntheticFundingTransaction(0x82, 40_000n, script)];
+          const transaction = new Transaction({ version: 2, lockTime: 0, allowUnknownOutputs: true });
+          for (const funding of fundings) {
+            transaction.addInput({ txid: funding.id, index: 0, sequence: 0xfffffffd, witnessUtxo: { script, amount: funding.getOutput(0).amount! } });
+          }
+          transaction.addOutput({ script: Script.encode(['RETURN', new Uint8Array(80).fill(0xab)]), amount: 0n });
+          transaction.addOutput({ script, amount: 98_000n });
+          const adapter = new TrezorAdapter();
+          await adapter.init();
+          const sign = TrezorConnect.signTransaction.bind(TrezorConnect);
+          const spy = vi.spyOn(TrezorConnect, 'signTransaction').mockImplementationOnce(params =>
+            sign({ ...params, refTxs: fundings.map(asTrezorRefTx) }));
+          const stopConfirming = confirmDevicePrompts();
+          try {
+            const { signedTxHex } = await adapter.signPsbt({
+              psbtHex: bytesToHex(transaction.toPSBT()), inputPaths: new Map([[0, path], [1, path]]),
+            });
+            const signed = Transaction.fromRaw(hexToBytes(signedTxHex), { allowUnknownOutputs: true });
+            expect(bytesToHex(signed.getOutput(0).script!)).toBe(`6a4c50${'ab'.repeat(80)}`);
+            for (const index of [0, 1]) assertSigned(signed, index, script, [60_000n, 40_000n], [script, script], purpose);
+          } finally {
+            stopConfirming();
+            spy.mockRestore();
+          }
+        }, 60000);
+      }
+    });
+
     it('transaction input format matches TrezorAdapter output', async () => {
       if (!connected) {
         console.log('Skipping - not connected');
@@ -798,6 +859,100 @@ describe('Trezor Node.js Integration Tests', () => {
         sellerPrivateKey.fill(0);
       }
     }, 60_000);
+  });
+
+  // Last, because it changes a device setting that the tests above are not written for.
+  describe('Device with passphrases turned on', () => {
+    const path = [84 | 0x80000000, 0x80000000, 0x80000000, 0, 0].map(part => part >>> 0);
+    let typed = '';
+    let prompts = 0;
+    const answerPassphrase = (request: { type: string; requestId?: string }) => {
+      if (request.type !== 'ui-request_passphrase') return;
+      prompts++;
+      TrezorConnect.uiResponse({ type: 'ui-receive_passphrase', requestId: request.requestId,
+        payload: { value: typed, save: false } } as Parameters<typeof TrezorConnect.uiResponse>[0]);
+    };
+
+    /** A new session, as after unplugging the device: it remembers no earlier passphrase. */
+    async function newSession() {
+      await TrezorConnect.dispose();
+      await TrezorConnect.init({
+        manifest: { appName: 'XCP Wallet Integration Tests', appUrl: 'https://xcpwallet.com', email: 'support@xcpwallet.com' },
+        // @ts-expect-error -- vendored AbstractTransport mismatch in @trezor/connect 10 typings
+        transports: [new BridgeTransport({ id: `xcp-wallet-tests-${Date.now()}`, port: Number(new URL(BRIDGE_URL).port || 21325) })],
+        debug: false,
+      });
+      TrezorConnect.on('UI_REQUEST', answerPassphrase as never);
+      prompts = 0;
+    }
+
+    async function setPassphrases(enabled: boolean) {
+      const stopConfirming = confirmDevicePrompts();
+      try {
+        const result = await TrezorConnect.applySettings({ use_passphrase: enabled });
+        if (!result.success) throw new Error(result.error.message);
+      } finally {
+        stopConfirming();
+      }
+    }
+
+    beforeAll(() => setPassphrases(true), 60000);
+    afterAll(() => setPassphrases(false), 60000);
+
+    it('signs as the connected address without asking for a passphrase', async () => {
+      typed = 'hidden wallet';
+      await newSession();
+      const adapter = new TrezorAdapter();
+      await adapter.init();
+      const stopConfirming = confirmDevicePrompts();
+      try {
+        const signed = await adapter.signMessage({ message: 'hello', path });
+        expect(signed.address).toBe(EXPECTED_ADDRESSES.NATIVE_SEGWIT);
+        expect(prompts).toBe(0);
+      } finally {
+        stopConfirming();
+      }
+    }, 60000);
+
+    it('signs a transaction as the connected address without asking for a passphrase', async () => {
+      typed = 'hidden wallet';
+      await newSession();
+      const script = OutScript.encode(Address().decode(EXPECTED_ADDRESSES.NATIVE_SEGWIT));
+      const funding = syntheticFundingTransaction(0x91, 100_000n, script);
+      const transaction = new Transaction({ version: 2, lockTime: 0 });
+      transaction.addInput({ txid: funding.id, index: 0, witnessUtxo: { script, amount: 100_000n }, sighashType: SigHash.ALL });
+      transaction.addOutput({ script, amount: 99_000n });
+      const adapter = new TrezorAdapter();
+      await adapter.init();
+      const sign = TrezorConnect.signTransaction.bind(TrezorConnect);
+      const spy = vi.spyOn(TrezorConnect, 'signTransaction').mockImplementationOnce(params =>
+        sign({ ...params, refTxs: [asTrezorRefTx(funding)] }));
+      const stopConfirming = confirmDevicePrompts();
+      try {
+        // signed_psbt checks the signature against the address's own key, so a hidden wallet's fails.
+        await expect(adapter.signPsbt({ psbtHex: bytesToHex(transaction.toPSBT()), inputPaths: new Map([[0, path]]),
+          resultFormat: 'signed_psbt' })).resolves.toHaveProperty('signedPsbtHex');
+        expect(prompts).toBe(0);
+      } finally {
+        stopConfirming();
+        spy.mockRestore();
+      }
+    }, 60000);
+
+    it('asks for the passphrase when the wallet was connected with one', async () => {
+      typed = 'hidden wallet';
+      await newSession();
+      const adapter = new TrezorAdapter();
+      await adapter.init();
+      const stopConfirming = confirmDevicePrompts();
+      try {
+        const signed = await adapter.signMessage({ message: 'hello', path, usePassphrase: true });
+        expect(prompts).toBe(1);
+        expect(signed.address).not.toBe(EXPECTED_ADDRESSES.NATIVE_SEGWIT);
+      } finally {
+        stopConfirming();
+      }
+    }, 60000);
   });
 });
 
