@@ -26,9 +26,19 @@ export type TrackedProviderMethod = (typeof PROVIDER_TRACKED_METHODS)[number];
 
 const KNOWN_PROVIDER_METHODS: ReadonlySet<string> = new Set(PROVIDER_TRACKED_METHODS);
 
+/** Passive background probe methods excluded from `provider_request_*` volume events. */
+const PASSIVE_POLL_PROVIDER_METHODS: ReadonlySet<string> = new Set([
+  'xcp_accounts',
+]);
+
 /** Return the allowlisted RPC method name, or `'unknown'` for anything unrecognized. */
 export function sanitizeProviderMethod(method: string): TrackedProviderMethod | 'unknown' {
   return KNOWN_PROVIDER_METHODS.has(method) ? (method as TrackedProviderMethod) : 'unknown';
+}
+
+/** Whether an admitted provider RPC call should emit a `provider_request_<method>` event. */
+export function shouldTrackProviderRequest(method: string): boolean {
+  return !PASSIVE_POLL_PROVIDER_METHODS.has(method);
 }
 
 /** Return the virtual Fathom pathname `/provider/<method>` for a provider RPC call. */
