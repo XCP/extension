@@ -169,21 +169,20 @@ walletTest.describe('Advanced Settings', () => {
     const switches = page.locator('[role="switch"]');
     await expect(switches.first()).toBeVisible();
     const firstSwitch = switches.first();
+    const changedState = (await firstSwitch.getAttribute('aria-checked')) === 'true' ? 'false' : 'true';
     await firstSwitch.click();
-    const changedState = await firstSwitch.getAttribute('aria-checked');
+    await expect(firstSwitch).toHaveAttribute('aria-checked', changedState);
 
     await navigateTo(page, 'wallet');
     await expect(page).toHaveURL(/index/);
 
     await navigateTo(page, 'settings');
+    await expect(page.locator('header')).toContainText('Settings');
     await settings.advancedOption(page).click();
     await expect(page).toHaveURL(/advanced/);
 
     const switchesAfter = page.locator('[role="switch"]');
-    await expect(switchesAfter.first()).toBeVisible();
-    const stateAfter = await switchesAfter.first().getAttribute('aria-checked');
-
-    expect(stateAfter).toBe(changedState);
+    await expect(switchesAfter.first()).toHaveAttribute('aria-checked', changedState);
   });
 
   walletTest('can navigate back from advanced settings', async ({ page }) => {

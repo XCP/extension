@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig } from '@playwright/test';
 
 const isCI = !!process.env.CI;
@@ -23,8 +24,8 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   fullyParallel: false,
 
-  // Single worker for extension tests to avoid state conflicts
-  workers: 1,
+  // Each test launches its own browser profile, so workers share no state. CI passes --workers.
+  workers: isCI ? 1 : Math.max(1, Math.min(4, Math.floor(availableParallelism() / 4))),
 
   // Retry flaky tests in CI only
   retries: isCI ? 2 : 0,
