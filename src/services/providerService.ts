@@ -33,7 +33,7 @@ import { parseMarketplaceBatchIntents } from '@/core/counterparty/marketplaceBat
 import { parseAcceptanceCpfpBundleIntents } from '@/core/counterparty/marketplaceBundle';
 import { MAX_POLICY_ALTERNATIVES } from '@/core/counterparty/policyOffer';
 import { generateRequestId } from '@/core/id';
-import { providerMethodPath, providerRequestEvent } from '@/core/providerAnalytics';
+import { providerMethodPath, providerRequestEvent, shouldTrackProviderRequest } from '@/core/providerAnalytics';
 import {
   assertProviderPsbtSigningRequest,
   providerMessageSigningCapabilities,
@@ -246,7 +246,9 @@ export function createProviderService(): ProviderService {
         silentConnect: method === 'xcp_requestAccounts' && await connectsSilently(origin, params),
       });
 
-      void analytics.track(providerRequestEvent(method), undefined, providerMethodPath(method));
+      if (shouldTrackProviderRequest(method)) {
+        void analytics.track(providerRequestEvent(method), undefined, providerMethodPath(method));
+      }
       
       // Get services
       const walletService = getWalletService();
