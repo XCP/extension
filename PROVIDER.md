@@ -313,7 +313,7 @@ params: ['Hello, world!', 'bc1q...']
 #### `xcp_signTransaction`
 
 Sign a raw transaction hex. Hardware wallets (Trezor) do not sign bare raw transactions and are
-refused immediately at intake with `-32602`; send PSBTs with [`xcp_signPsbt`](#xcp_signpsbt) instead.
+refused immediately at intake with `4200`; send PSBTs with [`xcp_signPsbt`](#xcp_signpsbt) instead.
 
 ```js
 const result = await xcpwallet.request({
@@ -1177,7 +1177,7 @@ rather than assuming wallet type. When the active wallet is a Trezor:
 |---|---|
 | `xcp_requestAccounts` | Supported; connection proof is a device-signed BIP-137 signature |
 | `xcp_signMessage` | Supported (device-signed BIP-137) |
-| `xcp_signTransaction` | Refused at intake (`-32602`); use `xcp_signPsbt` |
+| `xcp_signTransaction` | Refused at intake (`4200`); use `xcp_signPsbt` |
 | `xcp_signPsbt` / `xcp_signBitcoinPsbt` | Supported for P2WPKH inputs with explicit `signInputs`, `SIGHASH_ALL` (`0x01`), and any external inputs already pre-signed (`accept_exact_offer` and `invalidate_offers` are refused) |
 | `xcp_signPsbts` | Marketplace bundles and `commit-and-reveal` are refused (`marketplaceBundles: []`) |
 | Paired addresses | Not available (hardware wallets have no sibling pair) |
@@ -1286,10 +1286,10 @@ try {
 |------|---------|------------|
 | `4001` | User rejected the request: declined it, closed the approval, unlock or setup window, or let the unlock wait or an approval time out. Also sent when the approval window could not be opened, so nothing was shown or approved | Treat as a cancellation; resending may succeed |
 | `4100` | Not connected, the wallet is locked / not set up, onboarding setup timed out (10 min), or a request signs with a paired Legacy/SegWit address the site was not granted | Call `xcp_requestAccounts` (with `pairedAddresses` if needed), or prompt to unlock |
-| `4200` | Method not supported | Stop calling it |
+| `4200` | Method not supported, or not by the active wallet: a hardware wallet does not sign with `xcp_signTransaction` | Stop calling it; for a hardware wallet, send the transaction with `xcp_signPsbt` |
 | `4900` | Wallet background was momentarily unavailable, or is still starting up (no `data`) | Transient — retry (the SDK retries a plain `4900` once; it never replays a signing request) |
 | `4900` + `data.reloadRequired: true` | This page's link to the extension is gone (the wallet was updated or reloaded) | Retrying cannot help: ask the user to reload the page. See [Liveness](#liveness) |
-| `-32602` | Invalid params: the request's shape or content is wrong (missing or mistyped fields, unsupported sighash, `signInputs` naming an input or address it cannot, parameters over 1MB, `fund_policy_offer` sent to `xcp_signPsbt`, a bare raw transaction sent to `xcp_signTransaction` for a hardware wallet, a message signer outside the active pair, a PSBT that cannot be parsed, a malformed `intent`, a bundle over its request limit, a PSBT with no input owned by the active address, a sighash the active wallet cannot sign, a PSBT whose transaction header or funding does not fit its intent, a marketplace action the active wallet cannot sign, a malformed `inscription` or one sent to `xcp_signBitcoinPsbt`, the removed `reveal` parameter) | Fix the request; resending it unchanged fails the same way. The message says what is wrong |
+| `-32602` | Invalid params: the request's shape or content is wrong (missing or mistyped fields, unsupported sighash, `signInputs` naming an input or address it cannot, parameters over 1MB, `fund_policy_offer` sent to `xcp_signPsbt`, a message signer outside the active pair, a PSBT that cannot be parsed, a malformed `intent`, a bundle over its request limit, a PSBT with no input owned by the active address, a sighash the active wallet cannot sign, a PSBT whose transaction header or funding does not fit its intent, a marketplace action the active wallet cannot sign, a malformed `inscription` or one sent to `xcp_signBitcoinPsbt`, the removed `reveal` parameter) | Fix the request; resending it unchanged fails the same way. The message says what is wrong |
 | `-32005` | Limit exceeded ([EIP-1474](https://eips.ethereum.org/EIPS/eip-1474#error-codes)): a per-origin rate limit, too many signing requests already waiting for approval, or a connection request from the site already waiting | Wait and retry; the message says how long, or to finish an open request first |
 | `-32603` | Internal error | Generic failure; internal details are intentionally masked |
 

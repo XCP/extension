@@ -342,6 +342,7 @@ describe('ProviderService', () => {
       windows: {
         create: vi.fn().mockResolvedValue({ id: 123 }),
         update: vi.fn().mockResolvedValue({}),
+        remove: vi.fn().mockResolvedValue(undefined),
         getCurrent: vi.fn().mockResolvedValue({ id: 1 }),
         onRemoved: {
           addListener: vi.fn(),
@@ -732,14 +733,52 @@ describe('ProviderService', () => {
           expect(chrome.tabs.update).not.toHaveBeenCalled();
         });
 
-        it('sends the waiting unlock window home when no approval was needed', async () => {
+        it('closes the unlock window when no approval was needed', async () => {
           const connection = vi.mocked(connectionService.getConnectionService)();
           vi.mocked(connection.hasPermission).mockResolvedValue(true);
           await unlockThenConnect(false);
           expect(connection.connect).not.toHaveBeenCalled();
-          await vi.waitFor(() => expect(chrome.tabs.update).toHaveBeenCalledTimes(1));
-          const [, update] = vi.mocked(chrome.tabs.update).mock.calls[0]! as unknown as [number, { url: string }];
-          expect(new URL(update.url).hash).toBe('#/index');
+          await vi.waitFor(() => expect(chrome.windows.remove).toHaveBeenCalledWith(77));
+          expect(chrome.tabs.update).not.toHaveBeenCalled();
+        });
+
+        it('waits in the unlock window already open instead of opening another', async () => {
+          const connection = vi.mocked(connectionService.getConnectionService)();
+          vi.mocked(connection.hasPermission).mockResolvedValue(true);
+          const wallet = vi.mocked(walletService.getWalletService)();
+          vi.mocked(wallet.isKeychainUnlocked).mockResolvedValue(false);
+          (chrome.windows.create as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 77 });
+          const pending = [origin, 'https://second-site.example'].map(site =>
+            providerService.handleRequest(site, 'xcp_requestAccounts', []));
+          vi.mocked(walletManager.getSettings).mockReturnValue({
+            ...DEFAULT_SETTINGS, connectedWebsites: [origin, 'https://second-site.example'],
+          });
+          // The second request brings the shared window to the front.
+          await vi.waitFor(() => expect(chrome.windows.update).toHaveBeenCalledWith(77, { focused: true }));
+          vi.mocked(wallet.isKeychainUnlocked).mockResolvedValue(true);
+          eventEmitterService.emit('wallet-unlocked', {});
+          const results = await Promise.all(pending) as any[];
+          expect(results.map(result => result.accounts)).toEqual([[activeAddress], [activeAddress]]);
+          expect(chrome.windows.create).toHaveBeenCalledTimes(1);
+          await vi.waitFor(() => expect(chrome.windows.remove).toHaveBeenCalledTimes(1));
+
+          // A later lock starts over with a window of its own.
+          vi.mocked(wallet.isKeychainUnlocked).mockResolvedValue(false);
+          const later = providerService.handleRequest(origin, 'xcp_requestAccounts', []);
+          await vi.waitFor(() => expect(chrome.windows.create).toHaveBeenCalledTimes(2));
+          vi.mocked(wallet.isKeychainUnlocked).mockResolvedValue(true);
+          eventEmitterService.emit('wallet-unlocked', {});
+          await later;
+        });
+
+        it('opens a new window after the last one failed to open', async () => {
+          const connection = vi.mocked(connectionService.getConnectionService)();
+          vi.mocked(connection.hasPermission).mockResolvedValue(true);
+          vi.mocked(vi.mocked(walletService.getWalletService)().isKeychainUnlocked).mockResolvedValue(false);
+          (chrome.windows.create as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('no window'));
+          await expect(providerService.handleRequest(origin, 'xcp_requestAccounts', [])).rejects.toThrow('no window');
+          vi.mocked(chrome.windows.create).mockClear();
+          await unlockThenConnect(false);
         });
 
         it('continues a paired-address upgrade in the same unlocked window', async () => {
@@ -2843,7 +2882,7 @@ describe('ProviderService', () => {
       });
       const answer = await seen(providerService.handleRequest(origin, 'xcp_signTransaction', [{ hex: '0200' }]));
       expect(answer).toEqual({
-        code: -32602, message: 'The active wallet signs PSBTs only: send this transaction with xcp_signPsbt',
+        code: 4200, message: 'The active wallet signs PSBTs only: send this transaction with xcp_signPsbt',
       });
       expect(signFlow.beginSignFlow).not.toHaveBeenCalled();
     });

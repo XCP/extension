@@ -11,7 +11,7 @@
 import * as http from 'node:http';
 import { expect, lockWallet, TEST_PASSWORD, walletTest } from '@e2e/fixtures';
 import { unlock } from '@e2e/selectors';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 function startDapp(): Promise<{ server: http.Server; url: string }> {
   return new Promise((resolve) => {
@@ -58,6 +58,11 @@ async function recordRoutes(popup: Page): Promise<void> {
       };
     }
   });
+}
+
+/** Wallet windows open besides the test's own wallet page. */
+function walletWindows(context: BrowserContext, page: Page): Page[] {
+  return context.pages().filter(p => p !== page && p.url().includes('popup.html'));
 }
 
 async function openLockedDapp(page: Page, dappUrl: string) {
@@ -113,7 +118,7 @@ walletTest.describe('Connect while locked', () => {
     await dapp.close();
   });
 
-  walletTest('sends the unlock window home when the site is already connected', async ({ context, page }) => {
+  walletTest('closes the unlock window every time when the site is already connected', async ({ context, page }) => {
     // Connect once while unlocked.
     await expect(page).toHaveURL(/#\/index/);
     const dapp = await context.newPage();
@@ -125,20 +130,44 @@ walletTest.describe('Connect while locked', () => {
     await approval.getByRole('button', { name: 'Connect', exact: true }).click();
     expect((await first).accounts).toHaveLength(1);
 
-    await lockWallet(page);
+    // An auto-lock timer makes this a loop: every lock used to leave one more window behind.
+    for (let round = 0; round < 2; round += 1) {
+      await lockWallet(page);
+      const unlockWindow = context.waitForEvent('page');
+      const again = requestAccounts(dapp);
+      const popup = await unlockWindow;
+      await expect(popup).toHaveURL(/popup\.html\?continues=/);
+      const closed = popup.waitForEvent('close');
+      await unlock.passwordInput(popup).fill(TEST_PASSWORD);
+      await unlock.unlockButton(popup).click();
+
+      const outcome = await again;
+      expect(outcome.error).toBeUndefined();
+      expect(outcome.accounts).toHaveLength(1);
+      await closed;
+      expect(walletWindows(context, page)).toHaveLength(0);
+    }
+    await dapp.close();
+  });
+
+  walletTest('shares one unlock window between requests that arrive while locked', async ({ context, page }) => {
+    const dapp = await openLockedDapp(page, dappServer.url);
     const unlockWindow = context.waitForEvent('page');
-    const again = requestAccounts(dapp);
+    const requests = [requestAccounts(dapp), requestAccounts(dapp), requestAccounts(dapp)];
     const popup = await unlockWindow;
-    await expect(popup).toHaveURL(/popup\.html\?continues=/);
     await unlock.passwordInput(popup).fill(TEST_PASSWORD);
+    expect(walletWindows(context, page)).toHaveLength(1);
     await unlock.unlockButton(popup).click();
 
-    // No approval is needed, so the dApp gets its accounts and the waiting window is released
-    // straight away rather than after the unlock screen's fallback.
-    const outcome = await again;
-    expect(outcome.error).toBeUndefined();
-    expect(outcome.accounts).toHaveLength(1);
-    await expect(popup).toHaveURL(/popup\.html\?reuse=[^#]+#\/index/, { timeout: 3000 });
+    const connect = popup.getByRole('button', { name: 'Connect', exact: true });
+    await expect(connect).toBeEnabled();
+    expect(walletWindows(context, page)).toHaveLength(1);
+    const closed = popup.waitForEvent('close');
+    await connect.click();
+    const outcomes = await Promise.all(requests);
+    expect(outcomes.some(outcome => outcome.accounts?.length === 1)).toBe(true);
+    await closed;
+    expect(walletWindows(context, page)).toHaveLength(0);
     await dapp.close();
   });
 });
