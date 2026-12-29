@@ -29,23 +29,23 @@ describe('Pool Math Fuzz Tests', () => {
     // storage order. What must still hold is that a pool reads identically whichever way round its
     // two assets arrive, or the same pool would render one way from the market and another from a
     // balance.
-    it('is independent of argument order', () => {
-      fc.assert(fc.property(assetName, assetName, (a, b) => {
+    it('is independent of argument order', async () => {
+      await fc.assert(fc.property(assetName, assetName, (a, b) => {
         expect(getPoolDisplayAssets(a, b)).toEqual(getPoolDisplayAssets(b, a));
         expect(getPoolDisplayPair(a, b)).toBe(getPoolDisplayPair(b, a));
       }), { numRuns: 500 });
     });
 
-    it('shows both assets and invents neither', () => {
-      fc.assert(fc.property(assetName, assetName, (a, b) => {
+    it('shows both assets and invents neither', async () => {
+      await fc.assert(fc.property(assetName, assetName, (a, b) => {
         expect([...getPoolDisplayAssets(a, b)].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)).toEqual([a, b].sort((a, b) => a < b ? -1 : a > b ? 1 : 0));
       }), { numRuns: 500 });
     });
   });
 
   describe('getAutoSlippage', () => {
-    it('stays within the 0.5%..5% band for any impact, and is always submittable', () => {
-      fc.assert(fc.property(
+    it('stays within the 0.5%..5% band for any impact, and is always submittable', async () => {
+      await fc.assert(fc.property(
         fc.double({ min: -1000, max: 1000, noNaN: true, noDefaultInfinity: true }),
         (impact) => {
           const slippage = getAutoSlippage(impact);
@@ -57,8 +57,8 @@ describe('Pool Math Fuzz Tests', () => {
       ), { numRuns: 500 });
     });
 
-    it('never tolerates less than the impact the quote already reported', () => {
-      fc.assert(fc.property(
+    it('never tolerates less than the impact the quote already reported', async () => {
+      await fc.assert(fc.property(
         fc.double({ min: 0.5, max: 5, noNaN: true, noDefaultInfinity: true }),
         (impact) => {
           // Inside the band, rounding up a tenth must not land under the impact itself, or Auto
@@ -70,22 +70,22 @@ describe('Pool Math Fuzz Tests', () => {
   });
 
   describe('applyPoolSlippage', () => {
-    it('keeps the result within [0, value] (never worse-than-quoted) for s >= 0', () => {
-      fc.assert(fc.property(sat, slippagePct, (value, s) => {
+    it('keeps the result within [0, value] (never worse-than-quoted) for s >= 0', async () => {
+      await fc.assert(fc.property(sat, slippagePct, (value, s) => {
         const out = BigInt(applyPoolSlippage(value.toString(), s.toString()));
         expect(out >= 0n).toBe(true);
         expect(out <= value).toBe(true);
       }), { numRuns: 500 });
     });
 
-    it('is the identity on an already-integer quantity at 0% slippage', () => {
-      fc.assert(fc.property(sat, (value) => {
+    it('is the identity on an already-integer quantity at 0% slippage', async () => {
+      await fc.assert(fc.property(sat, (value) => {
         expect(applyPoolSlippage(value.toString(), '0')).toBe(value.toString());
       }), { numRuns: 300 });
     });
 
-    it('is monotonic: higher slippage yields a smaller-or-equal result', () => {
-      fc.assert(fc.property(satPositive, slippagePct, slippagePct, (value, s1, s2) => {
+    it('is monotonic: higher slippage yields a smaller-or-equal result', async () => {
+      await fc.assert(fc.property(satPositive, slippagePct, slippagePct, (value, s1, s2) => {
         const lo = Math.min(s1, s2);
         const hi = Math.max(s1, s2);
         const outLo = BigInt(applyPoolSlippage(value.toString(), lo.toString()));
@@ -94,8 +94,8 @@ describe('Pool Math Fuzz Tests', () => {
       }), { numRuns: 300 });
     });
 
-    it('keeps a positive quote positive below 100% slippage', () => {
-      fc.assert(fc.property(
+    it('keeps a positive quote positive below 100% slippage', async () => {
+      await fc.assert(fc.property(
         satPositive,
         fc.double({ min: 0, max: 99.999999, noNaN: true, noDefaultInfinity: true }),
         (value, s) => {
@@ -104,22 +104,22 @@ describe('Pool Math Fuzz Tests', () => {
       ), { numRuns: 300 });
     });
 
-    it('floors the result to zero at >= 100% slippage', () => {
-      fc.assert(fc.property(sat, fc.double({ min: 100, max: 500, noNaN: true, noDefaultInfinity: true }), (value, s) => {
+    it('floors the result to zero at >= 100% slippage', async () => {
+      await fc.assert(fc.property(sat, fc.double({ min: 100, max: 500, noNaN: true, noDefaultInfinity: true }), (value, s) => {
         expect(applyPoolSlippage(value.toString(), s.toString())).toBe('0');
       }), { numRuns: 200 });
     });
 
-    it('degrades null/undefined quote values to "0" rather than throwing', () => {
-      fc.assert(fc.property(fc.constantFrom(null, undefined), fc.constantFrom('0', '1', '50'), (value, s) => {
+    it('degrades null/undefined quote values to "0" rather than throwing', async () => {
+      await fc.assert(fc.property(fc.constantFrom(null, undefined), fc.constantFrom('0', '1', '50'), (value, s) => {
         expect(applyPoolSlippage(value, s)).toBe('0');
       }), { numRuns: 50 });
     });
   });
 
   describe('calculateInitialLpEstimate', () => {
-    it('is the exact integer floor of sqrt(a*b) and is symmetric', () => {
-      fc.assert(fc.property(sat, sat, (a, b) => {
+    it('is the exact integer floor of sqrt(a*b) and is symmetric', async () => {
+      await fc.assert(fc.property(sat, sat, (a, b) => {
         const est = calculateInitialLpEstimate(a.toString(), b.toString());
         const prod = a * b;
         if (prod <= 0n) {
@@ -136,8 +136,8 @@ describe('Pool Math Fuzz Tests', () => {
   });
 
   describe('calculateLimitingLpEstimate', () => {
-    it('scales minted by provided/required (floored) and never exceeds it', () => {
-      fc.assert(fc.property(satPositive, satPositive, satPositive, (minted, required, provided) => {
+    it('scales minted by provided/required (floored) and never exceeds it', async () => {
+      await fc.assert(fc.property(satPositive, satPositive, satPositive, (minted, required, provided) => {
         const est = BigInt(
           calculateLimitingLpEstimate(minted.toString(), required.toString(), provided.toString())
         );
@@ -164,16 +164,16 @@ describe('Pool Math Fuzz Tests', () => {
       fc.string()
     );
 
-    it('applyPoolSlippage never throws and always returns a non-negative integer string', () => {
-      fc.assert(fc.property(sat, hostileSlippage, (value, s) => {
+    it('applyPoolSlippage never throws and always returns a non-negative integer string', async () => {
+      await fc.assert(fc.property(sat, hostileSlippage, (value, s) => {
         const out = applyPoolSlippage(value.toString(), s);
         expect(/^\d+$/.test(out)).toBe(true);
         expect(BigInt(out) >= 0n).toBe(true);
       }), { numRuns: 500 });
     });
 
-    it('any slippage that can reach signing stays within [0, value] (no inflation)', () => {
-      fc.assert(fc.property(sat, hostileSlippage, (value, s) => {
+    it('any slippage that can reach signing stays within [0, value] (no inflation)', async () => {
+      await fc.assert(fc.property(sat, hostileSlippage, (value, s) => {
         fc.pre(slippageReachesSigning(s));
         const out = BigInt(applyPoolSlippage(value.toString(), s));
         expect(out >= 0n && out <= value).toBe(true);

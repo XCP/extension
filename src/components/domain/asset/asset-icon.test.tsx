@@ -1,15 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { AssetIcon, AssetIconWithFallback } from "./asset-icon";
-
-// Import fast-check with try/catch for better error handling
-let fc: any;
-try {
-  fc = require("fast-check");
-} catch (_e) {
-  console.warn("fast-check not available, skipping property-based tests");
-}
 
 describe("AssetIcon", () => {
   beforeEach(() => {
@@ -299,13 +292,8 @@ describe("AssetIcon", () => {
   });
 
   describe("Property-based Testing", () => {
-    it("should handle various asset names correctly", () => {
-      if (!fc) {
-        console.log("Skipping property-based test - fast-check not available");
-        return;
-      }
-
-      fc.assert(
+    it("should handle various asset names correctly", async () => {
+      await fc.assert(
         fc.property(
           fc
             .string({ minLength: 1, maxLength: 20 })
@@ -357,13 +345,8 @@ describe("AssetIcon", () => {
       );
     });
 
-    it("should handle various sizes correctly", () => {
-      if (!fc) {
-        console.log("Skipping property-based test - fast-check not available");
-        return;
-      }
-
-      fc.assert(
+    it("should handle various sizes correctly", async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             fc.constantFrom("sm", "md", "lg"),
@@ -459,13 +442,8 @@ describe("AssetIconWithFallback", () => {
   });
 
   describe("Property-based Testing", () => {
-    it("should generate valid fallback for various asset names", () => {
-      if (!fc) {
-        console.log("Skipping property-based test - fast-check not available");
-        return;
-      }
-
-      fc.assert(
+    it("should generate valid fallback for various asset names", async () => {
+      await fc.assert(
         fc.property(
           fc
             .string({ minLength: 1, maxLength: 15 })

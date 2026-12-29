@@ -6,8 +6,8 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=26.13.0 <27",
-    "npm": ">=12.2.2 <13"
+    "node": ">=26.15.1 <27",
+    "npm": ">=12.2.3 <13"
   },
   "repository": {
     "type": "git",
@@ -36,8 +36,8 @@
   },
   "dependencies": {
     "@headlessui/react": "2.2.10",
-    "@noble/curves": "2.5.0",
-    "@noble/hashes": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "@scure/base": "2.5.1",
     "@scure/bip32": "2.5.0",
     "@scure/bip39": "2.5.0",
@@ -47,12 +47,12 @@
     "events": "3.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.4"
+    "react-router": "8.5.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@noble/secp256k1": "3.3.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
@@ -61,26 +61,26 @@
     "@trezor/transport-common": "10.0.1",
     "@types/chrome": "0.3.10",
     "@types/pngjs": "6.0.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@wxt-dev/module-react": "1.2.2",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "happy-dom": "21.0.4",
     "jsqr": "1.4.0",
-    "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint": "1.100.0",
+    "oxlint-tsgolint": "7.1.2000",
     "pngjs": "7.0.0",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "wxt": "0.21.5"
   },
   "overrides": {
     "@stellar/stellar-sdk": {
-      "axios": "1.22.0"
+      "axios": "1.23.0"
     }
   },
-  "packageManager": "npm@12.2.2"
+  "packageManager": "npm@12.2.3"
 }

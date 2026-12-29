@@ -22,8 +22,8 @@ import {
 
 describe('Numeric Utilities Fuzz Tests', () => {
   describe('toBigNumber', () => {
-    it('should handle random valid number strings', () => {
-      fc.assert(fc.property(
+    it('should handle random valid number strings', async () => {
+      await fc.assert(fc.property(
         fc.oneof(
           fc.integer({ min: -1000000, max: 1000000 }),
           fc.float({ min: Math.fround(-1000000), max: Math.fround(1000000), noNaN: true, noDefaultInfinity: true }),
@@ -37,8 +37,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 500 });
     });
 
-    it('should handle malformed inputs safely', () => {
-      fc.assert(fc.property(
+    it('should handle malformed inputs safely', async () => {
+      await fc.assert(fc.property(
         fc.oneof(
           fc.string().filter(s => {
             // After removing spaces and commas, check if it would be valid for BigNumber
@@ -78,8 +78,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       });
     });
 
-    it('should handle extremely large numbers', () => {
-      fc.assert(fc.property(
+    it('should handle extremely large numbers', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 1, max: 100 }),
         (digitCount) => {
           const largeNumber = '9'.repeat(digitCount);
@@ -105,8 +105,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       });
     });
 
-    it('should preserve precision for decimal numbers', () => {
-      fc.assert(fc.property(
+    it('should preserve precision for decimal numbers', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true })
           .map(f => f.toFixed(8)), // 8 decimal places like Bitcoin
         (decimalStr) => {
@@ -123,8 +123,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
   });
 
   describe('isValidPositiveNumber', () => {
-    it('should correctly validate positive numbers', () => {
-      fc.assert(fc.property(
+    it('should correctly validate positive numbers', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: Math.fround(0.00000001), max: Math.fround(1000000), noNaN: true, noDefaultInfinity: true })
           .filter(n => n >= 0.00000001), // Filter out extremely small numbers that might cause issues
         (positiveNum) => {
@@ -147,8 +147,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 500 });
     });
 
-    it('should reject negative numbers', () => {
-      fc.assert(fc.property(
+    it('should reject negative numbers', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: Math.fround(-1000000), max: Math.fround(-0.00000001), noNaN: true, noDefaultInfinity: true }),
         (negativeNum) => {
           const str = negativeNum.toString();
@@ -164,8 +164,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       expect(isValidPositiveNumber(zeroStr, { allowZero: false })).toBe(false);
     });
 
-    it('should validate decimal places constraint', () => {
-      fc.assert(fc.property(
+    it('should validate decimal places constraint', async () => {
+      await fc.assert(fc.property(
         // Amounts carry at most 8 decimals (Counterparty's precision); see the check below.
         fc.integer({ min: 0, max: 8 }), // maxDecimals
         fc.integer({ min: 0, max: 30 }), // actual decimal places
@@ -183,8 +183,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 200 });
     });
 
-    it('should refuse precision beyond 8 decimals whatever is asked for', () => {
-      fc.assert(fc.property(
+    it('should refuse precision beyond 8 decimals whatever is asked for', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 9, max: 20 }),
         fc.integer({ min: 0, max: 8 }),
         (maxDecimals, actualDecimals) => {
@@ -214,8 +214,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
   });
 
   describe('toSatoshis', () => {
-    it('should convert Bitcoin amounts to satoshis correctly', () => {
-      fc.assert(fc.property(
+    it('should convert Bitcoin amounts to satoshis correctly', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 0, max: 21000000, noNaN: true, noDefaultInfinity: true }),
         (btcAmount) => {
           const satoshis = toSatoshis(btcAmount);
@@ -244,8 +244,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
     });
 
     // Test for potential precision issues
-    it('should maintain precision for all decimal places', () => {
-      fc.assert(fc.property(
+    it('should maintain precision for all decimal places', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true })
           .map(f => f.toFixed(8)), // 8 decimal places
         (btcStr) => {
@@ -262,8 +262,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
   });
 
   describe('fromSatoshis', () => {
-    it('should convert satoshis to Bitcoin correctly', () => {
-      fc.assert(fc.property(
+    it('should convert satoshis to Bitcoin correctly', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 0, max: 2100000000000000 }), // Max satoshis
         (satoshis) => {
           const btc = fromSatoshis(satoshis);
@@ -283,8 +283,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
   });
 
   describe('Math Operations', () => {
-    it('should handle subtractSatoshis safely', () => {
-      fc.assert(fc.property(
+    it('should handle subtractSatoshis safely', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 1000, max: 1000000 }),
         fc.integer({ min: 1, max: 999 }),
         (minuend, subtrahend) => {
@@ -295,8 +295,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 200 });
     });
 
-    it('should handle divideSatoshis with integer result', () => {
-      fc.assert(fc.property(
+    it('should handle divideSatoshis with integer result', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 1000, max: 1000000 }),
         fc.integer({ min: 2, max: 100 }),
         (dividend, divisor) => {
@@ -307,8 +307,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 200 });
     });
 
-    it('should handle multiply operations', () => {
-      fc.assert(fc.property(
+    it('should handle multiply operations', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 1, max: 1000, noNaN: true }),
         fc.float({ min: 1, max: 1000, noNaN: true }),
         (a, b) => {
@@ -324,8 +324,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       expect(result.isFinite()).toBe(false); // Should be infinity
     });
 
-    it('should compare satoshi amounts correctly', () => {
-      fc.assert(fc.property(
+    it('should compare satoshi amounts correctly', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 0, max: 1000000 }),
         fc.integer({ min: 0, max: 1000000 }),
         (a, b) => {
@@ -340,8 +340,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
   });
 
   describe('Rounding Operations', () => {
-    it('should round down correctly', () => {
-      fc.assert(fc.property(
+    it('should round down correctly', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 0, max: 1000, noNaN: true }),
         (value) => {
           const result = roundDown(value);
@@ -351,8 +351,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 200 });
     });
 
-    it('should round up correctly', () => {
-      fc.assert(fc.property(
+    it('should round up correctly', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: 0, max: 1000, noNaN: true }),
         (value) => {
           const result = roundUp(value);
@@ -362,8 +362,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 200 });
     });
 
-    it('should handle roundDownToMultiple', () => {
-      fc.assert(fc.property(
+    it('should handle roundDownToMultiple', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: 100, max: 10000 }),
         fc.integer({ min: 2, max: 100 }),
         (value, multiple) => {
@@ -391,8 +391,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       expect(negativeZero.toString()).toBe('0');
     });
 
-    it('should detect zero or negative amounts', () => {
-      fc.assert(fc.property(
+    it('should detect zero or negative amounts', async () => {
+      await fc.assert(fc.property(
         fc.oneof(
           fc.constant(0),
           fc.float({ min: -1000, max: 0, noNaN: true }),
@@ -404,8 +404,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
       ), { numRuns: 100 });
     });
 
-    it('should convert to number safely', () => {
-      fc.assert(fc.property(
+    it('should convert to number safely', async () => {
+      await fc.assert(fc.property(
         fc.integer({ min: -1e10, max: 1e10 }),
         (value) => {
           const result = toNumber(value);
@@ -432,8 +432,8 @@ describe('Numeric Utilities Fuzz Tests', () => {
     });
 
     // Test for precision preservation in chained operations
-    it('should maintain precision in chained operations', () => {
-      fc.assert(fc.property(
+    it('should maintain precision in chained operations', async () => {
+      await fc.assert(fc.property(
         fc.float({ min: Math.fround(0.1), max: Math.fround(100), noNaN: true }),
         (initialValue) => {
           // Chain several operations

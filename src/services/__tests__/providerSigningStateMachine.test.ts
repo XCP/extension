@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 
@@ -242,7 +242,7 @@ describe('providerSigningService stateful lifecycle invariants', () => {
     );
 
     await fc.assert(
-      fc.asyncProperty(fc.boolean(), commandsArb, async (deceptive, cmds) => {
+      fc.property(fc.boolean(), commandsArb, async (deceptive, cmds) => {
         fakeBrowser.reset();
         vi.stubGlobal('chrome', fakeBrowser);
         state.unlocked = true;

@@ -1,5 +1,5 @@
 import { SigHash } from '@scure/btc-signer';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { computeMoneyMovement } from '@/core/bitcoin/moneyMovement';
 import { getPsbtApprovalPolicy } from '@/core/bitcoin/providerApprovalPolicy';
@@ -123,8 +123,8 @@ function buildDecodedPsbt(generated: GeneratedPsbtCase): DecodedPsbtInfo {
 }
 
 describe('PSBT sighash, money movement, and approval policy invariants', () => {
-  it('committedOutputIndices matches the exact intersection of outputs protected under every valid detachable subset', () => {
-    fc.assert(
+  it('committedOutputIndices matches the exact intersection of outputs protected under every valid detachable subset', async () => {
+    await fc.assert(
       fc.property(psbtCaseArb, (generated) => {
         const signed = generated.signedIndices.map((index) => ({
           index,
@@ -158,8 +158,8 @@ describe('PSBT sighash, money movement, and approval policy invariants', () => {
     );
   });
 
-  it('never counts uncommitted own outputs as promised change and always requires acknowledgement for flexible funds', () => {
-    fc.assert(
+  it('never counts uncommitted own outputs as promised change and always requires acknowledgement for flexible funds', async () => {
+    await fc.assert(
       fc.property(psbtCaseArb, (generated) => {
         const signed = generated.signedIndices.map((index) => ({
           index,
@@ -206,8 +206,8 @@ describe('PSBT sighash, money movement, and approval policy invariants', () => {
     );
   });
 
-  it('always blocks signing when any signed input has unknown asset status or an uncommitted attached-asset signature', () => {
-    fc.assert(
+  it('always blocks signing when any signed input has unknown asset status or an uncommitted attached-asset signature', async () => {
+    await fc.assert(
       fc.property(psbtCaseArb, (generated) => {
         const decoded = buildDecodedPsbt(generated);
         const approvalPolicy = getPsbtApprovalPolicy(

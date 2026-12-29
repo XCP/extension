@@ -3,14 +3,14 @@
  * Tests the ACTUAL validation functions from the component
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { validateAssetName, validateParentAsset } from '@/core/validation/asset';
 
 describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
   describe('validateAssetName function', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -79,8 +79,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       });
     });
 
-    it('should validate subasset format correctly', () => {
-      fc.assert(
+    it('should validate subasset format correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -104,8 +104,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       );
     });
 
-    it('should handle extremely long inputs without crashing', () => {
-      fc.assert(
+    it('should handle extremely long inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.nat(10000),
           (length) => {
@@ -125,8 +125,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       );
     });
 
-    it('should handle Unicode and special characters', () => {
-      fc.assert(
+    it('should handle Unicode and special characters', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 1 }),
           (input) => {
@@ -169,8 +169,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
   });
 
   describe('validateParentAsset function', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -207,8 +207,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       });
     });
 
-    it('should validate numeric asset patterns', () => {
-      fc.assert(
+    it('should validate numeric asset patterns', async () => {
+      await fc.assert(
         fc.property(
           fc.nat({ max: Number.MAX_SAFE_INTEGER }),
           (num) => {
@@ -224,8 +224,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       );
     });
 
-    it('should handle null bytes and control characters', () => {
-      fc.assert(
+    it('should handle null bytes and control characters', async () => {
+      await fc.assert(
         fc.property(
           fc.array(
             fc.oneof(
@@ -249,8 +249,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
       );
     });
 
-    it('should maintain consistency across repeated validations', () => {
-      fc.assert(
+    it('should maintain consistency across repeated validations', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -274,8 +274,8 @@ describe('Asset Name Validation Fuzz Tests - Testing Real Functions', () => {
   });
 
   describe('Integration between both validators', () => {
-    it('should handle parent.child format consistently', () => {
-      fc.assert(
+    it('should handle parent.child format consistently', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string({ minLength: 1, maxLength: 20 }).filter(s => !s.includes('.')),

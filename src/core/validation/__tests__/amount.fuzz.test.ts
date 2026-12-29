@@ -4,7 +4,7 @@
  */
 
 import BigNumber from 'bignumber.js';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { DUST_LIMIT_SATS, SATS_PER_BTC } from '@/core/bitcoin/constants';
 import { fromSatoshis } from '@/core/numeric';
@@ -20,8 +20,8 @@ import {
 
 describe('Amount Validation Fuzz Tests', () => {
   describe('validateAmount', () => {
-    it('should handle arbitrary string inputs without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary string inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -38,8 +38,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject negative amounts', () => {
-      fc.assert(
+    it('should reject negative amounts', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: Math.fround(-1000000), max: Math.fround(-0.0001), noNaN: true }),
           (amount) => {
@@ -52,8 +52,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should handle zero based on allowZero option', () => {
-      fc.assert(
+    it('should handle zero based on allowZero option', async () => {
+      await fc.assert(
         fc.property(
           fc.constant(0),
           (amount) => {
@@ -67,8 +67,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should enforce dust limit when configured', () => {
-      fc.assert(
+    it('should enforce dust limit when configured', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 1, max: 545 }), // Below dust limit in satoshis
           (satoshis) => {
@@ -82,8 +82,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should respect decimal precision limits', () => {
-      fc.assert(
+    it('should respect decimal precision limits', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.float({ min: Math.fround(0.1), max: Math.fround(1000) }),
@@ -133,8 +133,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('validateQuantity', () => {
-    it('should handle arbitrary inputs without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary inputs without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(fc.string(), fc.float(), fc.integer()),
           (input) => {
@@ -150,8 +150,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should enforce divisibility rules', () => {
-      fc.assert(
+    it('should enforce divisibility rules', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: Math.fround(0.1), max: Math.fround(100.9), noNaN: true }),
           (amount) => {
@@ -170,8 +170,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should validate against max supply', () => {
-      fc.assert(
+    it('should validate against max supply', async () => {
+      await fc.assert(
         fc.property(
           fc.bigInt({ min: 0n, max: BigInt('9223372036854775807') * 2n }),
           (quantity) => {
@@ -188,8 +188,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject scientific notation', () => {
-      fc.assert(
+    it('should reject scientific notation', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.float({ min: Math.fround(1), max: Math.fround(9.99), noNaN: true }),
@@ -210,8 +210,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('isValidNumber', () => {
-    it('should correctly identify valid number strings', () => {
-      fc.assert(
+    it('should correctly identify valid number strings', async () => {
+      await fc.assert(
         fc.property(
           fc.oneof(
             fc.integer().map(n => n.toString()),
@@ -229,8 +229,8 @@ describe('Amount Validation Fuzz Tests', () => {
       );
     });
 
-    it('should reject non-numeric strings', () => {
-      fc.assert(
+    it('should reject non-numeric strings', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => Number.isNaN(Number(s)) || s.trim() === ''),
           (str) => {
@@ -244,8 +244,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('validateBalance', () => {
-    it('should validate balance sufficiency correctly', () => {
-      fc.assert(
+    it('should validate balance sufficiency correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.float({ min: Math.fround(0), max: Math.fround(1000000), noNaN: true }),
@@ -291,8 +291,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('fromSatoshis with removeTrailingZeros', () => {
-    it('should format satoshis to BTC correctly', () => {
-      fc.assert(
+    it('should format satoshis to BTC correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: MAX_SATOSHIS }),
           (satoshis) => {
@@ -320,8 +320,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('btcToSatoshis', () => {
-    it('should convert BTC to satoshis correctly', () => {
-      fc.assert(
+    it('should convert BTC to satoshis correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: Math.fround(0), max: Math.fround(21000000), noNaN: true }),
           (btc) => {
@@ -347,8 +347,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('isDustAmount', () => {
-    it('should identify dust amounts correctly', () => {
-      fc.assert(
+    it('should identify dust amounts correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 1, max: DUST_LIMIT_SATS * 2 }),
           (satoshis) => {
@@ -374,8 +374,8 @@ describe('Amount Validation Fuzz Tests', () => {
   });
 
   describe('Cross-validation consistency', () => {
-    it('should maintain consistency between related functions', () => {
-      fc.assert(
+    it('should maintain consistency between related functions', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 0, max: MAX_SATOSHIS }),
           (satoshis) => {
