@@ -8,6 +8,91 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, sharedWalletTest } from '../../../../fixtures';
 import { common, market } from '../../../../selectors';
 
+const MOCK_ASSETS: Record<string, {
+  asset: string;
+  asset_longname: null;
+  description: string;
+  issuer: string;
+  divisible: boolean;
+  locked: boolean;
+  supply: string;
+  supply_normalized: string;
+}> = {
+  XCP: {
+    asset: 'XCP',
+    asset_longname: null,
+    description: '',
+    issuer: '',
+    divisible: true,
+    locked: true,
+    supply: '264875599999999',
+    supply_normalized: '2648755.99999999',
+  },
+  BTC: {
+    asset: 'BTC',
+    asset_longname: null,
+    description: '',
+    issuer: '',
+    divisible: true,
+    locked: true,
+    supply: '2100000000000000',
+    supply_normalized: '21000000',
+  },
+};
+
+const MOCK_ORDERS = [
+  {
+    tx_hash: 'a'.repeat(64),
+    block_time: 1700000000,
+    give_asset: 'XCP',
+    get_asset: 'BTC',
+    give_quantity_normalized: '100',
+    get_quantity_normalized: '0.01',
+    give_remaining_normalized: '100',
+    get_remaining_normalized: '0.01',
+    status: 'open',
+    expire_index: 999999,
+  },
+  {
+    tx_hash: 'b'.repeat(64),
+    block_time: 1700000000,
+    give_asset: 'BTC',
+    get_asset: 'XCP',
+    give_quantity_normalized: '0.004',
+    get_quantity_normalized: '50',
+    give_remaining_normalized: '0.004',
+    get_remaining_normalized: '50',
+    status: 'open',
+    expire_index: 999999,
+  },
+];
+
+const MOCK_MATCHES = [
+  {
+    id: `${'a'.repeat(64)}_${'b'.repeat(64)}`,
+    tx0_hash: 'a'.repeat(64),
+    tx0_index: 1,
+    tx0_address: 'bc1qmockaddress0000000000000000000000000000',
+    tx1_hash: 'b'.repeat(64),
+    tx1_index: 2,
+    tx1_address: 'bc1qmockaddress1111111111111111111111111111',
+    forward_asset: 'XCP',
+    forward_quantity: 1_000_000_000,
+    forward_quantity_normalized: '10',
+    backward_asset: 'BTC',
+    backward_quantity: 90_000,
+    backward_quantity_normalized: '0.0009',
+    tx0_block_index: 900000,
+    tx1_block_index: 900001,
+    block_index: 900001,
+    block_time: 1700000000,
+    match_expire_index: 901000,
+    fee_paid: 0,
+    fee_paid_normalized: '0',
+    status: 'completed',
+  },
+];
+
 /**
  * Open a side of the XCP/BTC book and wait for it to settle: either its first price level or its
  * empty state. Reading the rows right after the tab click could find the previous side's rows.
@@ -23,6 +108,39 @@ async function firstPriceLevel(page: Page, side: 'buy' | 'sell'): Promise<Locato
 }
 
 sharedWalletTest.describe('Asset Orders Page (/market/orders/:baseAsset/:quoteAsset)', () => {
+  // Stub Counterparty reads on each test page so the 12 consecutive /market/orders/XCP/BTC
+  // loads do not trip live api.counterparty.io 429 rate limits under parallel CI shards.
+  sharedWalletTest.beforeEach(async ({ page }) => {
+    await page.route('**/api.counterparty.io**', async (route) => {
+      const url = new URL(route.request().url());
+      const pathname = url.pathname;
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+
+      if (pathname === '/v2/orders/XCP/BTC/matches' || pathname === '/v2/orders/BTC/XCP/matches') {
+        return route.fulfill({
+          status: 200,
+          json: { result: offset === 0 ? MOCK_MATCHES : [], result_count: MOCK_MATCHES.length },
+        });
+      }
+      if (pathname === '/v2/orders/XCP/BTC' || pathname === '/v2/orders/BTC/XCP') {
+        return route.fulfill({
+          status: 200,
+          json: { result: offset === 0 ? MOCK_ORDERS : [], result_count: MOCK_ORDERS.length },
+        });
+      }
+      const assetMatch = pathname.match(/^\/v2\/assets\/([^/]+)$/);
+      if (assetMatch?.[1] && MOCK_ASSETS[assetMatch[1]]) {
+        return route.fulfill({
+          status: 200,
+          json: { result: MOCK_ASSETS[assetMatch[1]] },
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        json: { result: [], result_count: 0 },
+      });
+    });
+  });
   sharedWalletTest('asset orders page loads', async ({ page }) => {
     // Navigate to XCP/BTC orders
     await page.goto(page.url().replace(/\/index.*/, '/market/orders/XCP/BTC'));
