@@ -13,7 +13,7 @@ import { PriceWithSuggestInput } from "@/components/ui/inputs/price-with-suggest
 import { useComposer } from "@/contexts/composer-context-object";
 import type { OrderOptions } from "@/core/counterparty/compose";
 import { formatForInput, isComposableAmount } from "@/core/format";
-import { asDisplayUnits, toBigNumber, toFiniteNumber } from '@/core/numeric';
+import { asDisplayUnits, largestExactOrderAmount, toBigNumber, toFiniteNumber } from '@/core/numeric';
 import { DEFAULT_ORDER_EXPIRATION } from "@/core/settings";
 import { useAssetDetails } from "@/hooks/useAssetDetails";
 import { usePool } from "@/hooks/usePool";
@@ -157,10 +157,24 @@ export function OrderForm({
       ? t('order_form_total_must_be_whole', [totalQuoteStr, quoteAsset])
       : t('order_form_total_precision', [totalQuoteStr, quoteAsset]))
     : null;
-  // Buying Max is derived: floor in the base asset's units, never in the quote asset's units.
-  const buyMaximum = validPrice && baseReady && quoteReady
-    ? formatForInput(toBigNumber(quoteAssetBalance).dividedBy(price).decimalPlaces(baseDecimals, 1), baseDecimals)
-    : "";
+  // Core escrows the give side when the order opens, so it must be covered now. BTC is never
+  // escrowed: it is paid after a match, so an order giving BTC is not held to the balance.
+  const escrowAsset = isBuy ? quoteAsset : baseAsset;
+  const escrowBalance = isBuy ? quoteAssetBalance : availableBalance;
+  const escrowReady = isBuy ? quoteReady : baseReady;
+  const escrowAmount = isBuy ? totalQuote : (validAmount ? toBigNumber(amount) : null);
+  const balanceError = escrowReady && escrowAsset !== "BTC" && escrowAmount?.isGreaterThan(escrowBalance)
+    ? t('order_form_insufficient_balance', [escrowAsset, escrowBalance])
+    : null;
+  const orderError = totalQuoteError ?? balanceError;
+  // Buying Max is derived: floor in the base asset's units, then down to an amount whose total is
+  // exact. When no such amount exists the plain floor stands and totalQuoteError says why.
+  const buyMaximum = (() => {
+    if (!validPrice || !baseReady || !quoteReady) return "";
+    const affordable = toBigNumber(quoteAssetBalance).dividedBy(price).decimalPlaces(baseDecimals, 1);
+    const exact = largestExactOrderAmount(affordable, toBigNumber(price), baseDecimals, quoteDecimals);
+    return formatForInput(exact.isGreaterThan(0) ? exact : affordable, baseDecimals);
+  })();
 
   // Trading pair data - for orders, swap direction depends on buy/sell
   const tradingPairGive = isBuy ? quoteAsset : baseAsset;
@@ -304,7 +318,7 @@ export function OrderForm({
       ) : (
         <ComposerForm
           formAction={(formData) => {
-            if (!validPrice || !validAmount || !validTotalQuote || !baseReady || !quoteReady || baseAsset === quoteAsset) return;
+            if (!validPrice || !validAmount || !validTotalQuote || balanceError || !baseReady || !quoteReady || baseAsset === quoteAsset) return;
             // Store user-facing values for form persistence
             formData.set('amount', amount);
             formData.set('price', price);
@@ -344,12 +358,12 @@ export function OrderForm({
             
             formAction(formData);
           }}
-          submitDisabled={!baseAsset || !baseReady || !quoteReady || baseAsset === quoteAsset || !validPrice || !validAmount || !validTotalQuote}
+          submitDisabled={!baseAsset || !baseReady || !quoteReady || baseAsset === quoteAsset || !validPrice || !validAmount || !validTotalQuote || balanceError !== null}
         >
-          {(validationError || totalQuoteError) && (
+          {(validationError || orderError) && (
             <div className="mb-4">
               <ErrorAlert
-                message={validationError || totalQuoteError!}
+                message={validationError || orderError!}
                 onClose={validationError ? () => setValidationError(null) : undefined}
               />
             </div>
