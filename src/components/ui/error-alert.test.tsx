@@ -362,8 +362,8 @@ describe('ErrorAlert', () => {
   });
 
   describe('Property-based Testing', () => {
-    it('should handle various error message strings correctly', () => {
-      fc.assert(
+    it('should handle various error message strings correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter(s => s.trim().length > 0),
           (message: string) => {
@@ -405,8 +405,8 @@ describe('ErrorAlert', () => {
       );
     });
 
-    it('should handle various onClose callback scenarios', () => {
-      fc.assert(
+    it('should handle various onClose callback scenarios', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 100 }),
           fc.boolean(),
@@ -447,8 +447,8 @@ describe('ErrorAlert', () => {
       );
     });
 
-    it('should maintain accessibility standards with various inputs', () => {
-      fc.assert(
+    it('should maintain accessibility standards with various inputs', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 200 }),
           (message: string) => {

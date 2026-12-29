@@ -3,7 +3,7 @@
  * Tests for sizes, names and extensions
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   sanitizeFileName,
@@ -15,8 +15,8 @@ import {
 
 describe('File Upload Security Tests', () => {
   describe('validateFileSize', () => {
-    it('should handle arbitrary file sizes without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary file sizes without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: -1000, max: 100000000 }),
           fc.integer({ min: 1, max: 10000 }),
@@ -102,8 +102,8 @@ describe('File Upload Security Tests', () => {
       expect(result2.sanitizedName).toBe('file_name_.txt');
     });
 
-    it('should handle arbitrary filenames without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary filenames without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (filename) => {
@@ -135,8 +135,8 @@ describe('File Upload Security Tests', () => {
   });
 
   describe('sanitizeFileName', () => {
-    it('should always return safe filenames', () => {
-      fc.assert(
+    it('should always return safe filenames', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -239,7 +239,7 @@ describe('File Upload Security Tests', () => {
 
     it('should handle various file properties safely', async () => {
       await fc.assert(
-        fc.asyncProperty(
+        fc.property(
           fc.string(),
           fc.string(),
           fc.integer({ min: 0, max: 10000 }),

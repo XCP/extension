@@ -1,4 +1,4 @@
-import { createContext, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactElement, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 import { type ApiStatusEvent, type ApiStatusType, clearApiStatus, subscribeApiStatus } from '@/core/api/status';
 
 interface ApiStatusContextValue {
@@ -38,9 +38,9 @@ export function ApiStatusProvider({ children }: { children: ReactNode }): ReactE
   };
 
   return (
-    <ApiStatusContext.Provider value={value}>
+    <ApiStatusContext value={value}>
       {children}
-    </ApiStatusContext.Provider>
+    </ApiStatusContext>
   );
 }
 
@@ -48,7 +48,7 @@ export function ApiStatusProvider({ children }: { children: ReactNode }): ReactE
  * Hook to access API status state.
  */
 export function useApiStatus(): ApiStatusContextValue {
-  const context = useContext(ApiStatusContext);
+  const context = use(ApiStatusContext);
   if (!context) {
     throw new Error('useApiStatus must be used within an ApiStatusProvider');
   }

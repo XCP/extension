@@ -3,7 +3,7 @@
  * Tests for injection attacks, malformed data, and edge cases
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   detectCSVInjection,
@@ -16,8 +16,8 @@ import {
 
 describe('CSV Parser Fuzz Tests', () => {
   describe('parseCSVLine', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (line) => {
@@ -55,8 +55,8 @@ describe('CSV Parser Fuzz Tests', () => {
       expect(parseCSVLine('a,b,')).toEqual(['a', 'b', '']);
     });
 
-    it('should handle various quote patterns', () => {
-      fc.assert(
+    it('should handle various quote patterns', async () => {
+      await fc.assert(
         fc.property(
           fc.array(fc.string()),
           (values) => {
@@ -116,8 +116,8 @@ describe('CSV Parser Fuzz Tests', () => {
       });
     });
 
-    it('should handle arbitrary strings safely', () => {
-      fc.assert(
+    it('should handle arbitrary strings safely', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -163,8 +163,8 @@ describe('CSV Parser Fuzz Tests', () => {
       });
     });
 
-    it('should not crash on arbitrary input', () => {
-      fc.assert(
+    it('should not crash on arbitrary input', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -179,8 +179,8 @@ describe('CSV Parser Fuzz Tests', () => {
   });
 
   describe('validateCSVQuantity', () => {
-    it('should validate numeric quantities', () => {
-      fc.assert(
+    it('should validate numeric quantities', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: Math.fround(0.000001), max: Math.fround(1000000), noNaN: true }),
           (num) => {
@@ -238,8 +238,8 @@ describe('CSV Parser Fuzz Tests', () => {
       expect(result.rows![0]!.quantityNum).toBe(100);
     });
 
-    it('should handle various line endings', () => {
-      fc.assert(
+    it('should handle various line endings', async () => {
+      await fc.assert(
         fc.property(
           fc.constantFrom('\n', '\r\n', '\r'),
           (lineEnding) => {
@@ -277,8 +277,8 @@ describe('CSV Parser Fuzz Tests', () => {
       expect(result.error).toContain('Too many rows');
     });
 
-    it('should handle malformed CSV gracefully', () => {
-      fc.assert(
+    it('should handle malformed CSV gracefully', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (csv) => {
@@ -319,8 +319,8 @@ describe('CSV Parser Fuzz Tests', () => {
       expect(sanitizeCSVValue('test\tvalue')).toBe('testvalue');
     });
 
-    it('should handle arbitrary input safely', () => {
-      fc.assert(
+    it('should handle arbitrary input safely', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -368,8 +368,8 @@ describe('CSV Parser Fuzz Tests', () => {
       }).not.toThrow();
     });
 
-    it('should maintain consistency', () => {
-      fc.assert(
+    it('should maintain consistency', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (csv) => {

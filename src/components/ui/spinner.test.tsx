@@ -313,8 +313,8 @@ describe('Spinner', () => {
   });
 
   describe('Property-based Testing', () => {
-    it('should handle various message strings correctly', () => {
-      fc.assert(
+    it('should handle various message strings correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string().filter((s: string) => s.trim().length > 0 && s.trim().length <= 100 && !s.includes('Loading')),
           (message: string) => {
@@ -344,8 +344,8 @@ describe('Spinner', () => {
       );
     });
 
-    it('should handle various className combinations', () => {
-      fc.assert(
+    it('should handle various className combinations', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 0, maxLength: 100 }),
           (className: string) => {

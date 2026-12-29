@@ -3,7 +3,7 @@
  * Tests REAL validation logic with no mocks
  */
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   isNamedAsset, 
@@ -15,8 +15,8 @@ import {
 
 describe('Asset Validation Fuzz Tests', () => {
   describe('validateParentAsset', () => {
-    it('should handle arbitrary strings without crashing', () => {
-      fc.assert(
+    it('should handle arbitrary strings without crashing', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
@@ -47,8 +47,8 @@ describe('Asset Validation Fuzz Tests', () => {
       });
     });
 
-    it('should validate numeric assets correctly', () => {
-      fc.assert(
+    it('should validate numeric assets correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.bigInt({ min: 0n, max: BigInt(2) ** BigInt(64) }),
           (num) => {
@@ -66,8 +66,8 @@ describe('Asset Validation Fuzz Tests', () => {
       );
     });
 
-    it('should validate named assets correctly', () => {
-      fc.assert(
+    it('should validate named assets correctly', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 20 }),
           (input) => {
@@ -108,8 +108,8 @@ describe('Asset Validation Fuzz Tests', () => {
       });
     });
 
-    it('should handle Unicode and special characters', () => {
-      fc.assert(
+    it('should handle Unicode and special characters', async () => {
+      await fc.assert(
         fc.property(
           fc.string({ minLength: 1, maxLength: 50 }),
           (input) => {
@@ -128,8 +128,8 @@ describe('Asset Validation Fuzz Tests', () => {
   });
 
   describe('validateSubasset', () => {
-    it('should handle arbitrary parent.child combinations', () => {
-      fc.assert(
+    it('should handle arbitrary parent.child combinations', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -150,8 +150,8 @@ describe('Asset Validation Fuzz Tests', () => {
       );
     });
 
-    it('should validate parent asset in subassets', () => {
-      fc.assert(
+    it('should validate parent asset in subassets', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.constantFrom('TEST', 'VALID', 'BURN'),
@@ -229,8 +229,8 @@ describe('Asset Validation Fuzz Tests', () => {
   });
 
   describe('validateAssetName integration', () => {
-    it('should switch validation based on isSubasset flag', () => {
-      fc.assert(
+    it('should switch validation based on isSubasset flag', async () => {
+      await fc.assert(
         fc.property(
           fc.tuple(
             fc.string(),
@@ -258,8 +258,8 @@ describe('Asset Validation Fuzz Tests', () => {
   });
 
   describe('isNumericAsset', () => {
-    it('should correctly identify numeric assets', () => {
-      fc.assert(
+    it('should correctly identify numeric assets', async () => {
+      await fc.assert(
         fc.property(
           fc.bigInt({ min: 0n, max: BigInt(2) ** BigInt(64) }),
           (num) => {
@@ -307,8 +307,8 @@ describe('Asset Validation Fuzz Tests', () => {
       });
     });
 
-    it('should enforce length constraints', () => {
-      fc.assert(
+    it('should enforce length constraints', async () => {
+      await fc.assert(
         fc.property(
           fc.integer({ min: 1, max: 20 }),
           (length) => {
@@ -337,8 +337,8 @@ describe('Asset Validation Fuzz Tests', () => {
       });
     });
 
-    it('should maintain consistency across repeated validations', () => {
-      fc.assert(
+    it('should maintain consistency across repeated validations', async () => {
+      await fc.assert(
         fc.property(
           fc.string(),
           (input) => {
