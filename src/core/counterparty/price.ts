@@ -1,7 +1,6 @@
 import { apiClient, isApiError } from "@/core/api/client";
 import type { PricePoint } from "@/core/bitcoin/price";
 import { DataFetchError } from "@/core/errors";
-import { toFiniteNumber } from "@/core/numeric";
 
 /** Bound every optional price/market lookup so a stalled host falls through rather than hanging. */
 const XCP_PRICE_TIMEOUT_MS = 5_000;
@@ -65,20 +64,6 @@ interface XCPApiResponse {
 }
 
 /**
- * Interface for XCP/BTC price data response from dex-trade.com API.
- */
-interface DexTradeApiResponse {
-  status: boolean;
-  data: {
-    pair: string;
-    last: string;
-    volume_24H: string;
-    high: string;
-    low: string;
-  };
-}
-
-/**
  * Interface for XCP price data.
  */
 export interface XCPPriceData {
@@ -113,47 +98,6 @@ export async function fetchFromXCPIO(): Promise<XCPPriceData> {
   return {
     xcp: {
       usd: price,
-    },
-  };
-}
-
-/**
- * Fetches XCP price from dex-trade.com API (XCP/BTC pair).
- * Requires BTC price to convert to USD.
- * @param {number} btcPriceUsd - Current BTC price in USD.
- * @returns {Promise<XCPPriceData>} Price data in USD.
- * @throws {DataFetchError} If the API response is invalid.
- */
-export async function fetchFromDexTrade(
-  btcPriceUsd: number,
-): Promise<XCPPriceData> {
-  const data = await fetchJson<DexTradeApiResponse>(
-    "https://api.dex-trade.com/v1/public/ticker?pair=XCPBTC",
-    "dex-trade.com",
-    "/v1/public/ticker",
-    "Failed to fetch XCP/BTC price",
-  );
-
-  if (!data.status || !data.data?.last) {
-    throw new DataFetchError("Invalid response data", "dex-trade.com", {
-      endpoint: "/v1/public/ticker",
-    });
-  }
-
-  const xcpBtcPrice = toFiniteNumber(data.data.last);
-  if (xcpBtcPrice === undefined) {
-    throw new DataFetchError("Invalid XCP/BTC price value", "dex-trade.com", {
-      endpoint: "/v1/public/ticker",
-    });
-  }
-
-  // Convert XCP/BTC price to USD using BTC price
-  const xcpUsdPrice = xcpBtcPrice * btcPriceUsd;
-
-  return {
-    xcp: {
-      usd: xcpUsdPrice,
-      // Could add volume data if needed: volume_24h_usd: parseFloat(data.data.volume_24H) * btcPriceUsd
     },
   };
 }
@@ -269,40 +213,19 @@ export async function getXcpPriceHistory(): Promise<XcpPriceHistoryData> {
   };
 }
 
-// Future: Add more XCP price sources here if needed. Order is preference order.
-const xcpPriceFetchers = [fetchFromXCPIO];
-
 /**
- * XCP price in USD, from the first source that answers with a usable quote.
+ * XCP price in USD from the xcp.io ticker, or null when it has no usable quote.
  *
- * Tried IN ORDER, and that ordering is the point. This used to race every
- * source with Promise.any, which resolves with the first to FULFIL rather than
- * the first in the list — so the Dex-Trade leg, described here as a fallback,
- * won whenever it answered before xcp.io. Non-deterministic by construction,
- * and it silently swapped the source of a price the user is shown.
- *
- * The two do not agree, so which one wins matters. xcp.io's ticker prices XCP
- * from executions on its own chain — dispenser fills and DEX order matches,
- * the venues where XCP actually changes hands. Dex-Trade is a single exchange
- * whose XCP/BTC pair has cleared no meaningful volume in months, and it has
- * been printing on the order of a third below the chain. Racing them meant the
- * extension showed one number or the other depending on which host was quicker
- * to respond, which reads to a user as the price flickering.
- *
- * Dex-Trade stays as a genuine last resort, reached only if every canonical
- * source has failed, because a stale cross-rate beats no price at all. It
- * needs BTC/USD to convert its XCP/BTC quote, so it is skipped without one. The BTC quote may be
- * passed as a pending promise; it is awaited only if the fallback is reached.
+ * xcp.io prices XCP from executions on its own chain: dispenser fills and DEX order matches, the
+ * venues where XCP actually changes hands. There is no second source.
  *
  * Quotes are kept for a minute and concurrent callers share one request.
  */
-export async function getXCPPrice(
-  btcPriceUsd?: number | null | Promise<number | null>,
-): Promise<number | null> {
+export async function getXCPPrice(): Promise<number | null> {
   if (xcpQuote && Date.now() - xcpQuote.at < XCP_PRICE_TTL_MS) return xcpQuote.price;
   if (xcpInflight) return xcpInflight;
 
-  const request = findXCPPrice(btcPriceUsd).then((price) => {
+  const request = findXCPPrice().then((price) => {
     if (price !== null) xcpQuote = { price, at: Date.now() };
     return price;
   });
@@ -316,42 +239,21 @@ export async function getXCPPrice(
 
 /**
  * How long an XCP quote is reused. Concurrent callers share one request; a failure is never
- * cached, and nothing older than this is returned when the sources fail.
+ * cached, and nothing older than this is returned when xcp.io fails.
  */
 const XCP_PRICE_TTL_MS = 60_000;
 
 let xcpQuote: { price: number; at: number } | null = null;
 let xcpInflight: Promise<number | null> | null = null;
 
-async function findXCPPrice(
-  btcPriceUsd?: number | null | Promise<number | null>,
-): Promise<number | null> {
-  const usable = (price: unknown): price is number =>
-    typeof price === "number" && Number.isFinite(price) && price > 0;
-
-  for (const fetcher of xcpPriceFetchers) {
-    try {
-      const { xcp } = await fetcher();
-      if (usable(xcp?.usd)) return xcp.usd;
-    } catch {
-      // Fall through to the next source; a failure here is not the answer.
-    }
+async function findXCPPrice(): Promise<number | null> {
+  try {
+    const { xcp } = await fetchFromXCPIO();
+    return xcp.usd;
+  } catch {
+    console.error("XCP price fetch failed");
+    return null;
   }
-
-  // Awaited only here: the BTC quote is needed for the last resort alone, so a caller can pass the
-  // pending BTC request and fetch both prices at once.
-  const btcUsd = await Promise.resolve(btcPriceUsd).catch(() => null);
-  if (usable(btcUsd)) {
-    try {
-      const { xcp } = await fetchFromDexTrade(btcUsd);
-      if (usable(xcp?.usd)) return xcp.usd;
-    } catch {
-      // Nothing left to try.
-    }
-  }
-
-  console.error("All XCP price fetchers failed");
-  return null;
 }
 
 /**

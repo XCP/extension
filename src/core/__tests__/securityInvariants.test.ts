@@ -39,7 +39,6 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
   'api.kraken.com',
   'api.coingecko.com',
   'api.coincap.io',
-  'api.dex-trade.com',
   'simpleswap.io',
   // ZELD protocol
   'api.zeldhash.com',

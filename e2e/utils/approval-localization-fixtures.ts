@@ -227,7 +227,6 @@ export async function installApprovalLocalizationFixtures(
     'https://mempool.space/api/v1/fees/precise': { ...values.fees, economyFee: 1, minimumFee: 0.1 },
     'https://blockstream.info/api/fee-estimates': { '2': 5, '3': 3, '6': 2 },
     'https://api.xcp.io/v2/price/ticker': { result: { xcp: { usd: values.xcpUsd, change_pct: 0, sats: 2000, quote: 'XCP' } } },
-    'https://api.dex-trade.com/v1/public/ticker?pair=XCPBTC': { status: true, data: { pair: 'XCPBTC', last: '0.00002', volume_24H: '0', high: '0.00002', low: '0.00002' } },
   };
   for (const [url, json] of Object.entries(jsonReads)) {
     await api.route(url, async route => {
