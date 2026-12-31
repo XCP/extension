@@ -37,13 +37,11 @@ export const useMarketPrices = (currency: FiatCurrency = 'usd') => {
     const version = ++requestVersion.current;
     setState({ btc: null, xcp: null, currency, loading: true, error: null });
 
-    // Every request starts at once. The BTC/USD quote is handed to the XCP lookup as a pending
-    // promise because only its last-resort source needs it; xcp.io does not wait for BTC. Both
-    // quotes are cached for a minute and shared, so a screen calling this hook twice costs one
-    // request per source. Each leg publishes as soon as it resolves so a slow or failing XCP
+    // Every request starts at once. Both quotes are cached for a minute and shared, so a
+    // screen calling this hook twice costs one request per source. Each leg publishes as soon as it resolves so a slow or failing XCP
     // lookup never hides the BTC fiat figure on review screens.
     const btcUsdRequest = getBtcPrice();
-    const xcpUsdRequest = getXCPPrice(btcUsdRequest);
+    const xcpUsdRequest = getXCPPrice();
 
     if (currency === 'usd') {
       const btcLeg = btcUsdRequest.then(
